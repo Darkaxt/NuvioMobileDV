@@ -46,6 +46,7 @@ required_runtime_properties=(
   TRAKT_CLIENT_ID
   TRAKT_CLIENT_SECRET
   SIMKL_CLIENT_ID
+  TMDB_API_KEY
 )
 
 for property_name in "${required_runtime_properties[@]}"; do

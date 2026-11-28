@@ -328,6 +328,12 @@ class TraktPublicListSourceResolverTest {
     private fun resolver(api: TraktApi, authenticated: Boolean): TraktPublicListSourceResolver {
         val authStore = mockk<TraktAuthDataStore> {
             every { isAuthenticated } returns flowOf(authenticated)
+            coEvery { getCurrentState() } returns TraktAuthState(
+                accessToken = if (authenticated) "token" else null,
+                refreshToken = if (authenticated) "refresh" else null,
+                createdAt = System.currentTimeMillis() / 1000L,
+                expiresIn = 3600
+            )
             every { state } returns flowOf(
                 TraktAuthState(
                     accessToken = "token",

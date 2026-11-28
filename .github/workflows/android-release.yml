@@ -2,6 +2,11 @@ name: Build authenticated NuvioDV TV release
 
 on:
   workflow_dispatch:
+    inputs:
+      focused_revalidation:
+        description: Recheck the corrected personal Trakt and metadata boundary tests against the prior full-suite result
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -34,8 +39,19 @@ jobs:
       - name: Check qualified native input
         run: sha256sum --check app/libs/mpv-android-libdovi-armv7l.aar.sha256
       - name: Verify TV host behavior and build signed ARMv7 APK
+        if: ${{ !inputs.focused_revalidation }}
         run: >-
           ./gradlew :app:testFullReleaseUnitTest :app:assembleFullRelease
+          --no-daemon --max-workers=2 --no-parallel
+          '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m'
+          -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+      - name: Revalidate corrected host contracts and build signed ARMv7 APK
+        if: ${{ inputs.focused_revalidation }}
+        run: >-
+          ./gradlew :app:testFullReleaseUnitTest
+          --tests 'com.nuvio.tv.core.trakt.TraktPublicListSourceResolverTest'
+          --tests 'com.nuvio.tv.ui.screens.home.HomeEnrichmentRepositoryBoundaryTest'
+          :app:assembleFullRelease
           --no-daemon --max-workers=2 --no-parallel
           '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m'
           -Pkotlin.compiler.execution.strategy=in-process --stacktrace

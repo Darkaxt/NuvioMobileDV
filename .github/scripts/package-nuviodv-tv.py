@@ -34,6 +34,6 @@ config_files = list((root / 'app/build/generated/source/buildConfig').rglob('Bui
 assert len(config_files) == 1, 'Missing generated release BuildConfig'
 config = config_files[0].read_text(encoding='utf-8')
 for name in ('SUPABASE_URL', 'SUPABASE_ANON_KEY', 'SUPABASE_FALLBACK_URL', 'TRAKT_CLIENT_ID',
-             'TRAKT_CLIENT_SECRET', 'SIMKL_CLIENT_ID', 'MDBLIST_CLIENT_ID'):
+             'TRAKT_CLIENT_SECRET', 'SIMKL_CLIENT_ID', 'MDBLIST_CLIENT_ID', 'TMDB_API_KEY'):
     assert re.search(r'\b' + name + r'\s*=\s*"[^"\s][^"]*";', config), f'Missing packaged auth configuration: {name}'
 print('Authenticated release configuration is present; values withheld.')

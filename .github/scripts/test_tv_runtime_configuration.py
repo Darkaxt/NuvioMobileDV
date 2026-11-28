@@ -33,10 +33,11 @@ class RuntimeConfigurationTests(unittest.TestCase):
                     'NUVIO_SUPABASE_ANON_KEY': 'fixture-anon',
                     'NUVIO_SUPABASE_FALLBACK_URL': 'https://fixture-fallback.invalid',
                     'TRAKT_CLIENT_ID': 'fixture-trakt', 'TRAKT_CLIENT_SECRET': 'fixture-secret',
-                    'SIMKL_CLIENT_ID': 'fixture-simkl'}
+                    'SIMKL_CLIENT_ID': 'fixture-simkl', 'TMDB_API_KEY': 'fixture-tmdb'}
         complete = '\n'.join(f'{key}={value}' for key, value in required.items())
         self.assertNotEqual(0, self.configure('NUVIO_SUPABASE_URL=https://incomplete.invalid').returncode)
         self.assertNotEqual(0, self.configure(complete, missing='MDBLIST_CLIENT_ID').returncode)
+        self.assertNotEqual(0, self.configure(complete.replace('TMDB_API_KEY=fixture-tmdb', '')).returncode)
         result = self.configure(complete + '\nsdk.dir=/stale-sdk\nNUVIO_RELEASE_STORE_FILE=/stale.jks\nMDBLIST_CLIENT_ID=stale\n')
         self.assertEqual(0, result.returncode, result.stderr)
         properties = dict(line.split('=', 1) for line in self.output.read_text().splitlines() if '=' in line)
