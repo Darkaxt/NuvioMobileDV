@@ -26,7 +26,7 @@ def verify(apk, tools, native_manifest, output):
     assert "application-label:'NuvioDV'" in badging, 'Fork label missing'
     assert "native-code: 'armeabi-v7a'" in badging, 'Native ABI mismatch'
     assert 'android.intent.category.LEANBACK_LAUNCHER' in badging or 'leanback-launchable-activity:' in badging, 'TV launcher missing'
-    signing = subprocess.check_output([str(apksigner), 'verify', '--verbose', '--print-certs', str(apk)], text=True)
+    signing = subprocess.check_output([str(apksigner), '-JXmx128M', '-JXms16M', 'verify', '--verbose', '--print-certs', str(apk)], text=True)
     fingerprints = re.findall(r'certificate SHA-256 digest: ([0-9a-fA-F]+)', signing)
     assert fingerprints and all(value.lower() == SIGNER for value in fingerprints), 'Dedicated fork signer mismatch'
     manifest = json.loads(native_manifest.read_text(encoding='utf-8'))
