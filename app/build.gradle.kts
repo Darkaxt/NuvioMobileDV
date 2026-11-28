@@ -138,8 +138,6 @@ android {
         versionCode = 11101
         versionName = "1.1.1-nuviodv.1"
 
-        ndk { abiFilters += "armeabi-v7a" }
-
         buildConfigField("String", "PARENTAL_GUIDE_API_URL", "\"${localProperties.getProperty("PARENTAL_GUIDE_API_URL", "")}\"")
         buildConfigField("String", "INTRODB_API_URL", "\"${localProperties.getProperty("INTRODB_API_URL", "")}\"")
         buildConfigField("String", "TRAILER_API_URL", "\"${localProperties.getProperty("TRAILER_API_URL", "")}\"")
