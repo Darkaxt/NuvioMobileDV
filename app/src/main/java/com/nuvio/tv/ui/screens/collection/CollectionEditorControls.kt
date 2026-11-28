@@ -213,7 +213,7 @@ fun collectionSourceKey(source: CollectionSource): String {
     return when (source) {
         is AddonCatalogCollectionSource -> "addon_${source.addonId}_${source.type}_${source.catalogId}_${source.genre.orEmpty()}"
         is TmdbCollectionSource -> "tmdb_${source.sourceType}_${source.tmdbId}_${source.mediaType}_${source.sortBy}_${source.filters.hashCode()}"
-        is TraktCollectionSource -> "trakt_${source.traktListId}_${source.mediaType}_${source.sortBy}_${source.sortHow}"
+        is TraktCollectionSource -> source.catalogKey()
     }
 }
 
@@ -245,6 +245,7 @@ fun tmdbSourceSubtitle(source: TmdbCollectionSource): String {
 
 @Composable
 fun traktSourceSubtitle(source: TraktCollectionSource): String {
+    if (!source.isPublicList) return "Trakt • ${source.title}"
     val media = when (source.mediaType) {
         TmdbCollectionMediaType.MOVIE -> stringResource(R.string.type_movies)
         TmdbCollectionMediaType.TV -> stringResource(R.string.type_series_plural)

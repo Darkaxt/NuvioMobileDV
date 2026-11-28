@@ -48,6 +48,32 @@ import retrofit2.http.Query
 
 interface TraktApi {
 
+    @GET("recommendations/movies")
+    suspend fun getRecommendedMovies(
+        @Header("Authorization") authorization: String,
+        @Query("limit") limit: Int = 50,
+        @Query("extended") extended: String = "full,images",
+        @Query("ignore_collected") ignoreCollected: Boolean = false,
+        @Query("ignore_watchlisted") ignoreWatchlisted: Boolean = false
+    ): Response<List<TraktMovieDto>>
+
+    @GET("recommendations/shows")
+    suspend fun getRecommendedShows(
+        @Header("Authorization") authorization: String,
+        @Query("limit") limit: Int = 50,
+        @Query("extended") extended: String = "full,images",
+        @Query("ignore_collected") ignoreCollected: Boolean = false,
+        @Query("ignore_watchlisted") ignoreWatchlisted: Boolean = false
+    ): Response<List<TraktShowDto>>
+
+    @GET("calendars/my/shows/{start}/{days}")
+    suspend fun getPersonalCalendar(
+        @Header("Authorization") authorization: String,
+        @Path("start") start: String,
+        @Path("days") days: Int,
+        @Query("extended") extended: String = "full,images"
+    ): Response<List<com.nuvio.tv.data.remote.dto.trakt.TraktCalendarEntryDto>>
+
     @POST("oauth/device/code")
     suspend fun requestDeviceCode(
         @Body body: TraktDeviceCodeRequestDto
@@ -158,7 +184,8 @@ interface TraktApi {
         @Path("id") id: String,
         @Query("hidden") hidden: Boolean = false,
         @Query("specials") specials: Boolean = false,
-        @Query("count_specials") countSpecials: Boolean = false
+        @Query("count_specials") countSpecials: Boolean = false,
+        @Query("extended") extended: String = "full"
     ): Response<TraktShowProgressResponseDto>
 
     @GET("shows/{id}/seasons")

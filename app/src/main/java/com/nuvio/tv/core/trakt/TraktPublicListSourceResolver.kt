@@ -29,6 +29,16 @@ import java.util.Locale
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
+import com.nuvio.tv.data.remote.dto.trakt.TraktCalendarEntryDto
+import com.nuvio.tv.data.remote.dto.trakt.TraktShowProgressResponseDto
+import com.nuvio.tv.data.remote.dto.trakt.TraktWatchedShowItemDto
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
+import java.time.Instant
+import java.time.LocalDate
 
 data class TraktPublicListImportMetadata(
     val title: String? = null,
@@ -58,6 +68,7 @@ class TraktPublicListSourceResolver @Inject constructor(
         emit(NetworkResult.Loading)
         val result = runCatching {
             withContext(Dispatchers.IO) {
+                if (!source.isPublicList) return@withContext resolvePersonal(source, page)
                 val type = source.mediaType.toTraktType()
                 val sortBy = TraktListSort.normalize(source.sortBy)
                 val sortHow = TraktSortHow.normalize(source.sortHow)
@@ -107,6 +118,102 @@ class TraktPublicListSourceResolver @Inject constructor(
             coverImageUrl = list.images?.posters.firstTraktImageUrl(),
             traktListId = id
         )
+    }
+
+    private suspend fun <T> authorized(call: suspend (String) -> Response<T>): Response<T> {
+        val response = traktAuthService.executeAuthorizedRequest(call)
+            ?: error("Connect your Trakt account to use personal catalogues")
+        check(response.isSuccessful) { "Personal Trakt catalogue request failed (${response.code()})" }
+        return response
+    }
+
+    private suspend fun <T> allPages(call: suspend (Int) -> Response<List<T>>): List<T> {
+        val items = mutableListOf<T>()
+        var page = 1
+        while (true) {
+            val response = call(page)
+            val batch = response.body().orEmpty()
+            items.addAll(batch)
+            val last = response.headers()["X-Pagination-Page-Count"]?.toIntOrNull() ?: page
+            if (batch.isEmpty() || page >= last) return items
+            page++
+        }
+    }
+
+    private suspend fun resolvePersonal(source: TraktCollectionSource, page: Int): CatalogRow {
+        if (page > 1 && source.traktSourceType != "watchlist") return row(source, page, false, emptyList())
+        var hasMore = false
+        val items = when (source.traktSourceType) {
+            "recommendations" -> when (source.mediaType) {
+                TmdbCollectionMediaType.MOVIE -> authorized { traktApi.getRecommendedMovies(it) }
+                    .body().orEmpty().mapNotNull { it.toPreview() }
+                TmdbCollectionMediaType.TV -> authorized { traktApi.getRecommendedShows(it) }
+                    .body().orEmpty().mapNotNull { it.toPreview() }
+            }
+            "watchlist" -> {
+                val type = if (source.mediaType == TmdbCollectionMediaType.MOVIE) "movies" else "shows"
+                val response = authorized { traktApi.getUserWatchlist(it, "me", type, page = page, limit = PAGE_LIMIT) }
+                hasMore = page < (response.headers()["X-Pagination-Page-Count"]?.toIntOrNull() ?: page)
+                response.body().orEmpty().mapNotNull { it.toPreview(source.mediaType) }
+            }
+            "calendar" -> {
+                val entries = authorized { traktApi.getPersonalCalendar(it, LocalDate.now().toString(), source.calendarDays?.coerceIn(1, 7) ?: 1) }
+                    .body().orEmpty()
+                entries.sortedBy { it.firstAired.orEmpty() }.distinctBy { it.show?.ids?.trakt }
+                    .mapNotNull { entry -> entry.show?.toPreview()?.copy(released = entry.firstAired) }
+            }
+            "up_next", "unwatched" -> personalProgress(source)
+            else -> error("Unsupported personal Trakt source: ${source.traktSourceType}")
+        }.distinctBy { "${it.apiType}:${it.id}" }
+        return row(source, page, hasMore && items.isNotEmpty(), items)
+    }
+
+    private data class PersonalProgress(
+        val watched: TraktWatchedShowItemDto,
+        val progress: TraktShowProgressResponseDto
+    )
+
+    private suspend fun personalProgress(source: TraktCollectionSource): List<MetaPreview> = coroutineScope {
+        val watched = async {
+            allPages { page -> authorized { traktApi.getWatchedShows(it, "full,images", page, 100) } }
+        }
+        val hidden = async {
+            allPages { page -> authorized { traktApi.getHiddenItems(it, "dropped", "show", page, 100) } }
+                .mapNotNull { it.show?.ids?.trakt }.toSet()
+        }
+        val recent = if (source.traktSourceType == "unwatched") async {
+            authorized { traktApi.getPersonalCalendar(it, LocalDate.now().minusDays(30).toString(), 31) }
+                .body().orEmpty().groupBy { it.show?.ids?.trakt }
+                .mapValues { (_, entries) -> entries.mapNotNull { it.firstAired }.maxOrNull().orEmpty() }
+        } else null
+        val hiddenIds = hidden.await()
+        val candidates = watched.await().filter { it.show?.ids?.trakt?.let { id -> id !in hiddenIds } == true }
+            .sortedByDescending { it.lastWatchedAt.orEmpty() }.take(70)
+        val permits = Semaphore(8)
+        val snapshots = candidates.map { item -> async {
+            permits.withPermit {
+                val id = requireNotNull(item.show?.ids?.trakt)
+                val response = authorized { traktApi.getShowProgressWatched(it, id.toString()) }
+                response.body()?.let { PersonalProgress(item, it) }
+            }
+        } }.awaitAll().filterNotNull()
+        val now = Instant.now()
+        val airings = recent?.await().orEmpty()
+        snapshots.filter { snapshot ->
+            if (source.traktSourceType == "up_next") {
+                snapshot.progress.nextEpisode?.firstAired?.let {
+                    runCatching { !Instant.parse(it).isAfter(now) }.getOrDefault(false)
+                } == true
+            } else (snapshot.progress.aired ?: 0) > (snapshot.progress.completed ?: 0)
+        }.sortedWith(compareByDescending<PersonalProgress> {
+            if (source.traktSourceType == "unwatched") airings[it.watched.show?.ids?.trakt].orEmpty() else ""
+        }.thenByDescending { it.watched.lastWatchedAt.orEmpty() }).take(PAGE_LIMIT).mapNotNull { snapshot ->
+            val episode = snapshot.progress.nextEpisode
+            snapshot.watched.show?.toPreview()?.copy(
+                released = if (source.traktSourceType == "unwatched") airings[snapshot.watched.show?.ids?.trakt] else episode?.firstAired,
+                description = episode?.let { "S${it.season} E${it.number} • ${it.title.orEmpty()}" }
+            )
+        }
     }
 
     suspend fun searchPublicLists(query: String): List<TraktPublicListSearchResult> = withContext(Dispatchers.IO) {
@@ -310,14 +417,7 @@ class TraktPublicListSourceResolver @Inject constructor(
     }
 
     private fun TraktCollectionSource.key(): String {
-        return listOf(
-            "trakt",
-            "list",
-            traktListId.toString(),
-            mediaType.value,
-            sortBy.lowercase(Locale.US),
-            sortHow.lowercase(Locale.US)
-        ).joinToString("_")
+        return catalogKey()
     }
 
     private fun errorMessageFor(code: Int, fallback: String): String {

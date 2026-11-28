@@ -33,8 +33,42 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
+import com.nuvio.tv.data.remote.dto.trakt.TraktCalendarEntryDto
+import com.nuvio.tv.data.remote.dto.trakt.TraktEpisodeDto
+import com.nuvio.tv.data.remote.dto.trakt.TraktShowProgressResponseDto
+import com.nuvio.tv.data.remote.dto.trakt.TraktWatchedShowItemDto
 
 class TraktPublicListSourceResolverTest {
+
+    @Test
+    fun `personal sources use authorized APIs and retain distinct catalogue identities`() = runTest {
+        val api = mockk<TraktApi>()
+        val movie = TraktMovieDto(title = "Personal movie", ids = TraktIdsDto(trakt = 1, imdb = "tt0000001"))
+        val show = TraktShowDto(title = "Personal show", ids = TraktIdsDto(trakt = 2, imdb = "tt0000002"))
+        val episode = TraktEpisodeDto(title = "Next", season = 1, number = 2, firstAired = "2020-01-01T00:00:00Z")
+        coEvery { api.getRecommendedMovies(any(), any(), any(), any(), any()) } returns Response.success(listOf(movie))
+        coEvery { api.getRecommendedShows(any(), any(), any(), any(), any()) } returns Response.success(listOf(show))
+        coEvery { api.getUserWatchlist(any(), "me", "movies", any(), any(), any(), any()) } returns Response.success(listOf(TraktListItemDto(movie = movie)))
+        coEvery { api.getUserWatchlist(any(), "me", "shows", any(), any(), any(), any()) } returns Response.success(listOf(TraktListItemDto(show = show)))
+        coEvery { api.getWatchedShows(any(), any(), any(), any()) } returns Response.success(listOf(TraktWatchedShowItemDto(show = show, lastWatchedAt = "2020-01-01T00:00:00Z")))
+        coEvery { api.getHiddenItems(any(), any(), any(), any(), any()) } returns Response.success(emptyList())
+        coEvery { api.getShowProgressWatched(any(), any(), any(), any(), any(), any()) } returns Response.success(TraktShowProgressResponseDto(aired = 2, completed = 1, nextEpisode = episode))
+        coEvery { api.getPersonalCalendar(any(), any(), any(), any()) } returns Response.success(listOf(TraktCalendarEntryDto(firstAired = episode.firstAired, show = show, episode = episode)))
+        val resolver = resolver(api, authenticated = true)
+        val personal = listOf("recommendations" to TmdbCollectionMediaType.MOVIE, "watchlist" to TmdbCollectionMediaType.MOVIE,
+            "recommendations" to TmdbCollectionMediaType.TV, "up_next" to TmdbCollectionMediaType.TV,
+            "unwatched" to TmdbCollectionMediaType.TV, "calendar" to TmdbCollectionMediaType.TV, "watchlist" to TmdbCollectionMediaType.TV)
+        val rows = personal.map { (type, media) ->
+            val result = resolver.resolve(TraktCollectionSource(title = type, traktSourceType = type, mediaType = media))
+                .first { it !is NetworkResult.Loading }
+            assertTrue(result.toString(), result is NetworkResult.Success)
+            (result as NetworkResult.Success).data
+        }
+        assertEquals(7, rows.map { it.catalogId }.distinct().size)
+        assertTrue(rows.all { it.items.size == 1 && !it.hasMore })
+        assertEquals("tt0000001", rows.first().items.single().id)
+        assertEquals("tt0000002", rows.last().items.single().id)
+    }
     private val context = mockk<Context>(relaxed = true) {
         every { getString(R.string.collections_editor_trakt_list_with_id, any()) } answers {
             "Trakt List ${stringFormatArg()}"

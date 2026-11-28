@@ -784,7 +784,7 @@ fun FolderEditorContent(
                                     Icon(Icons.Default.Edit, stringResource(R.string.cd_edit))
                                 }
                             }
-                            if (traktSource != null) {
+                            if (traktSource != null && traktSource.isPublicList) {
                                 Button(
                                     onClick = { viewModel.editTraktSource(index) },
                                     colors = ButtonDefaults.colors(

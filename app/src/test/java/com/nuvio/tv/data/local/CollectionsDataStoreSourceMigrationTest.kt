@@ -59,6 +59,23 @@ class CollectionsDataStoreSourceMigrationTest {
     }
 
     @Test
+    fun `seven personal Trakt catalogues validate and round trip without list IDs`() {
+        val types = listOf("recommendations", "watchlist", "recommendations", "up_next", "unwatched", "calendar", "watchlist")
+        val sources = types.mapIndexed { index, type ->
+            """{"provider":"trakt","title":"Personal $index","traktSourceType":"$type","mediaType":"${if (index < 2) "MOVIE" else "TV"}","calendarDays":1}"""
+        }.joinToString(",")
+        val json = """[{"id":"personal","title":"Trakt","folders":[{"id":"seven","title":"My Trakt","sources":[$sources]}]}]"""
+        assertTrue(store.validateCollectionsJson(json).valid)
+        val imported = store.importFromJson(json)
+        val restored = store.importFromJson(store.exportToJson(imported)).single().folders.single().sources
+            .map { it as TraktCollectionSource }
+        assertEquals(types, restored.map { it.traktSourceType })
+        assertEquals(7, restored.map { it.catalogKey() }.distinct().size)
+        assertTrue(restored.none { it.isPublicList })
+        assertFalse(store.exportToJson(imported).contains("\"traktListId\""))
+    }
+
+    @Test
     fun `export includes provider aware tmdb sources`() {
         val collection = com.nuvio.tv.domain.model.Collection(
             id = "collection",

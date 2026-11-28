@@ -1,0 +1,41 @@
+# NuvioDV TV ARMv7
+
+This TV branch is based on official NuvioTV stable 1.1.1, commit
+4cb3e3492a1e17a911702e74926bedecd593edea. It preserves the Leanback/D-pad
+interface, current Nuvio account backend and profile collection source contracts.
+
+The package is `com.darkaxt.nuviodv.tv`, distinct from both stock Nuvio and
+the mobile fork. The initial supported ABI is `armeabi-v7a`; this does not
+change the mobile release's ARM64 contract. Native MPV is built by the existing
+Darkaxt/mpv-android-libdovi producer with its pinned DV/libplacebo patches,
+qualified ELF32 ARM payload, complete dependencies and libdovi exports.
+The player uses gpu-next, retaining the TV player's hardware decode preferences.
+
+TV releases use `tv-v<version>` tags and `NuvioDV-TV-<version>-armeabi-v7a.apk`
+assets in the existing repository. They are normal published releases with
+`make_latest=false`, keeping mobile latest intact. The TV updater inventories
+releases, accepts only TV tags and compatible TV assets, and never selects the
+repository's mobile latest endpoint. Fork revision suffixes are stable revisions.
+
+Release signing and authenticated runtime properties reuse the existing fork's
+dedicated secret configuration; do not use upstream's development signing key.
+No secret values belong in source, build logs or release evidence.
+
+Migration: keep stock Nuvio installed and its private data untouched until the
+new app is linked through the normal account/device flow and cloud profiles,
+collections and addon configuration are verified. Shell/nonroot access cannot
+copy another nondebuggable app's private data. Retaining stock app data supplies
+the recovery path; uninstalling or clearing it is not part of migration.
+
+Required delivery checks: native provenance/hash and real ELF ABI/dependencies,
+APK package/version/signer, Leanback launch, ARMv7 cold-start, profile/configuration
+continuity, D-pad navigation, artwork without VPN, and real player decoding/rendering.
+
+Personal Trakt sources use the website/mobile `traktSourceType` and `calendarDays`
+fields without inventing a list ID. Recommendations and watchlists support movie
+and show media; Up Next uses aired next episodes; Recently Aired/unwatched uses
+account progress and the last 31 calendar days; calendar uses the configured 1-7
+days. Hidden/dropped shows are excluded. Public-list behavior stays compatible.
+Import, persistence, native configuration-server export and source keys preserve
+all seven personalized entries. Their public-list editor is not offered for
+non-list account sources. Existing addon sources and artwork references are kept.

@@ -22,6 +22,7 @@ import com.nuvio.tv.domain.model.TmdbCollectionSourceType
 import com.nuvio.tv.domain.model.TraktCollectionSource
 import com.nuvio.tv.domain.model.TraktListSort
 import com.nuvio.tv.domain.model.TraktSortHow
+import com.nuvio.tv.domain.model.PERSONAL_TRAKT_SOURCE_TYPES
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -168,7 +169,9 @@ class CollectionsDataStore @Inject constructor(
                         if (isTmdbSource && source["tmdbSourceType"] !is String) {
                             return ValidationResult(false, appContext.getString(com.nuvio.tv.R.string.collections_import_error_missing_tmdb_type, title, folderTitle, k + 1))
                         }
-                        if (isTraktSource && (source["traktListId"] as? Number)?.toLong() == null) {
+                        val personalTraktType = source["traktSourceType"] as? String
+                        if (isTraktSource && personalTraktType !in PERSONAL_TRAKT_SOURCE_TYPES &&
+                            ((source["traktListId"] as? Number)?.toLong() ?: 0L) <= 0L) {
                             return ValidationResult(false, appContext.getString(com.nuvio.tv.R.string.collections_import_error_missing_trakt_list_id, title, folderTitle, k + 1))
                         }
                     }
@@ -236,6 +239,8 @@ class CollectionsDataStore @Inject constructor(
         val title: String? = null,
         val tmdbId: Int? = null,
         val traktListId: Long? = null,
+        val traktSourceType: String? = null,
+        val calendarDays: Int? = null,
         val mediaType: String? = null,
         val sortBy: String? = null,
         val sortHow: String? = null,
@@ -327,7 +332,9 @@ class CollectionsDataStore @Inject constructor(
             is TraktCollectionSource -> SerializableSource(
                 provider = "trakt",
                 title = title,
-                traktListId = traktListId,
+                traktListId = traktListId.takeIf { isPublicList },
+                traktSourceType = traktSourceType,
+                calendarDays = calendarDays,
                 mediaType = mediaType.name,
                 sortBy = sortBy,
                 sortHow = sortHow
@@ -417,11 +424,14 @@ class CollectionsDataStore @Inject constructor(
                 )
             }
             "trakt" -> {
-                val id = traktListId?.takeIf { it > 0L } ?: return null
+                val personal = traktSourceType?.lowercase()?.takeIf { it in PERSONAL_TRAKT_SOURCE_TYPES }
+                val id = traktListId?.takeIf { it > 0L } ?: if (personal != null) 0L else return null
                 TraktCollectionSource(
                     title = title?.takeIf { it.isNotBlank() }
                         ?: string(R.string.collections_editor_trakt_list_with_id, id),
                     traktListId = id,
+                    traktSourceType = personal,
+                    calendarDays = calendarDays,
                     mediaType = mediaType?.let { raw ->
                         runCatching { TmdbCollectionMediaType.valueOf(raw.uppercase()) }.getOrNull()
                     } ?: TmdbCollectionMediaType.MOVIE,

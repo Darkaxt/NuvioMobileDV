@@ -504,6 +504,7 @@ class CollectionEditorViewModel @Inject constructor(
         _uiState.update { state ->
             val folder = state.editingFolder ?: return@update state
             val source = folder.sources.getOrNull(index) as? TraktCollectionSource ?: return@update state
+            if (!source.isPublicList) return@update state
             state.copy(
                 showTraktSourcePicker = true,
                 editingTraktSourceIndex = index,

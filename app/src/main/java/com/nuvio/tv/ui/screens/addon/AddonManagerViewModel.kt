@@ -766,7 +766,9 @@ class AddonManagerViewModel @Inject constructor(
                                 is TraktCollectionSource -> CollectionSourceInfo(
                                     provider = "trakt",
                                     title = source.title,
-                                    traktListId = source.traktListId,
+                                    traktListId = source.traktListId.takeIf { source.isPublicList },
+                                    traktSourceType = source.traktSourceType,
+                                    calendarDays = source.calendarDays,
                                     mediaType = source.mediaType.name,
                                     sortBy = source.sortBy,
                                     sortHow = source.sortHow

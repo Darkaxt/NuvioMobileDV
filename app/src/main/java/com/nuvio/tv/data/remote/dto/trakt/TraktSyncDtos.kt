@@ -70,7 +70,8 @@ data class TraktUserEpisodeHistoryItemDto(
 data class TraktShowProgressResponseDto(
     @Json(name = "aired") val aired: Int? = null,
     @Json(name = "completed") val completed: Int? = null,
-    @Json(name = "seasons") val seasons: List<TraktShowSeasonProgressDto>? = null
+    @Json(name = "seasons") val seasons: List<TraktShowSeasonProgressDto>? = null,
+    @Json(name = "next_episode") val nextEpisode: TraktEpisodeDto? = null
 )
 
 @JsonClass(generateAdapter = true)

@@ -3304,7 +3304,8 @@ async function doImport() {
 	          var provider = (s.provider || 'addon').toLowerCase();
 	          if (provider === 'addon' && (typeof s.addonId !== 'string' || typeof s.type !== 'string' || typeof s.catalogId !== 'string')) { errEl.textContent = formatTemplate(i18n.importSourceMissingAddonFields, { collection: c.title, folder: f.title, index: k + 1 }); errEl.style.display = 'block'; return; }
 	          if (provider === 'tmdb' && typeof s.tmdbSourceType !== 'string') { errEl.textContent = formatTemplate(i18n.importSourceMissingTmdbType, { collection: c.title, folder: f.title, index: k + 1 }); errEl.style.display = 'block'; return; }
-	          if (provider === 'trakt' && typeof s.traktListId !== 'number') { errEl.textContent = formatTemplate(i18n.importSourceMissingTraktId, { collection: c.title, folder: f.title, index: k + 1 }); errEl.style.display = 'block'; return; }
+	          var personalTrakt = ['recommendations','watchlist','up_next','unwatched','calendar'].indexOf(s.traktSourceType) >= 0;
+	          if (provider === 'trakt' && !personalTrakt && (typeof s.traktListId !== 'number' || s.traktListId <= 0)) { errEl.textContent = formatTemplate(i18n.importSourceMissingTraktId, { collection: c.title, folder: f.title, index: k + 1 }); errEl.style.display = 'block'; return; }
         }
       }
     }

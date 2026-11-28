@@ -10,10 +10,12 @@ internal object ReleaseSelector {
 
     fun eligibleReleases(
         releases: List<GitHubReleaseDto>,
-        channel: UpdateChannel
+        channel: UpdateChannel,
+        requiredTagPrefix: String = ""
     ): List<GitHubReleaseDto> = releases
         .asSequence()
         .filterNot(GitHubReleaseDto::draft)
+        .filter { it.tagName.orEmpty().startsWith(requiredTagPrefix) }
         .mapNotNull { release ->
             val version = releaseVersion(release) ?: return@mapNotNull null
             ReleaseCandidate(
@@ -34,8 +36,12 @@ internal object ReleaseSelector {
         release: GitHubReleaseDto,
         version: SemanticVersion
     ): Boolean = release.prerelease ||
-        version.prerelease.isNotEmpty() ||
+        (version.prerelease.isNotEmpty() && !isStableForkRevision(version)) ||
         prereleaseNamePattern.containsMatchIn(release.name.orEmpty())
+
+    private fun isStableForkRevision(version: SemanticVersion): Boolean =
+        version.prerelease.size == 2 && version.prerelease[0] == "nuviodv" &&
+            version.prerelease[1].all(Char::isDigit)
 
     private data class ReleaseCandidate(
         val release: GitHubReleaseDto,

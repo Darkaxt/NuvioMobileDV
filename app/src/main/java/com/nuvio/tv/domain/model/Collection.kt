@@ -34,11 +34,22 @@ data class TmdbCollectionSource(
 @Immutable
 data class TraktCollectionSource(
     val title: String,
-    val traktListId: Long,
+    val traktListId: Long = 0L,
     val mediaType: TmdbCollectionMediaType = TmdbCollectionMediaType.MOVIE,
     val sortBy: String = TraktListSort.RANK.value,
-    val sortHow: String = TraktSortHow.ASC.value
-) : CollectionSource
+    val sortHow: String = TraktSortHow.ASC.value,
+    val traktSourceType: String? = null,
+    val calendarDays: Int? = null
+) : CollectionSource {
+    val isPublicList: Boolean get() = traktSourceType.isNullOrBlank() || traktSourceType == "public_list"
+    fun catalogKey(): String = if (isPublicList) {
+        "trakt_list_${traktListId}_${mediaType.value}_${sortBy.lowercase()}_${sortHow.lowercase()}"
+    } else {
+        "trakt_${traktSourceType}_${mediaType.value}_${if (traktSourceType == "calendar") calendarDays?.coerceIn(1, 7) ?: 1 else ""}"
+    }
+}
+
+val PERSONAL_TRAKT_SOURCE_TYPES = setOf("recommendations", "watchlist", "up_next", "unwatched", "calendar")
 
 enum class TmdbCollectionSourceType {
     LIST,

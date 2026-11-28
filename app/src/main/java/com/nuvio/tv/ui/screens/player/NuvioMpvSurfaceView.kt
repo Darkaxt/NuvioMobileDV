@@ -313,7 +313,7 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
         hi10pGnextSoftwareFallbackActive = active
         if (!initialized || appliedHi10pGnextSoftwareFallback == active) return
         runCatching {
-            val videoOutput = if (active) MPV_VIDEO_OUTPUT_GPU_NEXT else MPV_VIDEO_OUTPUT_GPU
+            val videoOutput = MPV_VIDEO_OUTPUT_GPU_NEXT
             val hardwareDecoder = if (active) MPV_HWDEC_DISABLED else hardwareDecodeMode.toMpvHwdecValue()
             setVo(videoOutput)
             mpv.setPropertyString("vo", videoOutput)
@@ -745,7 +745,8 @@ class NuvioMpvSurfaceView @JvmOverloads constructor(
     override fun initOptions() {
         mpv.setOptionString("profile", "fast")
         mpv.setOptionString("msg-level", "ffmpeg=warn,vd=warn,ad=warn,vo=warn,ao=warn,demux=warn,lavf=warn,cplayer=warn,autoconvert=warn,hwupload=warn")
-        setVo(if (hi10pGnextSoftwareFallbackActive) MPV_VIDEO_OUTPUT_GPU_NEXT else MPV_VIDEO_OUTPUT_GPU)
+        // The qualified libplacebo/libdovi payload processes DV metadata through gpu-next.
+        setVo(MPV_VIDEO_OUTPUT_GPU_NEXT)
         mpv.setOptionString("gpu-context", "android")
         mpv.setOptionString("opengl-es", "yes")
         mpv.setOptionString("user-agent", PlayerMediaSourceFactory.DEFAULT_USER_AGENT)

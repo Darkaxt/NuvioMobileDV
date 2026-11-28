@@ -1207,14 +1207,7 @@ class FolderDetailViewModel @Inject constructor(
     }
 
     private fun buildTraktSourceKey(source: TraktCollectionSource): String {
-        return listOf(
-            "trakt",
-            "list",
-            source.traktListId.toString(),
-            source.mediaType.value,
-            source.sortBy.lowercase(java.util.Locale.US),
-            source.sortHow.lowercase(java.util.Locale.US)
-        ).joinToString("_")
+        return source.catalogKey()
     }
 
     private fun String.toCollectionRawType(): String {
