@@ -9,6 +9,8 @@ the mobile fork. The initial supported ABI is `armeabi-v7a`; this does not
 change the mobile release's ARM64 contract. Native MPV is built by the existing
 Darkaxt/mpv-android-libdovi producer with its pinned DV/libplacebo patches,
 qualified ELF32 ARM payload, complete dependencies and libdovi exports.
+The obsolete, unmapped `libmpv-android` gitlink is removed; native input is the
+qualified AAR and manifest, so Git submodule inventory/checkout cleanup stays valid.
 The player uses gpu-next, retaining the TV player's hardware decode preferences.
 
 TV releases use `tv-v<version>` tags and `NuvioDV-TV-<version>-armeabi-v7a.apk`
