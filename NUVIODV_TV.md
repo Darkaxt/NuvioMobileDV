@@ -19,6 +19,9 @@ repository's mobile latest endpoint. Fork revision suffixes are stable revisions
 
 Release signing and authenticated runtime properties reuse the existing fork's
 dedicated secret configuration; do not use upstream's development signing key.
+The TV workflow additionally requires `NUVIODV_TMDB_API_KEY` for native TMDB
+collections. It overrides any stale bundled property and is checked in the actual
+generated release configuration without logging its value.
 No secret values belong in source, build logs or release evidence.
 
 Migration: keep stock Nuvio installed and its private data untouched until the

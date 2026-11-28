@@ -4,6 +4,7 @@ set -euo pipefail
 required_environment=(
   RUNTIME_PROPERTIES_BASE64
   MDBLIST_CLIENT_ID
+  TMDB_API_KEY
   KEYSTORE_BASE64
   STORE_PASSWORD
   KEY_ALIAS
@@ -36,8 +37,9 @@ if [[ ! -s "${keystore_path}" ]]; then
   exit 1
 fi
 
-sed -E '/^[[:space:]]*(sdk\.dir|MDBLIST_CLIENT_ID|NUVIO_RELEASE_STORE_FILE|NUVIO_RELEASE_STORE_PASSWORD|NUVIO_RELEASE_KEY_ALIAS|NUVIO_RELEASE_KEY_PASSWORD)[[:space:]]*=/d' \
+sed -E '/^[[:space:]]*(sdk\.dir|MDBLIST_CLIENT_ID|TMDB_API_KEY|NUVIO_RELEASE_STORE_FILE|NUVIO_RELEASE_STORE_PASSWORD|NUVIO_RELEASE_KEY_ALIAS|NUVIO_RELEASE_KEY_PASSWORD)[[:space:]]*=/d' \
   "${runtime_properties}" > "${sanitized_properties}"
+printf '\nTMDB_API_KEY=%s\n' "${TMDB_API_KEY}" >> "${sanitized_properties}"
 
 required_runtime_properties=(
   NUVIO_SUPABASE_URL

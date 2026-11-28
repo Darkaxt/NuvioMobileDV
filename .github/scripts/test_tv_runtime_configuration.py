@@ -20,7 +20,8 @@ class RuntimeConfigurationTests(unittest.TestCase):
     def configure(self, text, missing=None):
         env = os.environ.copy()
         env.update(RUNTIME_PROPERTIES_BASE64=base64.b64encode(text.encode()).decode(),
-                   MDBLIST_CLIENT_ID='fixture-mdblist', KEYSTORE_BASE64=base64.b64encode(b'fixture-keystore').decode(),
+                   MDBLIST_CLIENT_ID='fixture-mdblist', TMDB_API_KEY='fixture-tmdb',
+                   KEYSTORE_BASE64=base64.b64encode(b'fixture-keystore').decode(),
                    STORE_PASSWORD='fixture-store', KEY_ALIAS='fixture-alias', KEY_PASSWORD='fixture-key',
                    RUNNER_TEMP=self.root.as_posix(), OUTPUT_PROPERTIES=self.output.as_posix(),
                    TMPDIR=self.root.as_posix())
@@ -37,8 +38,8 @@ class RuntimeConfigurationTests(unittest.TestCase):
         complete = '\n'.join(f'{key}={value}' for key, value in required.items())
         self.assertNotEqual(0, self.configure('NUVIO_SUPABASE_URL=https://incomplete.invalid').returncode)
         self.assertNotEqual(0, self.configure(complete, missing='MDBLIST_CLIENT_ID').returncode)
-        self.assertNotEqual(0, self.configure(complete.replace('TMDB_API_KEY=fixture-tmdb', '')).returncode)
-        result = self.configure(complete + '\nsdk.dir=/stale-sdk\nNUVIO_RELEASE_STORE_FILE=/stale.jks\nMDBLIST_CLIENT_ID=stale\n')
+        self.assertNotEqual(0, self.configure(complete, missing='TMDB_API_KEY').returncode)
+        result = self.configure(complete + '\nsdk.dir=/stale-sdk\nNUVIO_RELEASE_STORE_FILE=/stale.jks\nMDBLIST_CLIENT_ID=stale\nTMDB_API_KEY=stale\n')
         self.assertEqual(0, result.returncode, result.stderr)
         properties = dict(line.split('=', 1) for line in self.output.read_text().splitlines() if '=' in line)
         for key, value in required.items():
@@ -47,8 +48,10 @@ class RuntimeConfigurationTests(unittest.TestCase):
         self.assertEqual('fixture-mdblist', properties['MDBLIST_CLIENT_ID'])
         self.assertEqual('fixture-keystore', (self.root / 'nuviodv-release.jks').read_text())
         self.assertEqual(1, self.output.read_text().count('MDBLIST_CLIENT_ID='))
+        self.assertEqual(1, self.output.read_text().count('TMDB_API_KEY='))
         self.assertNotIn('fixture-anon', result.stdout + result.stderr)
         self.assertNotIn('fixture-secret', result.stdout + result.stderr)
+        self.assertNotIn('fixture-tmdb', result.stdout + result.stderr)
 
 
 if __name__ == '__main__':
