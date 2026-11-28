@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       focused_revalidation:
-        description: Recheck the corrected personal Trakt and metadata boundary tests against the prior full-suite result
+        description: Recheck personal Trakt and the affected metadata repository/focus contracts against the prior full-suite result
         type: boolean
         default: false
 
@@ -41,20 +41,27 @@ jobs:
         run: sha256sum --check app/libs/mpv-android-libdovi-armv7l.aar.sha256
       - name: Record runner memory for the qualified R8 heap
         run: free -m
-      - name: Verify TV host behavior and build signed ARMv7 APK
+      - name: Verify TV host behavior
         if: ${{ !inputs.focused_revalidation }}
         run: >-
-          ./gradlew :app:testFullReleaseUnitTest :app:assembleFullRelease
+          ./gradlew :app:testFullReleaseUnitTest
           --no-daemon --max-workers=2 --no-parallel
           '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m'
           -Pkotlin.compiler.execution.strategy=in-process --stacktrace
-      - name: Revalidate corrected host contracts and build signed ARMv7 APK
+      - name: Revalidate corrected host contracts
         if: ${{ inputs.focused_revalidation }}
         run: >-
           ./gradlew :app:testFullReleaseUnitTest
           --tests 'com.nuvio.tv.core.trakt.TraktPublicListSourceResolverTest'
-          --tests 'com.nuvio.tv.ui.screens.home.HomeEnrichmentRepositoryBoundaryTest'
-          :app:assembleFullRelease
+          --tests 'com.nuvio.tv.ui.screens.home.HomeEnrichment*'
+          --tests 'com.nuvio.tv.data.repository.MetaRepository*'
+          --tests 'com.nuvio.tv.data.repository.MetaLookupLifecycleTest'
+          --no-daemon --max-workers=2 --no-parallel
+          '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m'
+          -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+      - name: Build signed ARMv7 APK after host acceptance
+        run: >-
+          ./gradlew :app:assembleFullRelease
           --no-daemon --max-workers=2 --no-parallel
           '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m'
           -Pkotlin.compiler.execution.strategy=in-process --stacktrace

@@ -37,6 +37,11 @@ Required delivery checks: native provenance/hash and real ELF ABI/dependencies,
 APK package/version/signer, Leanback launch, ARMv7 cold-start, profile/configuration
 continuity, D-pad navigation, artwork without VPN, and real player decoding/rendering.
 
+Metadata lookups publish a lazy shared producer atomically before execution and
+retire only that producer on completion. Fast failures cannot strand completed
+requests or remove a newer lookup, so focus retries remain usable after transport
+failures. Deterministic lifecycle and real repository/focus tests cover this path.
+
 Personal Trakt sources use the website/mobile `traktSourceType` and `calendarDays`
 fields without inventing a list ID. Recommendations and watchlists support movie
 and show media; Up Next uses aired next episodes; Recently Aired/unwatched uses
