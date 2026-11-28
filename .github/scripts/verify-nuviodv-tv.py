@@ -11,6 +11,11 @@ import zipfile
 
 SIGNER = '1fb94424753a90f993c678b6fa4322579253bb303f22c335db395a9e2557d571'
 PACKAGE = 'com.darkaxt.nuviodv.tv'
+AUTH_LOG_MARKERS = (
+    b'startDeviceLoginSession begin nonce=',
+    b'rpc start_tv_login_session request nonce=',
+    b'exchangeTvLoginSession request url=',
+)
 
 
 def verify(apk, tools, native_manifest, output):
@@ -27,6 +32,11 @@ def verify(apk, tools, native_manifest, output):
     manifest = json.loads(native_manifest.read_text(encoding='utf-8'))
     assert manifest['abi'] == 'armeabi-v7a', 'Unqualified native manifest ABI'
     with zipfile.ZipFile(apk) as archive:
+        dex_entries = [n for n in archive.namelist() if re.fullmatch(r'classes\d*\.dex', n)]
+        assert dex_entries, 'Application DEX missing'
+        for name in dex_entries:
+            dex = archive.read(name)
+            assert not any(marker in dex for marker in AUTH_LOG_MARKERS), 'Credential-bearing auth log diagnostics remain in release DEX'
         native_entries = [n for n in archive.namelist() if n.startswith('lib/') and n.endswith('.so')]
         assert native_entries and all(n.startswith('lib/armeabi-v7a/') for n in native_entries), 'Foreign native ABI packaged'
         for name in native_entries:
@@ -40,7 +50,8 @@ def verify(apk, tools, native_manifest, output):
               'abi': 'armeabi-v7a', 'signerSha256': SIGNER,
               'apkSha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
               'nativeSource': manifest.get('source_commit'), 'nativeAarSha256': manifest['aar_sha256'],
-              'verifiedNativeLibraries': len(manifest['libraries']), 'checks': 'passed'}
+              'verifiedNativeLibraries': len(manifest['libraries']),
+              'credentialAuthLogMarkersAbsent': True, 'checks': 'passed'}
     output.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report, indent=2))
 

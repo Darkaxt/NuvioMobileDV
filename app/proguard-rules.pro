@@ -111,6 +111,18 @@
 -keepclassmembers class com.lagradost.api.** { *; }
 
 # ── General ────────────────────────────────────────────────────────────────────
+# Upstream account diagnostics interpolate device codes/nonces and response bodies.
+# Published TV builds must not emit those values to Android's shared log buffers.
+-assumenosideeffects class android.util.Log {
+    public static int v(...);
+    public static int d(...);
+    public static int i(...);
+    public static int w(...);
+    public static int e(...);
+    public static int wtf(...);
+    public static int println(...);
+}
+
 # Keep line numbers for crash reports
 -keepattributes SourceFile,LineNumberTable
 -renamesourcefileattribute SourceFile

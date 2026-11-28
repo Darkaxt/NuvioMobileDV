@@ -39,12 +39,14 @@ jobs:
         run: python3 .github/scripts/test_tv_runtime_configuration.py
       - name: Check qualified native input
         run: sha256sum --check app/libs/mpv-android-libdovi-armv7l.aar.sha256
+      - name: Record runner memory for the qualified R8 heap
+        run: free -m
       - name: Verify TV host behavior and build signed ARMv7 APK
         if: ${{ !inputs.focused_revalidation }}
         run: >-
           ./gradlew :app:testFullReleaseUnitTest :app:assembleFullRelease
           --no-daemon --max-workers=2 --no-parallel
-          '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m'
+          '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m'
           -Pkotlin.compiler.execution.strategy=in-process --stacktrace
       - name: Revalidate corrected host contracts and build signed ARMv7 APK
         if: ${{ inputs.focused_revalidation }}
@@ -54,7 +56,7 @@ jobs:
           --tests 'com.nuvio.tv.ui.screens.home.HomeEnrichmentRepositoryBoundaryTest'
           :app:assembleFullRelease
           --no-daemon --max-workers=2 --no-parallel
-          '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m'
+          '-Dorg.gradle.jvmargs=-Xmx6g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=1024m'
           -Pkotlin.compiler.execution.strategy=in-process --stacktrace
       - name: Verify actual native payload, signer and authenticated configuration
         run: python3 .github/scripts/package-nuviodv-tv.py

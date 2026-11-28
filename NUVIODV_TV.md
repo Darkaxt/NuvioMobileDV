@@ -23,6 +23,9 @@ The TV workflow additionally requires `NUVIODV_TMDB_API_KEY` for native TMDB
 collections. It overrides any stale bundled property and is checked in the actual
 generated release configuration without logging its value.
 No secret values belong in source, build logs or release evidence.
+The minified published TV build removes Android Log calls because upstream account
+diagnostics interpolate login codes/nonces. APK verification rejects the known
+credential-bearing diagnostic markers if they remain in the delivered DEX.
 
 Migration: keep stock Nuvio installed and its private data untouched until the
 new app is linked through the normal account/device flow and cloud profiles,
