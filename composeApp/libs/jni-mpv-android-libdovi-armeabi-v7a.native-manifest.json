@@ -1,0 +1,127 @@
+{
+  "source_commit": "1bce728a3c9d5d12543387f882c84e7386790274",
+  "aar_sha256": "ce5031fc51532ff82f914bbe3cabec812c3d31f90bf7ded9720448739da19178",
+  "abi": "armeabi-v7a",
+  "libraries": {
+    "libavcodec.so": {
+      "sha256": "a9549de1fbb12d0fbeafb5f7359d3dc73bc260a11b4798b9832f8bcc30f1e31e",
+      "needed": [
+        "libandroid.so",
+        "libavutil.so",
+        "libc.so",
+        "libdl.so",
+        "libm.so",
+        "libmediandk.so",
+        "libswresample.so",
+        "libz.so"
+      ]
+    },
+    "libavdevice.so": {
+      "sha256": "1801aa053dd52cb05fa274b270d0ba965cddbd70e34fe303b143573f0e11be0b",
+      "needed": [
+        "libavformat.so",
+        "libavutil.so",
+        "libc.so"
+      ]
+    },
+    "libavfilter.so": {
+      "sha256": "c2bc1e0a8b3d17d504fe268d8cebdaa9b4153f8f0ea7f5c70420cca748aa6d95",
+      "needed": [
+        "libavcodec.so",
+        "libavformat.so",
+        "libavutil.so",
+        "libc.so",
+        "libm.so",
+        "libswresample.so",
+        "libswscale.so"
+      ]
+    },
+    "libavformat.so": {
+      "sha256": "8ee0497d112d3106c2a14d04ace3faf41507f9c7c94cfec9ad7000b688fb0ab4",
+      "needed": [
+        "libavcodec.so",
+        "libavutil.so",
+        "libc.so",
+        "libm.so",
+        "libz.so"
+      ]
+    },
+    "libavutil.so": {
+      "sha256": "9fd3213521d568b3cd7473d8029e856dc07f803cf52a1069f2b5ac24c41caa3e",
+      "needed": [
+        "libandroid.so",
+        "libc.so",
+        "libdl.so",
+        "libm.so"
+      ]
+    },
+    "libc++_shared.so": {
+      "sha256": "7ce65fd0fdd49236bc2ee618f6968dbb3fca46434845f563f2bb4c994878853e",
+      "needed": [
+        "libc.so",
+        "libdl.so",
+        "libm.so"
+      ]
+    },
+    "libmpv.so": {
+      "sha256": "7ee34834727775259b262b9739770d84c399cc45f72ab154aaeca90e2865d39c",
+      "needed": [
+        "libEGL.so",
+        "libOpenSLES.so",
+        "libandroid.so",
+        "libavcodec.so",
+        "libavdevice.so",
+        "libavfilter.so",
+        "libavformat.so",
+        "libavutil.so",
+        "libc++_shared.so",
+        "libc.so",
+        "libdl.so",
+        "libm.so",
+        "libswresample.so",
+        "libswscale.so",
+        "libz.so"
+      ]
+    },
+    "libplayer.so": {
+      "sha256": "c5565d7b80eb82d3d68ee4c416fa8946cf5ea9cdcbc75900012b1213d2527160",
+      "needed": [
+        "libEGL.so",
+        "libGLESv3.so",
+        "libavcodec.so",
+        "libc++_shared.so",
+        "libc.so",
+        "libdl.so",
+        "liblog.so",
+        "libm.so",
+        "libmpv.so",
+        "libswscale.so"
+      ]
+    },
+    "libswresample.so": {
+      "sha256": "2ffff425721fcf68cee5e427bb3a7b5f4c28e5188485ba5bd377fb424274e029",
+      "needed": [
+        "libavutil.so",
+        "libc.so",
+        "libm.so"
+      ]
+    },
+    "libswscale.so": {
+      "sha256": "138f6aa8b2182331dba579bf3b8f95f8ba8c81b2351751dca7996e8cd947ea1b",
+      "needed": [
+        "libavutil.so",
+        "libc.so",
+        "libm.so"
+      ]
+    }
+  },
+  "wrapper_classes": [
+    "is/xyz/mpv/BaseMPVView.class",
+    "is/xyz/mpv/MPV.class",
+    "is/xyz/mpv/MPVNode.class"
+  ],
+  "libdovi_exports": [
+    "dovi_parse_rpu",
+    "dovi_parse_rpu_bin_file"
+  ]
+}

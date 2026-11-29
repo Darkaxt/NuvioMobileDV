@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   release:
-    name: Build, verify, and publish ARM64 APK
+    name: Build, verify, and publish ARM64 and ARMv7 APKs
     runs-on: ubuntu-latest
     env:
       RUNTIME_PROPERTIES_BASE64: ${{ secrets.NUVIODV_RUNTIME_PROPERTIES_BASE64 }}
@@ -102,6 +102,7 @@ jobs:
         run: |
           set -euo pipefail
           sha256sum --check composeApp/libs/lib-mpv-android-libdovi-arm64.aar.sha256
+          sha256sum --check composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar.sha256
           ./gradlew :androidApp:assembleFullRelease --no-daemon --max-workers=2 --no-parallel \
             '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m' \
             -Pkotlin.compiler.execution.strategy=in-process --stacktrace
@@ -123,7 +124,7 @@ jobs:
           grep -Eq 'const val CLIENT_ID = "[^"]+"' "${simkl_config}"
           grep -Eq 'const val CLIENT_ID = "[^"]+"' "${mdblist_config}"
 
-      - name: Verify ARM64 release APK
+      - name: Verify ARM64 and ARMv7 release APKs
         id: apk
         shell: bash
         env:
@@ -131,43 +132,47 @@ jobs:
           EXPECTED_VERSION_CODE: ${{ steps.release.outputs.version_code }}
         run: |
           set -euo pipefail
-          source_apk="androidApp/build/outputs/apk/full/release/NuvioDV-fullRelease-arm64-v8a.apk"
-          published_apk="release-assets/NuvioDV-${EXPECTED_VERSION}-arm64-v8a.apk"
-          [[ -f "${source_apk}" ]]
-          mkdir -p release-assets
-          cp "${source_apk}" "${published_apk}"
-
           build_tools="$(find "${ANDROID_HOME}/build-tools" -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -n 1)"
           aapt2="${ANDROID_HOME}/build-tools/${build_tools}/aapt2"
           apksigner="${ANDROID_HOME}/build-tools/${build_tools}/apksigner"
-          badging="$(${aapt2} dump badging "${published_apk}")"
-          grep -Fq "package: name='com.darkaxt.nuviodv' versionCode='${EXPECTED_VERSION_CODE}' versionName='${EXPECTED_VERSION}'" <<< "${badging}"
-          grep -Fq "application-label:'NuvioDV'" <<< "${badging}"
+          mkdir -p release-assets
+          : > "${RUNNER_TEMP}/apk-paths.txt"
+          : > "${RUNNER_TEMP}/apk-lines.md"
+          signer_sha256=''
 
-          mapfile -t mpv_entries < <(unzip -Z1 "${published_apk}" | grep -E '^lib/.*/libmpv\.so$')
-          [[ "${#mpv_entries[@]}" -eq 1 ]]
-          [[ "${mpv_entries[0]}" == 'lib/arm64-v8a/libmpv.so' ]]
-          unzip -p "${published_apk}" 'lib/arm64-v8a/libmpv.so' > "${RUNNER_TEMP}/libmpv.so"
-          readelf -h "${RUNNER_TEMP}/libmpv.so" > "${RUNNER_TEMP}/libmpv-header.txt"
-          readelf -Ws "${RUNNER_TEMP}/libmpv.so" > "${RUNNER_TEMP}/libmpv-symbols.txt"
-          grep -Eq 'Machine:[[:space:]]+AArch64' "${RUNNER_TEMP}/libmpv-header.txt"
-          grep -q 'dovi_parse_rpu' "${RUNNER_TEMP}/libmpv-symbols.txt"
+          for abi in arm64-v8a armeabi-v7a; do
+            source_apk="androidApp/build/outputs/apk/full/release/NuvioDV-fullRelease-${abi}.apk"
+            published_apk="release-assets/NuvioDV-${EXPECTED_VERSION}-${abi}.apk"
+            [[ -f "${source_apk}" ]]
+            cp "${source_apk}" "${published_apk}"
 
-          "${apksigner}" verify --verbose --print-certs "${published_apk}" | tee "${RUNNER_TEMP}/apksigner.txt"
-          sha256="$(sha256sum "${published_apk}" | cut -d ' ' -f 1 | tr '[:lower:]' '[:upper:]')"
-          signer_sha256="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: (.+)$/\1/p; s/^V2 Signer.*certificate SHA-256 digest: (.+)$/\1/p' "${RUNNER_TEMP}/apksigner.txt" | head -n 1 | tr '[:lower:]' '[:upper:]')"
-          [[ -n "${signer_sha256}" ]]
+            badging="$(${aapt2} dump badging "${published_apk}")"
+            grep -Fq "package: name='com.darkaxt.nuviodv' versionCode='${EXPECTED_VERSION_CODE}' versionName='${EXPECTED_VERSION}'" <<< "${badging}"
+            grep -Fq "application-label:'NuvioDV'" <<< "${badging}"
+            grep -Fq "native-code: '${abi}'" <<< "${badging}"
 
-          echo "path=${published_apk}" >> "${GITHUB_OUTPUT}"
-          echo "name=$(basename "${published_apk}")" >> "${GITHUB_OUTPUT}"
-          echo "sha256=${sha256}" >> "${GITHUB_OUTPUT}"
+            mapfile -t mpv_entries < <(unzip -Z1 "${published_apk}" | grep -E '^lib/.*/libmpv\.so$')
+            [[ "${#mpv_entries[@]}" -eq 1 ]]
+            bash .github/scripts/verify-nuviodv-mpv-abi.sh "${published_apk}" "${abi}" "${RUNNER_TEMP}"
+
+            "${apksigner}" verify --verbose --print-certs "${published_apk}" | tee "${RUNNER_TEMP}/apksigner-${abi}.txt"
+            apk_signer="$(sed -nE 's/^Signer #1 certificate SHA-256 digest: (.+)$/\1/p; s/^V2 Signer.*certificate SHA-256 digest: (.+)$/\1/p' "${RUNNER_TEMP}/apksigner-${abi}.txt" | head -n 1 | tr '[:lower:]' '[:upper:]')"
+            [[ -n "${apk_signer}" ]]
+            [[ -z "${signer_sha256}" || "${signer_sha256}" == "${apk_signer}" ]]
+            signer_sha256="${apk_signer}"
+
+            sha256="$(sha256sum "${published_apk}" | cut -d ' ' -f 1 | tr '[:lower:]' '[:upper:]')"
+            echo "${published_apk}" >> "${RUNNER_TEMP}/apk-paths.txt"
+            echo "- \`$(basename "${published_apk}")\` SHA-256: \`${sha256}\`" >> "${RUNNER_TEMP}/apk-lines.md"
+          done
+
           echo "signer_sha256=${signer_sha256}" >> "${GITHUB_OUTPUT}"
 
       - name: Upload verified workflow artifact
         uses: actions/upload-artifact@v7
         with:
-          name: NuvioDV-${{ steps.release.outputs.version }}-arm64-v8a
-          path: ${{ steps.apk.outputs.path }}
+          name: NuvioDV-${{ steps.release.outputs.version }}-android
+          path: release-assets/*.apk
           if-no-files-found: error
 
       - name: Publish GitHub release
@@ -175,20 +180,19 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
-          APK_PATH: ${{ steps.apk.outputs.path }}
-          APK_NAME: ${{ steps.apk.outputs.name }}
-          APK_SHA256: ${{ steps.apk.outputs.sha256 }}
           SIGNER_SHA256: ${{ steps.apk.outputs.signer_sha256 }}
           SOURCE_SHA: ${{ steps.release.outputs.source_sha }}
         run: |
           set -euo pipefail
+          apk_lines="$(cat "${RUNNER_TEMP}/apk-lines.md")"
+          mapfile -t apk_paths < "${RUNNER_TEMP}/apk-paths.txt"
+          [[ "${#apk_paths[@]}" -eq 2 ]]
           cat > release-notes.md <<EOF
-          Personal NuvioDV release for ARM64 Android devices.
+          Personal NuvioDV release for Android: \`arm64-v8a\` for 64-bit phones and tablets, \`armeabi-v7a\` for 32-bit devices such as Android TV boxes.
 
           - Package: \`com.darkaxt.nuviodv\`
           - Version: \`${RELEASE_VERSION}\`
-          - APK: \`${APK_NAME}\`
-          - APK SHA-256: \`${APK_SHA256}\`
+          ${apk_lines}
           - Signing certificate SHA-256: \`${SIGNER_SHA256}\`
           - Player: patched libmpv with libdovi and the independent libplacebo pink-screen correction
           - Playback details: optional live resolution, codec, dynamic range, and frame-rate row
@@ -201,7 +205,7 @@ jobs:
 
           This is an unofficial personal fork of NuvioMobile. Full Dolby Vision Profile 7 FEL decoding is not claimed.
           EOF
-          gh release create "${RELEASE_TAG}" "${APK_PATH}" \
+          gh release create "${RELEASE_TAG}" "${apk_paths[@]}" \
             --target "${SOURCE_SHA}" \
             --title "NuvioDV ${RELEASE_VERSION}" \
             --notes-file release-notes.md

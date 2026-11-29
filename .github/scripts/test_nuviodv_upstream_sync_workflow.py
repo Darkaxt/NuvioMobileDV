@@ -156,7 +156,9 @@ class NuvioDvUpstreamSyncWorkflowTest(unittest.TestCase):
         self.assertIn("test-configure-nuviodv-release.sh", self.workflow)
         self.assertIn(": > local.properties", self.workflow)
         self.assertIn(":androidApp:assembleFullDebug", self.workflow)
-        self.assertIn("dovi_parse_rpu", self.workflow)
+        for abi in ("arm64-v8a", "armeabi-v7a"):
+            self.assertIn(abi, self.workflow)
+        self.assertIn("verify-nuviodv-mpv-abi.sh", self.workflow)
         self.assertIn("id: sync_commit", self.workflow)
         self.assertIn('echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"', self.workflow)
         self.assertIn("git push origin HEAD:cmp-rewrite", self.workflow)
@@ -171,17 +173,56 @@ class NuvioDvUpstreamSyncWorkflowTest(unittest.TestCase):
         self.assertIn('--target "${SOURCE_SHA}"', self.release_workflow)
 
     def test_native_player_pin_matches_binary_and_both_workflows(self) -> None:
-        native_path = "composeApp/libs/lib-mpv-android-libdovi-arm64.aar"
-        digest = hashlib.sha256((REPOSITORY_ROOT / native_path).read_bytes()).hexdigest()
-        checksum_path = native_path + ".sha256"
-        self.assertEqual(
-            f"{digest}  {native_path}",
-            (REPOSITORY_ROOT / checksum_path).read_text(encoding="utf-8").strip(),
+        readme = (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8")
+        for native_path in (
+            "composeApp/libs/lib-mpv-android-libdovi-arm64.aar",
+            "composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar",
+        ):
+            digest = hashlib.sha256((REPOSITORY_ROOT / native_path).read_bytes()).hexdigest()
+            checksum_path = native_path + ".sha256"
+            self.assertEqual(
+                f"{digest}  {native_path}",
+                (REPOSITORY_ROOT / checksum_path).read_text(encoding="utf-8").strip(),
+            )
+            for workflow in (self.workflow, self.release_workflow):
+                self.assertTrue(f"sha256sum --check {checksum_path}" in workflow,
+                                "Both sync and release workflows must verify every native checksum")
+            self.assertIn(digest.upper(), readme)
+
+    def test_armv7_payload_is_jni_only_and_matches_its_manifest(self) -> None:
+        import json
+        import zipfile
+
+        armv7 = REPOSITORY_ROOT / "composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar"
+        # Must stay outside the lib-*.aar dependency fileTree so wrapper classes are not duplicated.
+        self.assertFalse(armv7.name.startswith("lib-"))
+        manifest = json.loads(
+            armv7.with_name(armv7.stem + ".native-manifest.json").read_text(encoding="utf-8")
         )
-        for workflow in (self.workflow, self.release_workflow):
-            self.assertTrue(f"sha256sum --check {checksum_path}" in workflow,
-                            "Both sync and release workflows must verify the shared native checksum")
-        self.assertIn(digest.upper(), (REPOSITORY_ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertEqual("armeabi-v7a", manifest["abi"])
+        self.assertEqual(hashlib.sha256(armv7.read_bytes()).hexdigest(), manifest["aar_sha256"])
+        with zipfile.ZipFile(armv7) as archive:
+            libraries = {
+                Path(name).name: hashlib.sha256(archive.read(name)).hexdigest()
+                for name in archive.namelist()
+                if name.startswith("jni/armeabi-v7a/") and name.endswith(".so")
+            }
+        self.assertEqual(
+            {name: entry["sha256"] for name, entry in manifest["libraries"].items()}, libraries
+        )
+        gradle = (REPOSITORY_ROOT / "androidApp/build.gradle.kts").read_text(encoding="utf-8")
+        self.assertIn('"composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar"', gradle)
+        self.assertIn("addGeneratedSourceDirectory", gradle)
+
+    def test_release_publishes_and_verifies_both_arm_abis(self) -> None:
+        for abi in ("arm64-v8a", "armeabi-v7a"):
+            self.assertIn(abi, self.release_workflow)
+        self.assertIn("verify-nuviodv-mpv-abi.sh", self.release_workflow)
+        self.assertIn('[[ "${#apk_paths[@]}" -eq 2 ]]', self.release_workflow)
+        self.assertIn('gh release create "${RELEASE_TAG}" "${apk_paths[@]}"', self.release_workflow)
+        script = (REPOSITORY_ROOT / ".github/scripts/verify-nuviodv-mpv-abi.sh").read_text(encoding="utf-8")
+        for expected in ("ELF64", "AArch64", "ELF32", "ARM", "dovi_parse_rpu"):
+            self.assertIn(expected, script)
 
     def test_release_requires_and_verifies_mdblist_client_identifier(self) -> None:
         self.assertIn(

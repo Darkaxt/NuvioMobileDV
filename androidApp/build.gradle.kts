@@ -1,3 +1,4 @@
+import java.security.MessageDigest
 import java.util.Properties
 import com.android.build.api.variant.FilterConfiguration
 
@@ -158,7 +159,72 @@ android {
     }
 }
 
+/**
+ * NuvioDV: adds the armeabi-v7a libmpv payload. The ARM64 AAR remains the only Java/resource
+ * dependency (its classes are byte-identical); this task contributes only the verified ARMv7
+ * shared libraries from a separately pinned AAR, so the wrapper classes are never duplicated.
+ */
+abstract class ExtractPinnedJniLibsTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val aar: RegularFileProperty
+
+    @get:InputFile
+    @get:PathSensitive(PathSensitivity.NONE)
+    abstract val checksumFile: RegularFileProperty
+
+    @get:Input
+    abstract val abi: Property<String>
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val archives: ArchiveOperations
+
+    @get:Inject
+    abstract val files: FileSystemOperations
+
+    @TaskAction
+    fun extract() {
+        val aarFile = aar.get().asFile
+        val expected = checksumFile.get().asFile.readText().trim().substringBefore(' ').lowercase()
+        val actual = MessageDigest.getInstance("SHA-256")
+            .digest(aarFile.readBytes())
+            .joinToString("") { "%02x".format(it) }
+        check(expected.length == 64 && actual == expected) {
+            "${aarFile.name} SHA-256 $actual does not match pinned $expected"
+        }
+        val targetAbi = abi.get()
+        files.sync {
+            from(archives.zipTree(aarFile)) {
+                include("jni/$targetAbi/*.so")
+                eachFile { path = "$targetAbi/$name" }
+            }
+            includeEmptyDirs = false
+            into(outputDir)
+        }
+        val extracted = outputDir.get().asFile.resolve(targetAbi).list().orEmpty()
+        check("libmpv.so" in extracted) { "${aarFile.name} has no jni/$targetAbi/libmpv.so" }
+    }
+}
+
+val mpvArmv7AarPath = "composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar"
+
 androidComponents {
+    onVariants(selector().withFlavor("distribution" to "full")) { variant ->
+        val extractTask = tasks.register<ExtractPinnedJniLibsTask>(
+            "extract${variant.name.replaceFirstChar(Char::uppercase)}MpvArmv7JniLibs"
+        ) {
+            aar.set(rootProject.layout.projectDirectory.file(mpvArmv7AarPath))
+            checksumFile.set(rootProject.layout.projectDirectory.file("$mpvArmv7AarPath.sha256"))
+            abi.set("armeabi-v7a")
+        }
+        variant.sources.jniLibs?.addGeneratedSourceDirectory(
+            extractTask,
+            ExtractPinnedJniLibsTask::outputDir,
+        )
+    }
     onVariants { variant ->
         variant.outputs.forEach { output ->
             val abi = output.filters

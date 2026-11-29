@@ -144,6 +144,7 @@ jobs:
           grep -Fq '<string name="app_name">NuvioDV</string>' androidApp/src/debug/res/values/strings.xml
           grep -Fq '<string name="app_name">NuvioDV</string>' composeApp/src/androidMain/res/values/strings.xml
           sha256sum --check composeApp/libs/lib-mpv-android-libdovi-arm64.aar.sha256
+          sha256sum --check composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar.sha256
 
       - name: Build the integrated Android application
         if: steps.upstream.outputs.has_updates == 'true'
@@ -170,13 +171,10 @@ jobs:
           grep -Fq "application-label:'NuvioDV'" <<< "${badging}"
 
           mapfile -t mpv_entries < <(unzip -Z1 "${apk}" | grep -E '^lib/.*/libmpv\.so$')
-          [[ "${#mpv_entries[@]}" -eq 1 ]]
-          [[ "${mpv_entries[0]}" == 'lib/arm64-v8a/libmpv.so' ]]
-          unzip -p "${apk}" 'lib/arm64-v8a/libmpv.so' > "${RUNNER_TEMP}/libmpv.so"
-          readelf -h "${RUNNER_TEMP}/libmpv.so" > "${RUNNER_TEMP}/libmpv-header.txt"
-          readelf -Ws "${RUNNER_TEMP}/libmpv.so" > "${RUNNER_TEMP}/libmpv-symbols.txt"
-          grep -Eq 'Machine:[[:space:]]+AArch64' "${RUNNER_TEMP}/libmpv-header.txt"
-          grep -q 'dovi_parse_rpu' "${RUNNER_TEMP}/libmpv-symbols.txt"
+          [[ "${#mpv_entries[@]}" -eq 2 ]]
+          for abi in arm64-v8a armeabi-v7a; do
+            bash .github/scripts/verify-nuviodv-mpv-abi.sh "${apk}" "${abi}" "${RUNNER_TEMP}"
+          done
 
       - name: Commit and push the verified sync
         if: steps.upstream.outputs.has_updates == 'true'

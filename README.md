@@ -38,14 +38,30 @@ from [Darkaxt/mpv-android-libdovi](https://github.com/Darkaxt/mpv-android-libdov
 - libplacebo: `9fabf6d5057c40089afb020017c6347002b07308`, API 387, retaining leak fix `c93aa134`
 
 FFmpeg 8.1.1, libdovi 3.3.2, the MediaCodec RPU/P010 patches and the 0.1.12
-wrapper API remain unchanged. Both the upstream-sync and signed-release workflows
-verify the vendored AAR against the adjacent SHA-256 file before building.
+wrapper API remain unchanged.
 
-The native libmpv payload is ARM64-only. This integration does not claim full
+The 32-bit `armeabi-v7a` libraries come from
+`composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar`, built from the same
+native pins with only the target architecture changed:
+
+- source commit: `1bce728a3c9d5d12543387f882c84e7386790274`
+- successful build: [GitHub Actions run 46184489486](https://github.com/Darkaxt/mpv-android-libdovi/actions/runs/46184489486)
+- artifact: `mpv-android-libdovi-armv7l`
+- AAR SHA-256: `CE5031FC51532FF82F914BBE3CABEC812C3D31F90BF7DED9720448739DA19178`
+- per-library digests: `jni-mpv-android-libdovi-armeabi-v7a.native-manifest.json`
+
+Its wrapper classes are byte-identical to the ARM64 AAR, so it is not a Gradle
+dependency: the `extract*MpvArmv7JniLibs` task verifies its SHA-256 and adds only
+its `jni/armeabi-v7a/*.so` files to the full-flavor APK. Both the upstream-sync
+and signed-release workflows verify both vendored AARs against their adjacent
+SHA-256 files before building.
+
+The native libmpv payload covers `arm64-v8a` and `armeabi-v7a`. This integration does not claim full
 Dolby Vision Profile 7 FEL decoding. Device playback validation is intentionally
 performed by the fork owner as real-world samples become available.
 
-Public NuvioDV builds are distributed as ARM64 APKs on this fork's
+Public NuvioDV builds are distributed as `arm64-v8a` and `armeabi-v7a` APKs
+(the latter for 32-bit devices such as Android TV boxes) on this fork's
 [GitHub Releases](https://github.com/Darkaxt/NuvioMobileDV/releases) page. They
 are consistently signed by the fork's dedicated release key and can be tracked
 by release-monitoring clients such as Obtainium or ObtainX. Every published build
