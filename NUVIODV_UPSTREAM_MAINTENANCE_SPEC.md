@@ -4,6 +4,39 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-11-29 armeabi-v7a support (COMPLETE)
+
+User requirement: NuvioDV must also support the architecture of the owner's
+32-bit Android TV box. An earlier Codex branch, `nuviodv-tv-armv7-20261128`
+(unrelated NuvioTV 1.1.1 history), did not change NuvioDV and is not used. Only
+libmpv lacked armeabi-v7a; every other bundled native AAR already shipped it.
+`mpv-android-libdovi` default branch `libdovi` was fast-forwarded to 1bce728a3c,
+which differs from the arm64 pin source 84c7e40 only by architecture
+parameterization and docs. Its run 46184489486 produced
+`composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar` (sha256 ce5031fc...).
+The AAR is not a Gradle dependency (its classes are byte-identical to the arm64
+AAR's); `extract<Variant>MpvArmv7JniLibs` verifies its SHA-256 and adds only
+`jni/armeabi-v7a/*.so` to full-flavor variants. Release and upstream-sync
+workflows check both AAR checksums and verify each ABI's libmpv through
+`.github/scripts/verify-nuviodv-mpv-abi.sh` (ELF class/machine, dovi_parse_rpu);
+the release publishes both split APKs. Workflow tests: 17 pass.
+Gate ticket `d2574a5a09772a960d6f522906d1ffb1`: attempt 1 failed at script
+compilation (`java.security` resolved to the `java` extension); attempt 2
+(workflow 5df1915ce6ec9dad20d1cfcdc22e35fb) built `:androidApp:assembleFullDebug`
+with 22 libraries per ARM ABI. Nine armv7 mpv libraries match the producer
+manifest byte for byte. `libc++_shared.so` comes from another dependency via the
+existing pickFirst rule, the same as on arm64.
+Delivery: commit d55d70b7e on cmp-rewrite; release run 46258238397 published
+normal latest `v1.1.0-nuviodv.8` (12277) with
+`NuvioDV-1.1.0-nuviodv.8-arm64-v8a.apk` (sha256 1bde83dea20cb5f2637993e2996d2ceb2b4b9366e09fa94eb7e72dc225efa359)
+and `NuvioDV-1.1.0-nuviodv.8-armeabi-v7a.apk` (sha256 6bae63df2a7c3c02e7ee9f77347b43550a707e89d29971f08658ac015241b23a).
+Both were downloaded and checked: package, version, label, one native-code ABI
+each, v2 signer 1fb94424..., and the ABI's patched libmpv. The in-app updater
+picks the asset by `Build.SUPPORTED_ABIS`, so 32-bit devices now get the armv7
+APK. Not covered: no device run on the TV box (not authorized for this thread).
+The manifest has no LEANBACK launcher/banner, so the app does not appear on the
+Android TV home screen; that is outside this architecture scope.
+
 ### 2026-11-28 Android maintenance (COMPLETE)
 
 Owner: Claude NuvioDV maintenance task. Manual merge of upstream de46440d0 (19
