@@ -214,6 +214,21 @@ class NuvioDvUpstreamSyncWorkflowTest(unittest.TestCase):
         self.assertIn('"composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar"', gradle)
         self.assertIn("addGeneratedSourceDirectory", gradle)
 
+    def test_every_launcher_alias_is_also_an_android_tv_launcher(self) -> None:
+        import re
+
+        main = (REPOSITORY_ROOT / "androidApp/src/main/AndroidManifest.xml").read_text(encoding="utf-8")
+        full = (REPOSITORY_ROOT / "androidApp/src/full/AndroidManifest.xml").read_text(encoding="utf-8")
+        activity = re.compile(r'<activity\s(?:(?!</activity>).)*?android:name="([^"]+)"(?:(?!</activity>).)*?</activity>', re.S)
+        launchers = {m.group(1) for m in activity.finditer(main) if "android.intent.category.LAUNCHER" in m.group(0)}
+        tv = {m.group(1) for m in activity.finditer(full) if "android.intent.category.LEANBACK_LAUNCHER" in m.group(0)}
+        self.assertTrue(launchers)
+        self.assertEqual(launchers, tv)
+        self.assertIn('android:banner="@drawable/nuviodv_tv_banner"', full)
+        self.assertTrue((REPOSITORY_ROOT / "androidApp/src/full/res/drawable-xhdpi/nuviodv_tv_banner.png").is_file())
+        for feature in ("android.software.leanback", "android.hardware.touchscreen"):
+            self.assertRegex(full, rf'android:name="{re.escape(feature)}"\s+android:required="false"')
+
     def test_release_publishes_and_verifies_both_arm_abis(self) -> None:
         for abi in ("arm64-v8a", "armeabi-v7a"):
             self.assertIn(abi, self.release_workflow)
