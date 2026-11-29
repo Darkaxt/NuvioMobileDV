@@ -4,6 +4,30 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-11-29 Android TV launcher (COMPLETE)
+
+Owner request ("anything helpful is welcome") after the armeabi-v7a release.
+`androidApp/src/full/AndroidManifest.xml` merges LEANBACK_LAUNCHER into all six
+`AppIcon*` launcher aliases, sets the application banner
+`@drawable/nuviodv_tv_banner` (320x180 xhdpi PNG rendered from
+`ic_launcher_foreground`) and marks `android.software.leanback` and
+`android.hardware.touchscreen` optional. The change lives only in the fork-owned
+full-flavor manifest so upstream manifest edits still merge cleanly. A new
+contract test keeps the TV aliases equal to the main manifest's launcher
+aliases; 18 workflow tests pass. Gate ticket `60e177f6e68d256340c8f8ca663fda60`
+attempt 1 built `:androidApp:assembleFullDebug`; aapt2 reports six
+leanback-launchable activities and the banner resource.
+Delivery: commit 588efa246 on cmp-rewrite; release run 46271684116 published
+normal latest `v1.1.0-nuviodv.9` (12278):
+`NuvioDV-1.1.0-nuviodv.9-arm64-v8a.apk` (sha256 60ce42e8341158d94624cd5aeadf90f4c562e7d7046d5e8f0f36d28e1c43ddf7)
+and `NuvioDV-1.1.0-nuviodv.9-armeabi-v7a.apk` (sha256 715cc4e82d6c9a347a37de71e57341e62d0b84cd0b475617164c5058a43da78b).
+Both were downloaded and checked: package, version, one ABI each, the
+leanback launcher with the banner (survives resource shrinking), optional
+features, v2 signer 1fb94424..., and the ABI's patched libmpv.
+Not covered: the owner declined device testing ("no reason a different
+architecture compiled over the same code should crash") and will report any
+issue. Remote (D-pad) navigation of the touch UI is not evaluated.
+
 ### 2026-11-29 armeabi-v7a support (COMPLETE)
 
 User requirement: NuvioDV must also support the architecture of the owner's
