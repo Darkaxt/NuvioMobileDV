@@ -4,6 +4,23 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-01 upstream 1.1.0-beta.4 sync (COMPLETE)
+
+Scheduled sync runs 46267720771 and 46452875511 failed closed on three conflicts.
+Manual merge 2ab2e8e85 (73 upstream commits, tip 322f59447): values-vi strings (fork
+side was only a CRLF->LF change; upstream content taken), IntegrationsSettingsPage.kt
+(NuvioDV RPDB row and upstream Usenet row both kept), Version.xcconfig advanced to
+1.1.0-nuviodv.10 / 12279. Upstream adds the Usenet engine (`native/usenet`, per-ABI
+SHA-256-verified download incl. armeabi-v7a) and an updated libass AAR (all ABIs).
+Verification: 33 fork contract tests (pipeline 24a41a54); Gradle gate ticket
+2be5e2fde9ab54d7f4b248001ed49665 attempt 1 `:androidApp:assembleFullDebug` passed
+(tree exit verified). Release run 46624099511 published normal Latest
+v1.1.0-nuviodv.10: arm64 APK 5bea2f2f...afcbe, armv7 APK 287caea1...eb56; both
+downloaded, package/version verified, signer 1fb94424...57d571, per-ABI libmpv with
+dovi_parse_rpu. Issues: upstream #2730 (Android libmpv fd leak) reports a fix; the
+same glDeleteSync class is covered by our pinned c93aa134. #2826 (H265 black screen,
+Infinix, Android 10) low confidence, no logs.
+
 ### 2026-11-29 Android TV launcher (COMPLETE)
 
 Owner request ("anything helpful is welcome") after the armeabi-v7a release.
