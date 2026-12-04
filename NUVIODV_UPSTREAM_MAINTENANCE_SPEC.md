@@ -4,6 +4,24 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-04 upstream 1.1.0-beta.5 sync (COMPLETE)
+
+Manual merge 063d50204 (127 upstream commits, upstream 1.1.0-beta.5 / 163).
+Conflicts: libs.versions.toml keeps the fork (no `mpv-android-lib`; upstream's Maven
+0.2.2 bump is not consumed, no `libs.mpv` references remain), values/strings.xml
+keeps both sides, HomeCatalogSettingsRepositoryTest keeps both tests, values-zh taken
+from upstream (fork side was line endings only). Upstream added launcher alias
+`AppIconGold`; the TV-alias contract test caught the missing LEANBACK entry, added to
+`androidApp/src/full/AndroidManifest.xml` (7 aliases). Version.xcconfig advanced to
+1.1.0-nuviodv.11 / 12280. Verification: 33 fork contract tests OK; key-prefix hits 0;
+Gradle gate ticket d27c57f9a8c4fcdae9a5b7f4e98f7c6e attempt 1 (player/playback/home
+host tests + `:androidApp:assembleFullDebug`) passed, 554 tests 0 failures, tree exit
+verified. Release run 47313786658 published normal Latest v1.1.0-nuviodv.11:
+arm64 APK 6d1466b8...6745a, armv7 APK 8d572ddc...8b31f; both downloaded,
+com.darkaxt.nuviodv 12280, signer 1fb94424...57d571, per-ABI libmpv with
+dovi_parse_rpu. Issues: no new actionable evidence (#2574 purple screen: a me-too on
+1.0.1; #2754 libmpv subtitle spacing and #2826 H265 still awaiting samples).
+
 ### 2026-12-01 upstream 1.1.0-beta.4 sync (COMPLETE)
 
 Scheduled sync runs 46267720771 and 46452875511 failed closed on three conflicts.
