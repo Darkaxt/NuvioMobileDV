@@ -4,6 +4,28 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-06 upstream calendar/trailers sync (COMPLETE)
+
+Triggered by the Reframe watch nuviodv-android-upstream (github-commits on upstream
+cmp-rewrite; replaced the 3-day heartbeat on 2026-12-04). Manual merge 030761220
+(37 upstream commits through 46f9db687: episode calendar + release notifications,
+direct-URL trailer streams, premiere matching, next-episode preload before the
+post-credits skip). Conflicts: values/strings.xml keeps both sides (Animation/Anime4K
++ calendar), HomeContinueWatchingSection.kt keeps both imports and combines the fork's
+poster-cache unwrap with upstream's background/poster thumbnail exclusion,
+Version.xcconfig 1.1.0-nuviodv.12 / 12281. No manifest, Gradle or libmpv change
+upstream. Verification: 33 fork contract tests OK (pipeline 4aa8d854); key-prefix hits
+0; Gradle gate ticket 0552a39dca29a414ace12c98d24713c8 attempt 1 (player/playback/home
+host tests + `:androidApp:assembleFullDebug`) passed, 658 tests 0 failures, tree exit
+verified. Release run 47666217897 attempt 1 failed before compilation results mattered:
+Robolectric's MavenArtifactFetcher could not download android-all (IOException), so
+every Robolectric class failed at setup; the failed job was rerun unchanged and
+attempt 2 published normal Latest v1.1.0-nuviodv.12: arm64 APK d4f6bc3f...7a4f1,
+armv7 APK 407a0ea3...b3a26; both downloaded, com.darkaxt.nuviodv 12281, signer
+1fb94424...57d571, per-ABI libmpv with dovi_parse_rpu. Issues: #2929/#2930 (ClearKey
+audio / iOS HLS audio) are covered by upstream PR #2919, not yet merged, touching
+PlayerEngine.android.kt; nothing else actionable.
+
 ### 2026-12-04 upstream 1.1.0-beta.5 sync (COMPLETE)
 
 Manual merge 063d50204 (127 upstream commits, upstream 1.1.0-beta.5 / 163).
