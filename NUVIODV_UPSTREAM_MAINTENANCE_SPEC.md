@@ -4,6 +4,21 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-07 upstream i18n/calendar-layout sync (COMPLETE)
+
+Triggered by the Reframe watch nuviodv-android-upstream. Clean auto-merge 1c7f65897
+(26 upstream commits through 4d1dbf79c: el/fr/hu/it/sk/vi translations, calendar
+landscape/tablet layouts, iOS nav-bar and dynamic-island fixes). No manifest, Gradle,
+libmpv or player change upstream. Version.xcconfig 1.1.0-nuviodv.13 / 12282.
+Verification: 33 fork contract tests OK (pipeline d60dce79); key-prefix hits 0; Gradle
+gate ticket 4dca72b914dae9ddaa17f5f911a060bc attempt 1 (player/playback/home/calendar
+host tests + `:androidApp:assembleFullDebug`) passed, 707 tests 0 failures, tree exit
+verified. Release run 47714870811 succeeded: v1.1.0-nuviodv.13 normal Latest; arm64
+e6a57a4b8c40a6d51fcaf5cf709998db34bcf110c1156343c76d548b4e2e12aa, armv7
+7c027f222e3d7d4670394ec900c72f753ec2db9f9a951e81c45ca90f458680a1; both
+com.darkaxt.nuviodv 12282, signer 1fb94424...57d571, per-ABI libmpv.so with
+dovi_parse_rpu. Debug APK not installed on any device.
+
 ### 2026-12-06 upstream calendar/trailers sync (COMPLETE)
 
 Triggered by the Reframe watch nuviodv-android-upstream (github-commits on upstream
