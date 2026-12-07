@@ -4,6 +4,21 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-07 upstream extractor/tx3g sync (COMPLETE)
+
+Triggered by the Reframe watch nuviodv-android-upstream. Clean auto-merge ed8344872
+(10 upstream commits through dbb165229: media3 lib-extractor-release.aar fix for empty
+out-of-band tx3g cues, fold play-tile fill, French strings, iOS PiP quick-unlock and
+inner-display brightness). No manifest, Gradle or libmpv change. Version.xcconfig
+1.1.0-nuviodv.14 / 12283. Verification: 33 fork contract tests OK (pipeline 914dd21e);
+key-prefix hits 0; Gradle gate ticket 6922d27dc89dfb9f669b3b227bf8d13b attempt 1
+(player/playback/home host tests + `:androidApp:assembleFullDebug`) passed, 658 tests
+0 failures, tree exit verified. Release run 47876081836 succeeded: v1.1.0-nuviodv.14
+normal Latest; arm64 996364dfed35376cf359adb84741666c6e4ffbd5941b826b14e31219ec748e95,
+armv7 8d170c13f42353941c99fe760caa40762ff42665032b5704ae7bf3d96d87ef78; both
+com.darkaxt.nuviodv 12283, signer 1fb94424...57d571, per-ABI libmpv.so with
+dovi_parse_rpu. Debug APK not installed on any device.
+
 ### 2026-12-07 upstream i18n/calendar-layout sync (COMPLETE)
 
 Triggered by the Reframe watch nuviodv-android-upstream. Clean auto-merge 1c7f65897
