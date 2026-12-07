@@ -4,6 +4,27 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-07 upstream usenet/debrid/meta-fallback sync (COMPLETE)
+
+Triggered by the Reframe watch nuviodv-android-upstream. Merge 12102ee9f (18 upstream
+commits through 4dd519f14: Usenet engine pin b1029921 with arm64+armv7 prebuilts and TV
+search sync, debrid hint fixes, series meta addon episode fallback (#2741), MDBList/Simkl
+resume on stream duration, floating tab label height, Turkish, iOS addon user agent).
+Conflict: MetaDetailsRepository.kt keeps upstream's resolveMetaFromManifests fallback
+with the fork's post-rate-limit tryFetchMeta(requestTimeoutMs = FETCH_TIMEOUT_MS) and
+putCachedMetaEntry. Version.xcconfig 1.1.0-nuviodv.15 / 12284. Verification: 33 fork
+contract tests OK (pipeline ebeb7af3); key-prefix hits 0; Gradle gate ticket
+f3dffe09a2d99ecd6c7a88012de8d01e attempt 1 failed in compileAndroidHostTest because
+upstream 3b808dfbd added a labelHeight parameter to JellyTabTargets without updating
+FloatingNavigationBarGestureTest (upstream's own test is broken the same way); the
+corrected test passes 16.dp (the old non-compact height). Attempt 2 (player/playback/
+home/details/debrid host tests + `:androidApp:assembleFullDebug`) passed, 804 tests 0
+failures, tree exit verified. Release run 47887960153 succeeded: v1.1.0-nuviodv.15
+normal Latest; arm64 eb6299115945e969b9f2b83e26f675e396352e73f7784e98fca961ff5157d5c5,
+armv7 6e0e4d9d2da1a4ed1a185d3b58c6ce4006231f038329486af6455a657c15e8d3; both
+com.darkaxt.nuviodv 12284, signer 1fb94424...57d571, per-ABI libmpv.so with
+dovi_parse_rpu. Debug APK not installed on any device.
+
 ### 2026-12-07 upstream extractor/tx3g sync (COMPLETE)
 
 Triggered by the Reframe watch nuviodv-android-upstream. Clean auto-merge ed8344872
