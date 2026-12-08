@@ -20,7 +20,8 @@ assert len(metadata['elements']) == 1, 'Expected one ARMv7 release APK'
 apk = metadata_file.parent / metadata['elements'][0]['outputFile']
 output = root / 'release-assets'
 output.mkdir(exist_ok=True)
-target = output / 'NuvioDV-TV-1.1.1-nuviodv.1-armeabi-v7a.apk'
+version, _ = verifier.app_version(root)
+target = output / f'NuvioDV-TV-{version}-armeabi-v7a.apk'
 shutil.copyfile(apk, target)
 tools_root = Path(os.environ['ANDROID_HOME']) / 'build-tools'
 tools = max((p for p in tools_root.iterdir() if p.is_dir() and re.fullmatch(r'\d+(\.\d+)+', p.name)),

@@ -52,3 +52,17 @@ days. Hidden/dropped shows are excluded. Public-list behavior stays compatible.
 Import, persistence, native configuration-server export and source keys preserve
 all seven personalized entries. Their public-list editor is not offered for
 non-list account sources. Existing addon sources and artwork references are kept.
+
+## Maintenance (from 2026-12-08)
+
+Claude maintains this fork alongside the mobile and desktop forks. Branch `tv` in
+Darkaxt/NuvioMobileDV is the maintained line (it starts at the earlier
+`nuviodv-tv-armv7-20261128` work branch, which is kept unchanged as history).
+Upstream is NuvioMedia/NuvioTV `main` (stable releases); `dev` betas are not
+merged. A Reframe watch on `main` drives each sync: make a minimal fork-preserving
+merge, bump `versionName` to `<upstream version>-nuviodv.<n>` and `versionCode`,
+with the bump as the last application commit, then dispatch "Build authenticated
+NuvioDV TV release" on `tv` with `publish=true`. The workflow derives the version
+from `app/build.gradle.kts`, verifies the APK, and publishes a normal (non-draft,
+non-prerelease) `tv-v<version>` release with `make_latest=false`; it refuses an
+existing tag, so every release needs a new bump.

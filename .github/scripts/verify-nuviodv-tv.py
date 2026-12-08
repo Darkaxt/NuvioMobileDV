@@ -17,12 +17,25 @@ AUTH_LOG_MARKERS = (
     b'exchangeTvLoginSession request url=',
 )
 
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def app_version(root=ROOT):
+    """Return (versionName, versionCode) declared in app/build.gradle.kts."""
+    gradle = (root / 'app/build.gradle.kts').read_text(encoding='utf-8')
+    names = re.findall(r'^\s*versionName\s*=\s*"([^"]+)"', gradle, re.M)
+    codes = re.findall(r'^\s*versionCode\s*=\s*(\d+)', gradle, re.M)
+    assert len(names) == 1 and len(codes) == 1, 'Expected one versionName and versionCode'
+    assert re.fullmatch(r'\d+\.\d+\.\d+-nuviodv\.\d+', names[0]), 'Fork version must be X.Y.Z-nuviodv.N'
+    return names[0], int(codes[0])
+
 
 def verify(apk, tools, native_manifest, output):
+    version, code = app_version()
     aapt = tools / ('aapt2.exe' if os.name == 'nt' else 'aapt2')
     apksigner = tools / ('apksigner.bat' if os.name == 'nt' else 'apksigner')
     badging = subprocess.check_output([str(aapt), 'dump', 'badging', str(apk)], text=True)
-    assert "package: name='" + PACKAGE + "' versionCode='11101' versionName='1.1.1-nuviodv.1'" in badging, 'Package/version mismatch'
+    assert f"package: name='{PACKAGE}' versionCode='{code}' versionName='{version}'" in badging, 'Package/version mismatch'
     assert "application-label:'NuvioDV'" in badging, 'Fork label missing'
     assert "native-code: 'armeabi-v7a'" in badging, 'Native ABI mismatch'
     assert 'android.intent.category.LEANBACK_LAUNCHER' in badging or 'leanback-launchable-activity:' in badging, 'TV launcher missing'
@@ -46,7 +59,7 @@ def verify(apk, tools, native_manifest, output):
         for name, record in manifest['libraries'].items():
             digest = hashlib.sha256(archive.read('lib/armeabi-v7a/' + name)).hexdigest()
             assert digest == record['sha256'], f'Qualified native library changed: {name}'
-    report = {'package': PACKAGE, 'version': '1.1.1-nuviodv.1', 'versionCode': 11101,
+    report = {'package': PACKAGE, 'version': version, 'versionCode': code,
               'abi': 'armeabi-v7a', 'signerSha256': SIGNER,
               'apkSha256': hashlib.sha256(apk.read_bytes()).hexdigest(),
               'nativeSource': manifest.get('source_commit'), 'nativeAarSha256': manifest['aar_sha256'],
