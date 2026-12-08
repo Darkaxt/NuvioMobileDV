@@ -4,6 +4,13 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-08 NuvioDV TV fork under maintenance (ACTIVE)
+
+- Correction to the 2026-11-29 armeabi-v7a entry below. That entry calls the Codex TV branch unused, but NuvioDV TV is a separate app built from NuvioMedia/NuvioTV (not this mobile code base): com.darkaxt.nuviodv.tv. It is installed on the user's Nokia 8010 Android TV box and is maintained from now on, alongside this mobile fork.
+- Maintained line: branch `tv` in Darkaxt/NuvioMobileDV, which starts at `nuviodv-tv-armv7-20261128`; that branch is kept unchanged. Upstream is NuvioTV `main` (stable); `dev` betas are not merged. The fork's own rules live in `NUVIODV_TV.md` on `tv`.
+- Releases: `tv-v<version>` tags, normal, not marked Latest. Mobile `v...` releases stay Latest. The TV in-app updater accepts only `tv-v` tags. First CI release: tv-v1.1.1-nuviodv.2 / 11102 (run 48167759066), armeabi-v7a, signer 1fb94424...57d571.
+- Reframe task `nuviodv-tv-upstream` watches NuvioTV `main` hourly and drives each sync.
+
 ### 2026-12-08 trailer audio fix release (COMPLETE)
 
 - User report (Android): trailers in the details mini window often had no audio; reopening sometimes fixed it, fullscreen could lose it again.
