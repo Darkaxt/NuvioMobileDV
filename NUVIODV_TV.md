@@ -66,3 +66,24 @@ NuvioDV TV release" on `tv` with `publish=true`. The workflow derives the versio
 from `app/build.gradle.kts`, verifies the APK, and publishes a normal (non-draft,
 non-prerelease) `tv-v<version>` release with `make_latest=false`; it refuses an
 existing tag, so every release needs a new bump.
+
+### Run record: tv-v1.1.1-nuviodv.2 (2026-12-08)
+
+First CI-published TV release, on NuvioTV stable 1.1.1 (upstream `main` 4cb3e3492,
+nothing new to merge). The version was bumped to 1.1.1-nuviodv.2 / 11102 so that the
+in-app updater on boxes running the hand-installed 1.1.1-nuviodv.1 sees a newer
+release.
+
+- Run 48163678963 (c8a0b45a4): the build passed, but publish failed with "Artifact not
+  found for name: NuvioDV-TV--armeabi-v7a". GitHub drops a job output whose value looks
+  like a masked secret ("Skip output 'version' since it may contain secret"), so the
+  publish job got an empty version. Fix (76c409e16): the publish job now reads the
+  version itself from a sparse checkout of `app/build.gradle.kts`, and no longer takes
+  it from the build job's output.
+- Run 48167759066 (76c409e16): build and publish both passed. The release is normal
+  (not a draft or prerelease) and not marked Latest; the mobile release
+  v1.1.0-nuviodv.16 is still Latest. It has two assets:
+  NuvioDV-TV-1.1.1-nuviodv.2-armeabi-v7a.apk (55126408 bytes, sha256 a1740b7a...c5f5,
+  which matches SHA256SUMS) and SHA256SUMS. aapt2: com.darkaxt.nuviodv.tv 11102
+  1.1.1-nuviodv.2, label NuvioDV, armeabi-v7a only. apksigner: v2 signer 1fb94424...d571.
+- No device install was done. The Nokia 8010 box has .1, and the in-app updater offers .2.
