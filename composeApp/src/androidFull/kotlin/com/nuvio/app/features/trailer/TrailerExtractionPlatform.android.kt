@@ -81,28 +81,25 @@ internal object TrailerExtractionPlatform {
         bestVideo: StreamCandidate?,
         bestAudio: StreamCandidate?,
     ): TrailerPlaybackSource? = withContext(Dispatchers.IO) {
-        val bestCombinedIsManifest = bestManifest != null &&
-            (bestProgressive == null || bestManifest.height > bestProgressive.height)
-
-        val combinedUrl = if (bestCombinedIsManifest) {
-            bestManifest.selectedVariantUrl
-        } else {
-            bestProgressive?.url
-        }
-
+        // YouTube's adaptive video and HLS variant playlists carry no audio, so a
+        // source is only returned together with its audio: adaptive video with a
+        // reachable adaptive audio track, else the combined progressive file,
+        // else the HLS master playlist (which links the audio rendition).
+        // Never video-only, which played trailers silently whenever the audio
+        // probe failed.
         val separatedVideoUrl = bestVideo?.url?.let { resolveReachableUrlOrNull(it) }
-        val combinedCandidateUrl = combinedUrl?.let { resolveReachableUrlOrNull(it) }
-        val videoUrl = separatedVideoUrl ?: combinedCandidateUrl ?: return@withContext null
-        val audioUrl = if (!separatedVideoUrl.isNullOrBlank()) {
-            bestAudio?.url?.let { resolveReachableUrlOrNull(it) }
-        } else {
-            null
+        val separatedAudioUrl = separatedVideoUrl?.let { bestAudio?.url?.let { audio -> resolveReachableUrlOrNull(audio) } }
+        if (separatedVideoUrl != null && separatedAudioUrl != null) {
+            return@withContext TrailerPlaybackSource(
+                videoUrl = separatedVideoUrl,
+                audioUrl = separatedAudioUrl,
+            )
         }
 
-        TrailerPlaybackSource(
-            videoUrl = videoUrl,
-            audioUrl = audioUrl,
-        )
+        val combinedUrl = bestProgressive?.url?.let { resolveReachableUrlOrNull(it) }
+            ?: bestManifest?.manifestUrl?.takeIf { it.isNotBlank() }?.let { resolveReachableUrlOrNull(it) }
+            ?: return@withContext null
+        TrailerPlaybackSource(videoUrl = combinedUrl)
     }
 
     private suspend fun resolveReachableUrlOrNull(url: String): String? {
