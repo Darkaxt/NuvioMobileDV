@@ -22,8 +22,6 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    outputs:
-      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v6
       - uses: actions/setup-java@v5
@@ -99,14 +97,26 @@ jobs:
     permissions:
       contents: write
     steps:
+      # Job outputs that resemble a masked secret are dropped, so read the version here.
+      - uses: actions/checkout@v6
+        with:
+          sparse-checkout: |
+            app/build.gradle.kts
+            .github/scripts
+          sparse-checkout-cone-mode: false
+      - name: Read release version
+        id: version
+        run: |
+          version=$(python3 -c "import importlib.util as u; s=u.spec_from_file_location('v', '.github/scripts/verify-nuviodv-tv.py'); m=u.module_from_spec(s); s.loader.exec_module(m); print(m.app_version()[0])")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/download-artifact@v7
         with:
-          name: NuvioDV-TV-${{ needs.build.outputs.version }}-armeabi-v7a
+          name: NuvioDV-TV-${{ steps.version.outputs.version }}-armeabi-v7a
           path: release-assets
       - name: Publish normal TV release without replacing the mobile Latest
         env:
           GH_TOKEN: ${{ github.token }}
-          VERSION: ${{ needs.build.outputs.version }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           tag="tv-v$VERSION"
           if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
