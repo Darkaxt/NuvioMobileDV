@@ -4,6 +4,15 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-08 trailer audio fix release (COMPLETE)
+
+- User report (Android): trailers in the details mini window often had no audio; reopening sometimes fixed it, fullscreen could lose it again.
+- Root cause (upstream code, `TrailerExtractionPlatform.android.kt` `buildPlaybackSource`): adaptive video was returned even when its audio reachability probe failed (`audioUrl = null`), and the combined fallback used the video-only HLS variant (`selectedVariantUrl`). Both play silently.
+- Fix 6fb00ceaf: adaptive video only with reachable adaptive audio, else progressive, else HLS master playlist; never video-only (no source -> null). New `TrailerPlaybackSourceAudioTest` (4 tests).
+- Fullscreen: rebuilds the player and seeks; a separate-audio seek problem is inferred, not device-verified. Follow-up only if the user still sees it (reuse the player across fullscreen).
+- Verification: contract tests 33 OK; gated build 9301d71a attempt 1: 87 suites / 623 host tests 0 failures, assembleFullDebug OK.
+- Release v1.1.0-nuviodv.16 / 12285 (normal Latest), run 48045903653. arm64 sha 453e66fbb69969c227f28fba1867f41f19ad5e08e9639937dc07a250a5bfb296; armv7 sha b363998bd24850aab5170185c94381a61d7100fd02693a5b274a12359bb597da. Both com.darkaxt.nuviodv, signer 1fb94424...57d571, per-ABI libmpv.so with dovi_parse_rpu. No device test (user will report).
+
 ### 2026-12-07 upstream usenet/debrid/meta-fallback sync (COMPLETE)
 
 Triggered by the Reframe watch nuviodv-android-upstream. Merge 12102ee9f (18 upstream
