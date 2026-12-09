@@ -4,6 +4,17 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-09 upstream server-downloads sync (COMPLETE)
+
+Scheduled sync run 48368325042 merged f4ac9664d (upstream 34324278e: media-server
+downloads fetch the server's original file (#2944); f4ac9664d version bump) as 40abc33be.
+Version.xcconfig 1.1.0-nuviodv.19 / 12288. Workflow verification passed: sync contract
+tests, fork invariants, integrated Android build and debug APK check.
+Release run 48369854956 published normal Latest v1.1.0-nuviodv.19: arm64
+56bd34b3310472d79112996b0d925563b6bd18828273b030b7f00f918235b1c5, armv7
+81e11c0aecd8ed7b856b7bd7a3c99e2e70e0eee3e87d06f592f0ddce6150c7ab; signer
+1fb94424...57d571 (workflow apksigner). No device test.
+
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
