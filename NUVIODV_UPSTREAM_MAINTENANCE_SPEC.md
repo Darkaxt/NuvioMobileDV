@@ -4,6 +4,20 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
+
+Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
+native toolbar; commonMain LibraryToolbarItem composition local, saved icon Check ->
+Bookmark; Android keeps the in-header button since the local is null). Clean merge, no
+manifest/alias, libmpv or Gradle change. Version.xcconfig 1.1.0-nuviodv.18 / 12287.
+Verification: 33 fork contract tests OK (pipeline 35531171); key-pattern scan 0 hits;
+Gradle gate build ticket 417e5b0f attempt 1 (workflow 7911130c; details + core.ui host
+tests + `:androidApp:assembleFullDebug`) passed, 148 tests 0 failures, tree exit verified.
+Release run 48203553915 published normal Latest v1.1.0-nuviodv.18: arm64
+4a15ea72c69240090a65196c3bb871fb5d302f78407565d958ab30bf497fc5ce, armv7
+8bb99eb235a6f748f0b5be4e963dfd8bc3caf929360bad18c79c2cfbdb97551d; both
+com.darkaxt.nuviodv 12287, signer 1fb94424...57d571 (apksigner 37.0.0). No device test.
+
 ### 2026-12-09 upstream home-library-marker/iOS-usenet sync (COMPLETE)
 
 Merge 6fa548e9a (14 upstream commits through 1b456d34f: library marker on home poster
