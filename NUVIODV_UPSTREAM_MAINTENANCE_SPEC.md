@@ -4,6 +4,26 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-09 upstream home-library-marker/iOS-usenet sync (COMPLETE)
+
+Merge 6fa548e9a (14 upstream commits through 1b456d34f: library marker on home poster
+cards (#2940), Usenet search/ranking/session logic moved to common code with iOS Full
+built-in Usenet (#2872), Usenet engine release replacing cut NNTP connections, in-sheet
+source delete confirmation). Conflicts: FloatingNavigationBarGestureTest takes
+upstream's `jellyTabLabelHeight(items, false)` (upstream fixed its own test);
+DetailActionButtons.kt keeps the fork's Animation import plus upstream's Bookmark icon
+(the now-unused Check import dropped). No manifest/alias, libmpv or Android Gradle change
+(build.gradle.kts only adds iOS cinterop). Version.xcconfig 1.1.0-nuviodv.17 / 12286
+(upstream 1.1.0-beta.6 / 164). Verification: 33 fork contract tests + invariants OK
+(pipeline 85b60850); key-prefix scan 0 hits (local.properties holds no TMDB key; staged
+diff scanned for key patterns); Gradle gate build ticket 1499648c attempt 1 (workflow
+31dd0b43; player/playback/home/details/usenet/mdblist/core.ui host tests +
+`:androidApp:assembleFullDebug`) passed, 1366 tests 0 failures, tree exit verified.
+Release run 48194525082 published normal Latest v1.1.0-nuviodv.17: arm64
+2e8e071beb38dfa0555481aed497d3682e9c4b1b1066f5db5d93fb869c0543f9, armv7
+ecf4a16a61ce688f952dc29111911f22732635e656042dfa2a955bd98a170ca2; both
+com.darkaxt.nuviodv 12286, signer 1fb94424...57d571 (apksigner 37.0.0). No device test.
+
 ### 2026-12-08 NuvioDV TV fork under maintenance (ACTIVE)
 
 - Correction to the 2026-11-29 armeabi-v7a entry below. That entry calls the Codex TV branch unused, but NuvioDV TV is a separate app built from NuvioMedia/NuvioTV (not this mobile code base): com.darkaxt.nuviodv.tv. It is installed on the user's Nokia 8010 Android TV box and is maintained from now on, alongside this mobile fork.
