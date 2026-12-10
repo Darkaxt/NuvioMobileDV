@@ -15,6 +15,16 @@ Release run 48369854956 published normal Latest v1.1.0-nuviodv.19: arm64
 81e11c0aecd8ed7b856b7bd7a3c99e2e70e0eee3e87d06f592f0ddce6150c7ab; signer
 1fb94424...57d571 (workflow apksigner). No device test.
 
+### 2026-12-10 upstream iOS release-timeout sync (COMPLETE)
+
+Dispatched sync run 48600753897 merged b727960da (upstream 2ba8a3cf7: store-beta.json
+1.1.0-beta.7 entry; b727960da: iOS release job timeout 120 -> 180 min; no app code) as
+a57474f39. Version.xcconfig 1.1.0-nuviodv.20 / 12289. Workflow verification passed.
+Release run 48601288972 published normal Latest v1.1.0-nuviodv.20: arm64
+66b03ebd5eb3af614357084c8110e233974008f3418734642fc811fb929ab54a, armv7
+016a27bf4e1f7bb49459ad295289d799b5ed7a64990760e90730b7b8d38ee4dd; signer
+1fb94424...57d571 (workflow apksigner). No device test.
+
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
