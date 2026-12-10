@@ -25,6 +25,16 @@ Release run 48601288972 published normal Latest v1.1.0-nuviodv.20: arm64
 016a27bf4e1f7bb49459ad295289d799b5ed7a64990760e90730b7b8d38ee4dd; signer
 1fb94424...57d571 (workflow apksigner). No device test.
 
+### 2026-12-10 upstream translations sync (COMPLETE)
+
+Dispatched sync run 48623873480 merged af12a5613 (upstream 06dd45659..af12a5613: Traditional
+Chinese, Hungarian, French and Vietnamese string updates only) as b7d22c7e8.
+Version.xcconfig 1.1.0-nuviodv.21 / 12290. Workflow verification passed.
+Release run 48625186244 published normal Latest v1.1.0-nuviodv.21: arm64
+be7f2d3ae49f13e9d4c59fc6fd5bf6bb6920577cc1368cc4276545bfb106d8ae, armv7
+d548ff2d870d9d4cc1b35060e16a35b4dfa044f55f209ef017a5e5072dd8e285; signer
+1fb94424...57d571 (workflow apksigner). No device test.
+
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
