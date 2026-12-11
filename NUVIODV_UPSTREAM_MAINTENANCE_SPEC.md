@@ -35,6 +35,21 @@ be7f2d3ae49f13e9d4c59fc6fd5bf6bb6920577cc1368cc4276545bfb106d8ae, armv7
 d548ff2d870d9d4cc1b35060e16a35b4dfa044f55f209ef017a5e5072dd8e285; signer
 1fb94424...57d571 (workflow apksigner). No device test.
 
+### 2026-12-11 upstream player/subtitle fixes sync (COMPLETE)
+
+Dispatched sync run 48769705173 merged b5fb8cc28 as 85be2b430. Upstream: nuvio-libass v0.0.17,
+styled-subtitle font line height (#2946), outro timestamps after file end ignored (#2947),
+Android percent-resume without first frame (#2968), library badge/Simkl dropped (#2973),
+Continue Watching air-date badge (#2978), folder poster long-press, pt-BR and Arabic strings,
+iOS test frameworks. Version.xcconfig 1.1.0-nuviodv.22 / 12291. Workflow verification passed.
+Release run 48770437202 attempt 1 failed in the Linux host suite: 4/2926 classes
+(DownloadsTransferWorkerTest, PlayerNowPlayingServiceTest, PlayerSystemBarsTest,
+AppIconRepositoryTest) at Robolectric MavenArtifactFetcher (android-all download), an
+infrastructure failure; rerun of the failed job passed and published normal Latest
+v1.1.0-nuviodv.22: arm64 1213409b685aeac61bc19ca98929c0860f1bd758666ba189cb6d87181dddd0a4,
+armv7 b360acd50f5d6768cfbd9e488510e2f0d30db0e29d0e10cef5e779bf3af16a20; signer
+1fb94424...57d571 (workflow apksigner). No device test.
+
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
