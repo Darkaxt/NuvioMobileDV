@@ -50,6 +50,18 @@ v1.1.0-nuviodv.22: arm64 1213409b685aeac61bc19ca98929c0860f1bd758666ba189cb6d871
 armv7 b360acd50f5d6768cfbd9e488510e2f0d30db0e29d0e10cef5e779bf3af16a20; signer
 1fb94424...57d571 (workflow apksigner). No device test.
 
+
+### 2026-12-11 upstream profiles/settings/autosync sync (COMPLETE)
+
+Dispatched sync run 48774209655 merged d0241f2b5 as 665dc0259. Upstream: remember the last
+profile when it is locked (#2966), consistent episodic behaviour across content types
+(#2952), catalogs and collections moved to Content & Discovery settings (#2979), autosync
+unit-scale recovery on saturated estimated-end MKVs (#2960). Version.xcconfig
+1.1.0-nuviodv.23 / 12292. Workflow verification passed.
+Release run 48775345655 published normal Latest v1.1.0-nuviodv.23: arm64
+c097d4a1388abac2a94a1730ed72c7a62aa00cdcfb8d4468e79c520f364810ce, armv7
+a609dee8b406d9fc47c3bc1d4e86b123e693822db45dcc3b364c289386b8d963; signer
+1fb94424...57d571 (workflow apksigner). No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
