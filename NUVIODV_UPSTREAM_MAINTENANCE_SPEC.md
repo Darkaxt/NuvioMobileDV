@@ -86,6 +86,20 @@ Release run 49026690861 published normal Latest v1.1.0-nuviodv.25: arm64
 c9bad2641e493055950779d90da04b1ef4c6b064b90a872779ee0451e8b0c285, armv7
 872eef78dc744853dd911e2109a265b3f4b8a6b052bca93cd3d8bf556fd92132; signer
 1fb94424...57d571 (workflow apksigner). No device test.
+
+### 2026-12-13 upstream splash/torrent-downloads/RTL-subtitles sync (COMPLETE)
+
+Dispatched sync run 49038051409 merged f6e4b5c88 (36 upstream commits) as 69ad09479.
+Upstream: animated splash screen matched to the chosen app icon, torrent downloads through
+the P2P engine (#2945), RTL subtitle BiDi/punctuation repair (#2949), RTL synopsis toggle
+bounds (#2087), primary-profile overwrite guard (#2856), Back preserved when reopening the
+current movie (#2967), iOS MPVKit live DASH (#2983), translations. No manifest change;
+7 launcher icon aliases keep 7 LEANBACK entries in the full flavour. Version.xcconfig
+1.1.0-nuviodv.26 / 12295. Workflow verification passed.
+Release run 49038777972 published normal Latest v1.1.0-nuviodv.26: arm64
+5594d5fef2816638abc8d57a1fdae34ecf031a1febe25ad9a73f09b4abea37fd, armv7
+ae3ac140a4c5fd1182e0afbe4550a5d6675f3423fe87e62b3f397c7e97376e19; signer
+1fb94424...57d571 (workflow apksigner). No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
