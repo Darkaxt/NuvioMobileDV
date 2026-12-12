@@ -76,6 +76,16 @@ published normal Latest v1.1.0-nuviodv.24: arm64
 0763a18674652abb1be7795af574ce8d35b7a16fa7d0c2a0d7950830ea576e91, armv7
 d1439d504c53fcffdacb1aeef9e9add73c04568e5cb422b8f56b893f9d035bbc; signer
 1fb94424...57d571 (workflow apksigner). No device test.
+
+### 2026-12-12 upstream P2P engine 0.1.8 sync (COMPLETE)
+
+Dispatched sync run 49026184343 merged 13c0447ea as dd14d8fbd. Upstream: bundled
+lib-nuvio-engine-android AAR updated to 0.1.8 (P2P engine) plus the iOS dependency script.
+Version.xcconfig 1.1.0-nuviodv.25 / 12294. Workflow verification passed.
+Release run 49026690861 published normal Latest v1.1.0-nuviodv.25: arm64
+c9bad2641e493055950779d90da04b1ef4c6b064b90a872779ee0451e8b0c285, armv7
+872eef78dc744853dd911e2109a265b3f4b8a6b052bca93cd3d8bf556fd92132; signer
+1fb94424...57d571 (workflow apksigner). No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
