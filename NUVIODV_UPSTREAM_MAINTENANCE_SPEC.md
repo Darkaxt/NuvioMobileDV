@@ -62,6 +62,20 @@ Release run 48775345655 published normal Latest v1.1.0-nuviodv.23: arm64
 c097d4a1388abac2a94a1730ed72c7a62aa00cdcfb8d4468e79c520f364810ce, armv7
 a609dee8b406d9fc47c3bc1d4e86b123e693822db45dcc3b364c289386b8d963; signer
 1fb94424...57d571 (workflow apksigner). No device test.
+
+### 2026-12-12 upstream details/streams/settings-sync sync (COMPLETE)
+
+Dispatched sync run 49001512414 merged 5854fc23d as c9361b015. Upstream: focus the tapped
+Next Up episode in Details (#2886), addon stream results shown before badge matching
+finishes (#2992), iOS badge regex engine (#2993), settings-sync lost push fix (#2838),
+episode ratings straight from SeriesGraph (#2884). Version.xcconfig 1.1.0-nuviodv.24 /
+12293. Workflow verification passed.
+Release run 49001961630 attempt 1 failed on the Robolectric android-all download
+(HttpURLConnection IOException in classMethod setup); failed-job rerun passed and
+published normal Latest v1.1.0-nuviodv.24: arm64
+0763a18674652abb1be7795af574ce8d35b7a16fa7d0c2a0d7950830ea576e91, armv7
+d1439d504c53fcffdacb1aeef9e9add73c04568e5cb422b8f56b893f9d035bbc; signer
+1fb94424...57d571 (workflow apksigner). No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
