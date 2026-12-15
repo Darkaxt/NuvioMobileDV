@@ -100,6 +100,39 @@ Release run 49038777972 published normal Latest v1.1.0-nuviodv.26: arm64
 5594d5fef2816638abc8d57a1fdae34ecf031a1febe25ad9a73f09b4abea37fd, armv7
 ae3ac140a4c5fd1182e0afbe4550a5d6675f3423fe87e62b3f397c7e97376e19; signer
 1fb94424...57d571 (workflow apksigner). No device test.
+
+### 2026-12-13 upstream brightness/ratings-logos sync (COMPLETE, recorded 2026-12-15)
+
+Merged 6ae08514c as 09f83a1ec. Upstream: opt-in remembered player brightness, rating
+provider logos sized per density, issue-template labelling, store 1.1.0-beta.8.
+Version.xcconfig 1.1.0-nuviodv.27 / 12296. Release run 49138772684 published normal
+v1.1.0-nuviodv.27: arm64 07a9097e39ee4960eda9e5bd0899af4ca68d14866a0b7e695b613a4b23006101,
+armv7 3443f1af9858e96fb8ba2fdf9896f06b4591a38ea78b2cdef524cee87a944378 (release asset
+digests). No device test.
+
+### 2026-12-15 upstream Simkl rewatch parity sync (COMPLETE)
+
+Manual merge of fb6966aea as 8a9577b88 (strings.xml conflict resolved keeping both sides).
+Upstream: Simkl rewatches TV parity (#2844), audio-sync speech alignment, usenet formatter
+templates, MDBList rating order. Version.xcconfig 1.1.0-nuviodv.28 / 12297. Sync contracts,
+gated assembleFullDebug, badging and both libmpv ABIs (dovi_parse_rpu) passed; TMDB key
+count 0. Release run 49594005750 attempts 1-2 failed in the Linux host suite on Robolectric
+android-all downloads (MavenArtifactFetcher IOException, different test class each time);
+attempt 3 passed and published normal v1.1.0-nuviodv.28: arm64
+ade1ac4667355110640ca8623d939c6ea6b1774a011cad3a78bdc60560c7b58f, armv7
+70ea9c290cd6cad7cc515c42a87bf649e838c1cb6896774def0a74d06861ccc0; signer
+1fb94424...57d571 (local apksigner). No device test.
+
+### 2026-12-15 upstream Trakt snapshot sync (COMPLETE)
+
+Conflict-free merge of 26b2e598f as a89c2fa27. Upstream: Trakt snapshot sync engine
+(#2961), resume preserved when watched completion is behind the resume position
+(aaceeca8f), French strings (#3008). No workflow, manifest or libs change. Version.xcconfig
+1.1.0-nuviodv.29 / 12298. Sync contracts, gated assembleFullDebug, badging and both libmpv
+ABIs passed; TMDB key count 0. Release run 49599814384 published normal Latest
+v1.1.0-nuviodv.29: arm64 0190809ead3fc68351736a5d52c2028be6100f2fe31489556a7a2b68a7aa7fe0,
+armv7 2b24e019198e8568eea6827cc79198f913722aff06538c61e4acf4bd6048a2d6; signer
+1fb94424...57d571 (local apksigner). No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
