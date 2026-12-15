@@ -143,6 +143,20 @@ ABIs passed; TMDB key count 0. Release run 49611316346 published normal Latest
 v1.1.0-nuviodv.30: arm64 690b34ff3e714ab566b40cc98fb8dbcd56ef739d17c0602e1cc34816e88049d4,
 armv7 83a5f9d9cb7cdf48c3d852c9f38b7de099bb4f248b77e3a6ae71922882037049; signer
 1fb94424...57d571 (local apksigner). No device test.
+
+### 2026-12-15 upstream library statuses sync (COMPLETE)
+
+Merge of 93d03437b as 7ec21a7e4. Upstream: library statuses (#3021: status lists, picker
+and filter, status sync, statuses from watch activity, status on quick add, manage lists in
+poster menus), transparent status bar after splash (#3046), P2P engine AAR 0.1.9, upstream
+1.1.0-beta.9. Conflicts: Version.xcconfig (ours, then advanced) and MainAppContent.kt poster
+menu (upstream removesFromLibrary/libraryItem kept with our per-title Animation toggle).
+Version.xcconfig 1.1.0-nuviodv.31 / 12300. Sync contracts, gated assembleFullDebug, badging,
+LEANBACK 7, libmpv pins and both libmpv ABIs passed; TMDB key count 0. Release run
+49648666289 published normal Latest v1.1.0-nuviodv.31: arm64
+16bb76e5b5ea0bf899d976036bfdba94f31b58493aa36f4211dea0b2153cb4b1, armv7
+ff9b0828c30747a2b31312a32c057c3c10837a8b75293ca3617c273daafab280; signer
+1fb94424...57d571 (local apksigner). No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
