@@ -133,6 +133,16 @@ ABIs passed; TMDB key count 0. Release run 49599814384 published normal Latest
 v1.1.0-nuviodv.29: arm64 0190809ead3fc68351736a5d52c2028be6100f2fe31489556a7a2b68a7aa7fe0,
 armv7 2b24e019198e8568eea6827cc79198f913722aff06538c61e4acf4bd6048a2d6; signer
 1fb94424...57d571 (local apksigner). No device test.
+
+### 2026-12-15 upstream translations sync (COMPLETE)
+
+Conflict-free merge of ad952c8aa as 88f3e0a89. Upstream: translations only (Russian
+completed and unified #3025, pt-BR #3035, Vietnamese #3028, Hungarian #3022). Version.xcconfig
+1.1.0-nuviodv.30 / 12299. Sync contracts, gated assembleFullDebug, badging and both libmpv
+ABIs passed; TMDB key count 0. Release run 49611316346 published normal Latest
+v1.1.0-nuviodv.30: arm64 690b34ff3e714ab566b40cc98fb8dbcd56ef739d17c0602e1cc34816e88049d4,
+armv7 83a5f9d9cb7cdf48c3d852c9f38b7de099bb4f248b77e3a6ae71922882037049; signer
+1fb94424...57d571 (local apksigner). No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
