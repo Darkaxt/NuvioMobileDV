@@ -353,14 +353,14 @@ actual suspend fun httpRequestRaw(
 /** A downloaded subtitle file: its raw bytes and the charset the server declared, if any. */
 internal class SubtitleDownload(val bytes: ByteArray, val declaredCharset: java.nio.charset.Charset?) {
     /**
-     * The text decoded with the declared charset when it is a legacy (non-UTF) one that decodes
-     * cleanly and the file has no byte-order mark; null when detection should decide instead.
-     * A UTF-8 declaration is not trusted: servers often send it for legacy files by default.
+     * The text decoded with the declared charset when it decodes cleanly and the file has no
+     * byte-order mark; null when detection should decide instead. A UTF-8 declaration is not
+     * trusted: servers often send it for legacy files by default, and the detector checks UTF-8.
      */
     fun declaredText(): String? {
         val charset = declaredCharset ?: return null
-        if (charset.name().startsWith("UTF", ignoreCase = true)) return null
-        if (bytes.size >= 2 && ((bytes[0].toInt() and 0xFF) in setOf(0xEF, 0xFE, 0xFF))) return null
+        if (charset == Charsets.UTF_8) return null
+        if (hasByteOrderMark()) return null
         return runCatching {
             charset.newDecoder()
                 .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
@@ -368,6 +368,12 @@ internal class SubtitleDownload(val bytes: ByteArray, val declaredCharset: java.
                 .decode(java.nio.ByteBuffer.wrap(bytes))
                 .toString()
         }.getOrNull()
+    }
+
+    private fun hasByteOrderMark(): Boolean {
+        fun at(index: Int) = if (index < bytes.size) bytes[index].toInt() and 0xFF else -1
+        return (at(0) == 0xEF && at(1) == 0xBB && at(2) == 0xBF) ||
+            (at(0) == 0xFF && at(1) == 0xFE) || (at(0) == 0xFE && at(1) == 0xFF)
     }
 }
 

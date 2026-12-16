@@ -2474,13 +2474,25 @@ private class NuvioLibmpvView(
      * returns true then, and the caller must not add it now.
      */
     private fun supersedeRequestedSubtitleNow(replacedUrl: String?, path: String): Boolean {
-        if (replacedUrl == null) return false
-        if (replacedUrl != selectedSubtitleUrl && replacedUrl != pendingSubtitleUrl) return false
+        fun String.isReplacedBy(path: String) = this == replacedUrl || isEarlierCopyOf(path)
+        val selected = selectedSubtitleUrl?.isReplacedBy(path) == true
+        if (!selected && pendingSubtitleUrl?.isReplacedBy(path) != true) return false
         subtitleRequest++
         selectedSubtitleUrl = path
         pendingSubtitleUrl = if (startupSubtitlesAttached) null else path
         return !startupSubtitlesAttached
     }
+
+    /**
+     * True when this local file is an earlier synced copy of the same subtitle as [path]: copies are
+     * named `<per-subtitle prefix>_<content hash>.<ext>` in one directory, and a new copy deletes the
+     * earlier ones, so a selection still naming one must follow the new copy.
+     */
+    private fun String.isEarlierCopyOf(path: String): Boolean =
+        this != path && startsWith('/') &&
+            substringBeforeLast('_', missingDelimiterValue = "").let { prefix ->
+                prefix.isNotEmpty() && prefix == path.substringBeforeLast('_', missingDelimiterValue = "")
+            }
 
     private fun addRequestedSubtitleNow(url: String, request: Long) {
         val subtitle = currentExternalSubtitles.firstOrNull { it.url == url }
@@ -2562,7 +2574,7 @@ private class NuvioLibmpvView(
         return runCatching {
             subtitleDir.mkdirs()
             // Published only after this returns, so the file is complete before mpv sees it.
-            File.createTempFile("$generation-", ".$extension", subtitleDir).also { file = it }.writeBytes(bytes)
+            createSubtitleFile(subtitleDir, generation, extension).also { file = it }.writeBytes(bytes)
         }.fold(
             onSuccess = {
                 if (generation == subtitleGeneration) {
@@ -4230,3 +4242,10 @@ private fun Format.exoBitDepth(): Int? {
         else -> null
     }
 }
+
+/**
+ * A new, uniquely named file in [dir] for a downloaded subtitle of [generation]; the prefix keeps
+ * the three characters File.createTempFile requires even for generation 0.
+ */
+internal fun createSubtitleFile(dir: File, generation: Long, extension: String): File =
+    File.createTempFile("sub-$generation-", ".$extension", dir)
