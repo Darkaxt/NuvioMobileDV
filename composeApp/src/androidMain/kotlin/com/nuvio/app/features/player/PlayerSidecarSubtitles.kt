@@ -20,9 +20,10 @@ import androidx.media3.extractor.text.DefaultSubtitleParserFactory
 import androidx.media3.extractor.text.SubtitleParser
 import androidx.media3.ui.SubtitleView
 import com.nuvio.app.R
-import com.nuvio.app.features.addons.httpGetTextWithHeaders
+import com.nuvio.app.features.addons.httpGetSubtitleBytes
 import com.nuvio.app.features.autosync.AutoSyncLibassSubtitles
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
+import com.nuvio.app.features.autosync.SubtitleCharsetDetector
 import com.nuvio.tv.libass.media.AssHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -106,9 +107,10 @@ internal class SidecarSubtitleController(
             try {
                 // A copy AutoSync retimed for this subtitle wins over the original file.
                 val bytes = AutoSyncLibassSubtitles.retimedAddonBody(assHandler, addonSubtitleTrackId(url))
+                    // libass reads UTF-8: decode the raw file with the subtitle charset detector.
                     ?: withContext(Dispatchers.IO) {
-                        httpGetTextWithHeaders(url = url, headers = headers)
-                    }.toByteArray(Charsets.UTF_8)
+                        SubtitleCharsetDetector.normalizeToUtf8(httpGetSubtitleBytes(url = url, headers = headers))
+                    }
                 installLibassTrack(assHandler, attachment, bytes)
                 Log.d(SIDECAR_TAG, "Libass addon subtitle ready bytes=${bytes.size} (buffer preserved)")
             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -209,7 +211,7 @@ internal class SidecarSubtitleController(
         sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
             try {
                 val rawBody = rawBodyLoader?.invoke() ?: withContext(Dispatchers.IO) {
-                    httpGetTextWithHeaders(url = url, headers = headers)
+                    SubtitleCharsetDetector.decode(httpGetSubtitleBytes(url = url, headers = headers))
                 }
                 if (!isCurrent()) return@launch
 

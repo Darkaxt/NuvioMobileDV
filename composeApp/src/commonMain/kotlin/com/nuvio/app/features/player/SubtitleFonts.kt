@@ -66,6 +66,8 @@ internal object SubtitleFonts {
                 val bytes = SubtitleFontStorage.read(font.id) ?: return@map font
                 val id = subtitleFontId(bytes)
                 SubtitleFontStorage.write(id, bytes)
+                // A write can fail without throwing; only a copy read back intact replaces the original.
+                if (SubtitleFontStorage.read(id)?.contentEquals(bytes) != true) return@map font
                 moved += font.id
                 SubtitleFont(id, font.name, font.legacyIds + font.id)
             }.groupBy { it.id }.map { (_, same) ->

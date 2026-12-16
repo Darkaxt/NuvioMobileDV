@@ -107,7 +107,8 @@ fun SkipIntroButton(
         }
     }
 
-    LaunchedEffect(shouldShow, autoHidden, controlsVisible) {
+    // The category is a key too: its reset cancels a running countdown, which must start again.
+    LaunchedEffect(shouldShow, autoHidden, controlsVisible, intervalCategory) {
         if (shouldShow && !autoHidden && !controlsVisible) {
             withContext(FixedMotionDurationScale) {
                 progress.animateTo(

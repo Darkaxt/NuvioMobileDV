@@ -345,3 +345,23 @@ actual suspend fun httpRequestRaw(
             cancelHandle?.dispose()
         }
     }
+
+/**
+ * Downloads a subtitle file as its raw bytes, so its encoding is detected from the bytes rather
+ * than assumed. Fails instead of truncating a file larger than [API_RESPONSE_MAX_BYTES].
+ */
+internal suspend fun httpGetSubtitleBytes(url: String, headers: Map<String, String>): ByteArray =
+    withContext(Dispatchers.IO) {
+        val builder = Request.Builder().url(url).get()
+        headers.withoutAcceptEncoding().forEach { (key, value) -> builder.header(key, value) }
+        AddonHttpClientProvider.get().newCall(builder.build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                error(runBlocking { getString(Res.string.network_request_failed_http, response.code) })
+            }
+            val result = response.body?.byteStream()?.use { readAtMostBytes(it, API_RESPONSE_MAX_BYTES) }
+                ?: LimitedReadResult(ByteArray(0), truncated = false)
+            check(!result.truncated) { "Subtitle larger than $API_RESPONSE_MAX_BYTES bytes" }
+            check(result.bytes.isNotEmpty()) { runBlocking { getString(Res.string.network_empty_response_body) } }
+            result.bytes
+        }
+    }
