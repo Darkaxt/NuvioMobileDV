@@ -72,10 +72,11 @@ class NuvioDvUpstreamSyncWorkflowTest(unittest.TestCase):
         self.assertIn("cron: '17 4 * * *'", self.workflow)
         self.assertIn("workflow_dispatch:", self.workflow)
 
-    def test_has_permissions_to_push_and_dispatch_release(self) -> None:
+    def test_pushes_but_never_releases_unaudited(self) -> None:
+        # Releases are dispatched by the maintainer after the pre-deployment audit.
         self.assertIn("contents: write", self.workflow)
-        self.assertIn("actions: write", self.workflow)
-        self.assertIn("gh workflow run nuviodv-android-release.yml", self.workflow)
+        self.assertNotIn("actions: write", self.workflow)
+        self.assertNotIn("nuviodv-android-release.yml", self.workflow)
 
     def test_syncs_only_the_authoritative_upstream_branch(self) -> None:
         self.assertIn("https://github.com/NuvioMedia/NuvioMobile.git", self.workflow)
@@ -162,7 +163,6 @@ class NuvioDvUpstreamSyncWorkflowTest(unittest.TestCase):
         self.assertIn("id: sync_commit", self.workflow)
         self.assertIn('echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"', self.workflow)
         self.assertIn("git push origin HEAD:cmp-rewrite", self.workflow)
-        self.assertIn('-f source_sha="${SOURCE_SHA}"', self.workflow)
 
     def test_release_checks_out_the_exact_synced_commit(self) -> None:
         self.assertIn("source_sha:", self.release_workflow)
@@ -258,7 +258,6 @@ class NuvioDvUpstreamSyncWorkflowTest(unittest.TestCase):
         )
 
     def test_all_published_builds_are_normal_releases(self) -> None:
-        self.assertIn("Dispatch the authenticated release", self.workflow)
         self.assertNotIn("authenticated prerelease", self.workflow)
         self.assertNotIn("prerelease:", self.release_workflow)
         self.assertNotIn("--prerelease", self.release_workflow)

@@ -7,7 +7,6 @@ on:
 
 permissions:
   contents: write
-  actions: write
 
 concurrency:
   group: nuviodv-upstream-sync
@@ -15,7 +14,7 @@ concurrency:
 
 jobs:
   sync:
-    name: Merge, verify, push, and release upstream updates
+    name: Merge, verify, and push upstream updates (release is dispatched after audit)
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -192,10 +191,3 @@ jobs:
             -m "Android version code: ${VERSION_CODE}"
           echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
           git push origin HEAD:cmp-rewrite
-
-      - name: Dispatch the authenticated release
-        if: steps.upstream.outputs.has_updates == 'true'
-        shell: bash
-        env:
-          SOURCE_SHA: ${{ steps.sync_commit.outputs.sha }}
-        run: gh workflow run nuviodv-android-release.yml --repo "${GITHUB_REPOSITORY}" --ref cmp-rewrite -f source_sha="${SOURCE_SHA}"
