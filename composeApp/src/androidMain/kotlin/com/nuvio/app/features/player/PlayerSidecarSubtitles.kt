@@ -109,7 +109,9 @@ internal class SidecarSubtitleController(
                 val bytes = AutoSyncLibassSubtitles.retimedAddonBody(assHandler, addonSubtitleTrackId(url))
                     // libass reads UTF-8: decode the raw file with the subtitle charset detector.
                     ?: withContext(Dispatchers.IO) {
-                        SubtitleCharsetDetector.normalizeToUtf8(httpGetSubtitleBytes(url = url, headers = headers))
+                        val download = httpGetSubtitleBytes(url = url, headers = headers)
+                        download.declaredText()?.encodeToByteArray()
+                            ?: SubtitleCharsetDetector.normalizeToUtf8(download.bytes)
                     }
                 installLibassTrack(assHandler, attachment, bytes)
                 Log.d(SIDECAR_TAG, "Libass addon subtitle ready bytes=${bytes.size} (buffer preserved)")
@@ -211,7 +213,8 @@ internal class SidecarSubtitleController(
         sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
             try {
                 val rawBody = rawBodyLoader?.invoke() ?: withContext(Dispatchers.IO) {
-                    SubtitleCharsetDetector.decode(httpGetSubtitleBytes(url = url, headers = headers))
+                    val download = httpGetSubtitleBytes(url = url, headers = headers)
+                    download.declaredText() ?: SubtitleCharsetDetector.decode(download.bytes)
                 }
                 if (!isCurrent()) return@launch
 

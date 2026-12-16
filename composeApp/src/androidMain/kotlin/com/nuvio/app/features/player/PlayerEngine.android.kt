@@ -2469,14 +2469,17 @@ private class NuvioLibmpvView(
 
     /**
      * A synced copy at [path] replaced the subtitle loaded from [replacedUrl]: a request for the
-     * original that is still queued or downloading must not select it over the copy.
+     * original that is still queued or downloading must not select it over the copy. While the file
+     * is (re)loading, the copy is queued in the original's place and added after the startup tracks;
+     * returns true then, and the caller must not add it now.
      */
-    private fun supersedeRequestedSubtitleNow(replacedUrl: String?, path: String) {
-        if (replacedUrl == null) return
-        if (replacedUrl != selectedSubtitleUrl && replacedUrl != pendingSubtitleUrl) return
+    private fun supersedeRequestedSubtitleNow(replacedUrl: String?, path: String): Boolean {
+        if (replacedUrl == null) return false
+        if (replacedUrl != selectedSubtitleUrl && replacedUrl != pendingSubtitleUrl) return false
         subtitleRequest++
-        pendingSubtitleUrl = null
         selectedSubtitleUrl = path
+        pendingSubtitleUrl = if (startupSubtitlesAttached) null else path
+        return !startupSubtitlesAttached
     }
 
     private fun addRequestedSubtitleNow(url: String, request: Long) {
@@ -2538,12 +2541,15 @@ private class NuvioLibmpvView(
     }
 
     /**
-     * Downloads [url] with [headers] as raw bytes (mpv detects the encoding itself) to a file of its
-     * own. Null when the download failed or the files of [generation] were dropped meanwhile.
+     * Downloads [url] with [headers] to a uniquely named file: raw bytes (mpv detects the encoding
+     * itself) unless the server declared a legacy charset, which is converted to UTF-8.
+     * Null when the download failed or the files of [generation] were dropped meanwhile.
      */
     private suspend fun downloadSubtitle(url: String, headers: Map<String, String>, generation: Long): String? {
         val bytes = try {
-            httpGetSubtitleBytes(url = url, headers = headers)
+            httpGetSubtitleBytes(url = url, headers = headers).let { download ->
+                download.declaredText()?.encodeToByteArray() ?: download.bytes
+            }
         } catch (error: kotlinx.coroutines.CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -2552,25 +2558,23 @@ private class NuvioLibmpvView(
         }
         val extension = url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
             .lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z0-9]{1,5}")) } ?: "sub"
-        val name = "$generation-${url.hashCode().toUInt().toString(16)}.$extension"
-        val file = File(subtitleDir, name)
-        val partial = File(subtitleDir, "$name.part")
+        var file: File? = null
         return runCatching {
             subtitleDir.mkdirs()
-            partial.writeBytes(bytes)
-            check(partial.renameTo(file)) { "rename failed" }
+            // Published only after this returns, so the file is complete before mpv sees it.
+            File.createTempFile("$generation-", ".$extension", subtitleDir).also { file = it }.writeBytes(bytes)
         }.fold(
             onSuccess = {
                 if (generation == subtitleGeneration) {
-                    file.absolutePath
+                    file?.absolutePath
                 } else {
-                    file.delete()
+                    file?.delete()
                     null
                 }
             },
             onFailure = { error ->
                 Log.w(TAG, "mpv subtitle file write failed: ${error.message}")
-                partial.delete()
+                file?.delete()
                 null
             },
         )
@@ -2957,7 +2961,7 @@ private class NuvioLibmpvView(
             fun externalSubtitleTracks() = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
                 .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
 
-            supersedeRequestedSubtitleNow(replacedUrl, path)
+            if (supersedeRequestedSubtitleNow(replacedUrl, path)) return@executeMpv
             val replacedSource = subtitleSource(replacedUrl)
             val earlierCopyPrefix = "${path.substringBeforeLast('/')}/$LIBMPV_AUTOSYNC_FILE_PREFIX"
             val replaced = externalSubtitleTracks()
@@ -3016,7 +3020,8 @@ private class NuvioLibmpvView(
                     .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
 
                 val wasPaused = mpv.getPropertyBoolean("pause") ?: false
-                supersedeRequestedSubtitleNow(replacedUrl, path)
+                // While reloading, the copy is queued and selected once the file is open.
+                if (supersedeRequestedSubtitleNow(replacedUrl, path)) return@runCatching null
                 val replacedSource = replacedUrl?.let(::subtitleSource)
                 val replaced = replacedSource?.let { source ->
                     externalSubtitleTracks()

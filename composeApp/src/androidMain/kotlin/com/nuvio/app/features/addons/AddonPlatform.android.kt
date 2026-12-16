@@ -350,7 +350,28 @@ actual suspend fun httpRequestRaw(
  * Downloads a subtitle file as its raw bytes, so its encoding is detected from the bytes rather
  * than assumed. Fails instead of truncating a file larger than [API_RESPONSE_MAX_BYTES].
  */
-internal suspend fun httpGetSubtitleBytes(url: String, headers: Map<String, String>): ByteArray =
+/** A downloaded subtitle file: its raw bytes and the charset the server declared, if any. */
+internal class SubtitleDownload(val bytes: ByteArray, val declaredCharset: java.nio.charset.Charset?) {
+    /**
+     * The text decoded with the declared charset when it is a legacy (non-UTF) one that decodes
+     * cleanly and the file has no byte-order mark; null when detection should decide instead.
+     * A UTF-8 declaration is not trusted: servers often send it for legacy files by default.
+     */
+    fun declaredText(): String? {
+        val charset = declaredCharset ?: return null
+        if (charset.name().startsWith("UTF", ignoreCase = true)) return null
+        if (bytes.size >= 2 && ((bytes[0].toInt() and 0xFF) in setOf(0xEF, 0xFE, 0xFF))) return null
+        return runCatching {
+            charset.newDecoder()
+                .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                .onUnmappableCharacter(java.nio.charset.CodingErrorAction.REPORT)
+                .decode(java.nio.ByteBuffer.wrap(bytes))
+                .toString()
+        }.getOrNull()
+    }
+}
+
+internal suspend fun httpGetSubtitleBytes(url: String, headers: Map<String, String>): SubtitleDownload =
     withContext(Dispatchers.IO) {
         val builder = Request.Builder().url(url).get()
         headers.withoutAcceptEncoding().forEach { (key, value) -> builder.header(key, value) }
@@ -362,6 +383,7 @@ internal suspend fun httpGetSubtitleBytes(url: String, headers: Map<String, Stri
                 ?: LimitedReadResult(ByteArray(0), truncated = false)
             check(!result.truncated) { "Subtitle larger than $API_RESPONSE_MAX_BYTES bytes" }
             check(result.bytes.isNotEmpty()) { runBlocking { getString(Res.string.network_empty_response_body) } }
-            result.bytes
+            val declared = runCatching { response.body?.contentType()?.charset() }.getOrNull()
+            SubtitleDownload(result.bytes, declared)
         }
     }
