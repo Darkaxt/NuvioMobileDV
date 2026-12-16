@@ -186,9 +186,14 @@ Audited by gpt-6.3-astra at 095a66d32: AUTHORIZE (11 findings fixed, 0 declined)
 Audited by gpt-6.3-astra at a23b8cab3: AUTHORIZE (5 findings fixed, 0 declined) for .35.
 Release run 49692388101 published normal v1.1.0-nuviodv.34: arm64
 87e5e3cae4efe28860fda4187ecc5e6a3623fce746935cc516303cb9987e1425, armv7
-3b455149c069882e0ac9c3f5ba5f0eda7d67aa6abfbc8383308909f7cc025034; signer
-1fb94424...57d571 (local apksigner). .35 release run 49695214777 dispatched; verification
-pending. No device test.
+3b455149c069882e0ac9c3f5ba5f0eda7d67aa6abfbc8383308909f7cc025034. Release run 49695214777
+published normal Latest v1.1.0-nuviodv.35: arm64
+c62439d5a4cb56e804e17a8b78baea970a87dad6611c8878fba0caa7f9081d4d, armv7
+dc55d6e30e27fa2e9c38468ace837c56f77f3f9c614985076ea15e6dc9d4c54a. Both releases signer
+1fb94424...57d571 (local apksigner). No device test.
+
+Upstream d800aa160 (store-beta.json 1.1.0-beta.9 entry only; no app code) merged as
+b8dd6ad98 without a release: the APK would be unchanged.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
