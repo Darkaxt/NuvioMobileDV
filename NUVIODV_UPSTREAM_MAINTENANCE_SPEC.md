@@ -194,6 +194,24 @@ dc55d6e30e27fa2e9c38468ace837c56f77f3f9c614985076ea15e6dc9d4c54a. Both releases 
 
 Upstream d800aa160 (store-beta.json 1.1.0-beta.9 entry only; no app code) merged as
 b8dd6ad98 without a release: the APK would be unchanged.
+
+### 2026-12-16 Stream card port, 1.1.0-nuviodv.36 (COMPLETE)
+
+Ported the NuvioDV Desktop structured stream card (Desktop 11ebd38fd..b6487496d, 18 bundled
+badge fonts) into the existing phone, tablet, TV and player stream rows (391a6f887, 4a61cd250;
+release bump 8bea890a6, version code 12305). Row focus and remote handling unchanged; only the
+row content changed. Audit fixes 087e9fb4b and 0248d8324 closed #11-#19: stored and synced packs
+are never pruned on load or migration, the player loads its pack template itself, the badge
+pack browser wraps and scrolls on phones, failed artwork falls back to text, the release index
+builds off the main thread, filled text badges render, "Big file" shows unless a size badge
+matched, filter compilation is outside the cache lock, dead URL setters removed. Gated host
+tests (streams) 204 passed plus assembleFullDebug; TMDB key count 0.
+Audited by gpt-6.3-astra at 0248d8324: AUTHORIZE (11 findings fixed, 2 declined: deliberate
+two-slot trimming on user slot changes, parsed card replacing the raw description).
+Release run 49752012690 published normal v1.1.0-nuviodv.36: arm64
+8694d6d6c1b63a1e270613aa294760b5ca4b8cb22c69e5324436197d7cdced32, armv7
+c4860d2d2a53864efe9eb43067e63abf8b422328cb53321103015782f09b8694, signer 1fb94424...57d571
+(local apksigner). No device test. Follow-up: port the same fixes to NuvioDesktopDV.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
