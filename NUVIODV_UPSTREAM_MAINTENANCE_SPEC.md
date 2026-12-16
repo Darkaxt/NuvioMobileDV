@@ -157,6 +157,38 @@ LEANBACK 7, libmpv pins and both libmpv ABIs passed; TMDB key count 0. Release r
 16bb76e5b5ea0bf899d976036bfdba94f31b58493aa36f4211dea0b2153cb4b1, armv7
 ff9b0828c30747a2b31312a32c057c3c10837a8b75293ca3617c273daafab280; signer
 1fb94424...57d571 (local apksigner). No device test.
+
+### 2026-12-16 upstream subtitle fonts/libass sync and audited subtitle fixes (COMPLETE)
+
+.32: merge of 1cf777155 as 65590a68c (subtitle font ids from file content #3039, external
+ASS into libass without reload #3043), 1.1.0-nuviodv.32 / 12301. Release run 49681284958
+published v1.1.0-nuviodv.32: arm64
+36e749cde070a8b1e691e3937f2a3e1cc25c7444f7b3407aaf36a6c8312a5ba2, armv7
+f7a282d6619e34704525a7c382d18e344fa50144771706205be419707d546753.
+
+.33: merge of 8f68717f4 as 88e46825d (skip-intro #3041, splash #3049), 12302. Release run
+49684924141 FAILED on the upstream host test
+NextUpEpisodeFocusTest.lateCastMetadataDoesNotDisplaceTheFocusedEpisode (passed locally;
+suspected flaky, not confirmed). Never published; superseded by .34. The sync workflow no
+longer auto-dispatches releases (4a824e577).
+
+.34 (095a66d32, 12303) and .35 (a23b8cab3, 12304): pre-deployment audit of the subtitle
+changes since .31. Round 1 (697bfeb7b) fixed A1-A7: AutoSync coordinator state, direct libass
+ASS overlay, queued pre-load subtitle selection, header-bound mpv subtitle downloads. Round 2
+(095a66d32) fixed issues #2-#7: non-selecting late startup tracks, verified font migration,
+retimed copy supersedes a pending original, one shared download per URL with per-generation
+files, bounded raw-byte subtitle downloads with charset detection, skip countdown keyed on
+interval category. Rounds 3-4 (81334a49c, 79ca2a99e) fixed #4, #5, #8-#10: copy queued
+through reloads, unique temp files (valid "sub-" prefix), declared charsets honoured (UTF-8
+distrusted), repeat audio corrections follow the newest copy. Gated host tests
+(player/autosync/addons/skip) 691 passed plus assembleFullDebug; TMDB key count 0.
+Audited by gpt-6.3-astra at 095a66d32: AUTHORIZE (11 findings fixed, 0 declined) for .34.
+Audited by gpt-6.3-astra at a23b8cab3: AUTHORIZE (5 findings fixed, 0 declined) for .35.
+Release run 49692388101 published normal v1.1.0-nuviodv.34: arm64
+87e5e3cae4efe28860fda4187ecc5e6a3623fce746935cc516303cb9987e1425, armv7
+3b455149c069882e0ac9c3f5ba5f0eda7d67aa6abfbc8383308909f7cc025034; signer
+1fb94424...57d571 (local apksigner). .35 release run 49695214777 dispatched; verification
+pending. No device test.
 ### 2026-12-09 upstream iOS library-toolbar sync (COMPLETE)
 
 Merge af5fdf2c0 (upstream 33564e2aa: iOS floating-header library button moved to the
