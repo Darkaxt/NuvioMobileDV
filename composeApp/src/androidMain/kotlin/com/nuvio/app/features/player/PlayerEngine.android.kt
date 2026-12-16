@@ -36,6 +36,7 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.nuvio.app.features.streams.redactedForLogs
 import com.nuvio.app.features.usenet.UsenetPlayback
 import kotlinx.coroutines.runBlocking
+import com.nuvio.app.features.addons.httpGetTextWithHeaders
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.LifecycleEventObserver
@@ -99,13 +100,17 @@ import com.nuvio.app.features.playback.upscale.UpscaleStatus
 import com.nuvio.app.features.playback.upscale.decideAnime4k
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URI
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -744,6 +749,11 @@ private fun ExoPlayerSurface(
             presentCues = { cues -> subtitlePresenter.present(cues, sidecarControllerRef?.subtitleMimeType != MimeTypes.TEXT_SSA) },
         ).also { sidecarControllerRef = it }
     }
+
+    // An add-on ASS libass draws directly is not a selected Media3 text track, so it never
+    // triggers the video-effect rebuild: draw it through the overlay while no effect is installed.
+    fun effectiveLibassRenderMode(): String =
+        if (sidecarController.activeLibassSubtitleUrl != null && !videoEffectsNeeded) "OVERLAY" else libassRenderMode
 
     val autoSyncCoordinator = rememberAutoSyncCoordinator( // AutoSync hook
         scope = coroutineScope,
@@ -1464,7 +1474,7 @@ private fun ExoPlayerSurface(
                     syncLibassOverlay(
                         player = exoPlayer,
                         enabled = useLibass,
-                        renderMode = libassRenderMode,
+                        renderMode = effectiveLibassRenderMode(),
                         tunnelingEnabled = playerSettings.tunnelingEnabled,
                     )
                     if (subtitleStyleGuard.shouldApply(this, currentSubtitleStyle, pipVideoHeightPx)) {
@@ -1482,7 +1492,7 @@ private fun ExoPlayerSurface(
                 playerView.syncLibassOverlay(
                     player = exoPlayer,
                     enabled = useLibass,
-                    renderMode = libassRenderMode,
+                    renderMode = effectiveLibassRenderMode(),
                     tunnelingEnabled = playerSettings.tunnelingEnabled,
                 )
                 if (subtitleStyleGuard.shouldApply(playerView, currentSubtitleStyle, pipVideoHeightPx)) {
@@ -1777,6 +1787,7 @@ private fun LibmpvPlayerSurface(
         onDispose {
             view.mpv.removeObserver(observer)
             view.mpv.removeLogObserver(logObserver)
+            view.releaseSubtitleFiles()
         }
     }
 
@@ -2264,6 +2275,7 @@ private class NuvioLibmpvView(
         surfaceReady.await()
         withContext(mpvDispatcher) {
             if (!released.get()) {
+                val previousSourceUrl = currentSourceUrl
                 val sameSource =
                     currentSourceUrl == sourceUrl &&
                         currentSourceAudioUrl == sourceAudioUrl &&
@@ -2276,6 +2288,9 @@ private class NuvioLibmpvView(
                 currentClearKeys = clearKeys
                 currentExternalSubtitles = externalSubtitles
                 if (!sameSource) {
+                    // A selection made for this view before its first file waits for it; one made
+                    // for a different file does not carry over.
+                    if (previousSourceUrl != null) forgetSubtitlesNow()
                     val effectiveHeaders = PlayerPlaybackNetworking.resolvePlaybackHeadersForUrl(sourceUrl, requestHeaders)
                     currentRequestHeaders = effectiveHeaders
                     startedWithCachedFallbackUa = effectiveHeaders != requestHeaders
@@ -2341,6 +2356,9 @@ private class NuvioLibmpvView(
         setPausedNow(!playWhenReady)
         mpv.setPropertyString("aid", "auto")
         fileLoaded = false
+        startupSubtitlesAttached = false
+        // loadfile drops external tracks; the selected add-on subtitle is added again after it.
+        if (pendingSubtitleUrl == null) pendingSubtitleUrl = selectedSubtitleUrl
         val useInitial = useInitialStart && resumePositionMs <= 0L
         val startPositionMs = if (useInitial) initialStartPositionMs else resumePositionMs
         val startFraction = initialStartFraction.takeIf { useInitial }
@@ -2398,11 +2416,125 @@ private class NuvioLibmpvView(
 
     fun attachStartupSubtitles() {
         executeMpv {
+            val attempt = startupAttemptId.get()
             currentExternalSubtitles.forEachIndexed { index, subtitle ->
                 val flag = if (index == 0) "auto" else "cached"
-                mpv.command("sub-add", subtitle.url.toMpvSource(), flag, subtitle.name ?: subtitle.language, subtitle.language)
+                addSubtitleNow(subtitle.url, flag, subtitle.name ?: subtitle.language, subtitle.language) {
+                    attempt == startupAttemptId.get()
+                }
+            }
+            startupSubtitlesAttached = true
+            pendingSubtitleUrl?.let { url ->
+                pendingSubtitleUrl = null
+                addRequestedSubtitleNow(url, subtitleRequest)
             }
         }
+    }
+
+    // Add-on subtitle selection and header-bound subtitle files; the vars are touched on the mpv thread.
+    private var startupSubtitlesAttached = false
+    /** Selected before mpv opened the file (or reopened it); added after the file's startup tracks. */
+    private var pendingSubtitleUrl: String? = null
+    private var selectedSubtitleUrl: String? = null
+    private var subtitleRequest = 0L
+    private val subtitleDownloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val subtitleDir by lazy { File(context.cacheDir, "mpv-subtitles/${System.identityHashCode(this)}") }
+    /** Local copies of subtitles that need their own request headers, by original URL. */
+    private val fetchedSubtitlePaths = ConcurrentHashMap<String, String>()
+
+    /** Selects the subtitle at [url] now, or once mpv has opened the file and added its own tracks. */
+    fun requestSubtitle(url: String) {
+        executeMpv {
+            val request = ++subtitleRequest
+            selectedSubtitleUrl = url
+            if (startupSubtitlesAttached) addRequestedSubtitleNow(url, request) else pendingSubtitleUrl = url
+        }
+    }
+
+    /** Drops a requested subtitle: another track (or none) was chosen. */
+    fun cancelRequestedSubtitle() {
+        executeMpv {
+            subtitleRequest++
+            pendingSubtitleUrl = null
+            selectedSubtitleUrl = null
+        }
+    }
+
+    private fun addRequestedSubtitleNow(url: String, request: Long) {
+        val subtitle = currentExternalSubtitles.firstOrNull { it.url == url }
+        addSubtitleNow(url, "select", subtitle?.let { it.name ?: it.language }, subtitle?.language) {
+            request == subtitleRequest
+        }
+    }
+
+    /**
+     * Adds [url] as an mpv subtitle. One that needs its own request headers (mpv sends only the
+     * video's) is downloaded with them to a local file first, then added if [isCurrent] still holds.
+     */
+    private fun addSubtitleNow(
+        url: String,
+        flag: String,
+        title: String?,
+        language: String?,
+        isCurrent: () -> Boolean,
+    ) {
+        val headers = currentExternalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty()
+        val fetched = fetchedSubtitlePaths[url]
+        if (headers.isEmpty() || fetched != null) {
+            subAddNow(fetched ?: url.toMpvSource(), flag, title, language)
+            return
+        }
+        subtitleDownloads.launch {
+            val path = try {
+                downloadSubtitle(url, headers)
+            } catch (error: kotlinx.coroutines.CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                Log.w(TAG, "mpv subtitle download failed: ${error.message}")
+                return@launch
+            }
+            executeMpv {
+                if (!released.get() && isCurrent()) subAddNow(path, flag, title, language)
+            }
+        }
+    }
+
+    private fun subAddNow(source: String, flag: String, title: String?, language: String?) {
+        when {
+            title != null && language != null -> mpv.command("sub-add", source, flag, title, language)
+            title != null -> mpv.command("sub-add", source, flag, title)
+            else -> mpv.command("sub-add", source, flag)
+        }
+    }
+
+    private suspend fun downloadSubtitle(url: String, headers: Map<String, String>): String {
+        val text = httpGetTextWithHeaders(url = url, headers = headers)
+        val extension = url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
+            .lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z0-9]{1,5}")) } ?: "sub"
+        subtitleDir.mkdirs()
+        val file = File(subtitleDir, "${url.hashCode().toUInt().toString(16)}.$extension")
+        file.writeText(text)
+        fetchedSubtitlePaths[url] = file.absolutePath
+        return file.absolutePath
+    }
+
+    /** The source mpv loaded [url] from: its local copy when it needed its own headers. */
+    private fun subtitleSource(url: String): String = fetchedSubtitlePaths[url] ?: url.toMpvSource()
+
+    private fun forgetSubtitlesNow() {
+        subtitleRequest++
+        pendingSubtitleUrl = null
+        selectedSubtitleUrl = null
+        subtitleDownloads.coroutineContext.cancelChildren()
+        fetchedSubtitlePaths.clear()
+        runCatching { subtitleDir.deleteRecursively() }
+    }
+
+    /** Cancels subtitle downloads and deletes their files when the player goes away. */
+    fun releaseSubtitleFiles() {
+        subtitleDownloads.coroutineContext.cancelChildren()
+        fetchedSubtitlePaths.clear()
+        runCatching { subtitleDir.deleteRecursively() }
     }
 
     private fun String.toMpvSource(): String =
@@ -2652,6 +2784,7 @@ private class NuvioLibmpvView(
             }
 
             override fun selectSubtitleTrack(index: Int) {
+                cancelRequestedSubtitle()
                 if (index < 0) {
                     executeMpv { mpv.setPropertyString("sid", "no") }
                 } else {
@@ -2661,11 +2794,10 @@ private class NuvioLibmpvView(
                 }
             }
 
-            override fun setSubtitleUri(url: String) {
-                executeMpv { mpv.command("sub-add", url, "select") }
-            }
+            override fun setSubtitleUri(url: String) = requestSubtitle(url)
 
             override fun clearExternalSubtitle() {
+                cancelRequestedSubtitle()
                 executeMpv { mpv.setPropertyString("sid", "no") }
             }
 
@@ -2765,7 +2897,7 @@ private class NuvioLibmpvView(
             fun externalSubtitleTracks() = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
                 .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
 
-            val replacedSource = replacedUrl.toMpvSource()
+            val replacedSource = subtitleSource(replacedUrl)
             val earlierCopyPrefix = "${path.substringBeforeLast('/')}/$LIBMPV_AUTOSYNC_FILE_PREFIX"
             val replaced = externalSubtitleTracks()
                 .lastOrNull { node -> node.nodeString("external-filename") == replacedSource }
@@ -2823,7 +2955,7 @@ private class NuvioLibmpvView(
                     .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
 
                 val wasPaused = mpv.getPropertyBoolean("pause") ?: false
-                val replacedSource = replacedUrl?.toMpvSource()
+                val replacedSource = replacedUrl?.let(::subtitleSource)
                 val replaced = replacedSource?.let { source ->
                     externalSubtitleTracks()
                         .lastOrNull { node -> node.nodeString("external-filename") == source }
@@ -2880,7 +3012,7 @@ private class NuvioLibmpvView(
                 if (originalUrl != null && mpv.getPropertyString("sid")?.toIntOrNull() == trackId) {
                     val safeTitle = title?.takeIf { it.isNotBlank() }
                     val safeLanguage = language?.takeIf { it.isNotBlank() }
-                    val source = originalUrl.toMpvSource()
+                    val source = subtitleSource(originalUrl)
                     when {
                         safeTitle != null && safeLanguage != null ->
                             mpv.command("sub-add", source, "select", safeTitle, safeLanguage)

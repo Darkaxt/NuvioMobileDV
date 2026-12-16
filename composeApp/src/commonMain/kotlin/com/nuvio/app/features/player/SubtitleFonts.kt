@@ -55,18 +55,28 @@ internal object SubtitleFonts {
     }
 
     // Random ids made the synced font choice point to a file missing on every other device.
+    // The legacy files are removed only once the new files and fonts.json are written and read
+    // back, so a failed migration leaves the old list and its files working.
     private fun migrateLegacyIds(fonts: List<SubtitleFont>): List<SubtitleFont> {
         if (fonts.all { isContentId(it.id) }) return fonts
-        val migrated = fonts.map { font ->
-            if (isContentId(font.id)) return@map font
-            val bytes = SubtitleFontStorage.read(font.id) ?: return@map font
-            val id = subtitleFontId(bytes)
-            SubtitleFontStorage.write(id, bytes)
-            SubtitleFontStorage.remove(font.id)
-            SubtitleFont(id, font.name, font.legacyIds + font.id)
-        }.distinctBy { it.id }
-        SubtitleFontStorage.write("fonts.json", Json.encodeToString(migrated).encodeToByteArray())
-        return migrated
+        return runCatching {
+            val moved = mutableListOf<String>()
+            val migrated = fonts.map { font ->
+                if (isContentId(font.id)) return@map font
+                val bytes = SubtitleFontStorage.read(font.id) ?: return@map font
+                val id = subtitleFontId(bytes)
+                SubtitleFontStorage.write(id, bytes)
+                moved += font.id
+                SubtitleFont(id, font.name, font.legacyIds + font.id)
+            }.groupBy { it.id }.map { (_, same) ->
+                same.first().copy(legacyIds = same.flatMap { it.legacyIds }.distinct())
+            }
+            SubtitleFontStorage.write("fonts.json", Json.encodeToString(migrated).encodeToByteArray())
+            val saved = SubtitleFontStorage.read("fonts.json")?.decodeToString()
+            check(saved != null && json.decodeFromString<List<SubtitleFont>>(saved) == migrated)
+            moved.forEach(SubtitleFontStorage::remove)
+            migrated
+        }.getOrDefault(fonts)
     }
 
     private fun isContentId(id: String): Boolean = id.getOrNull("custom-".length + 14) == '8'

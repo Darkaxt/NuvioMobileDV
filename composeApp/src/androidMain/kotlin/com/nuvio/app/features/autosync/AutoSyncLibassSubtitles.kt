@@ -90,6 +90,13 @@ internal object AutoSyncLibassSubtitles {
 
     internal fun retimedBody(assHandler: AssHandler, trackId: String): ByteArray? =
         synchronized(retimedByHandler) { retimedByHandler[assHandler]?.get(trackId) }
+
+    /** The retimed copy remembered for an add-on subtitle's [trackId], under any id libass knows it by. */
+    internal fun retimedAddonBody(assHandler: AssHandler, trackId: String): ByteArray? =
+        synchronized(retimedByHandler) {
+            val copies = retimedByHandler[assHandler] ?: return null
+            copies[trackId] ?: copies.entries.firstOrNull { it.key.endsWith(":$trackId") }?.value
+        }
 }
 
 /** Feeds libass the synced copy of a subtitle when Media3 loads it after AutoSync applied it. */

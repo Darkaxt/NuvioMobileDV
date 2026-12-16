@@ -113,6 +113,9 @@ internal class AutoSyncPlayerCoordinator(
         val generationAfter = sidecar.currentGenerationFor(url)
         if (generationAfter != null && generationAfter != generationBefore) {
             onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(url))
+        } else if (sidecar.activeLibassSubtitleUrl == url) {
+            // libass draws it as an external track: the job that loads it must keep running.
+            onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(url))
         } else {
             sidecar.stopSidecarAddonSubtitle(clearView = true)
         }
@@ -380,7 +383,10 @@ internal class AutoSyncPlayerCoordinator(
                     if (token != operationToken) return@launch
                     val trackId = addonSubtitleTrackId(chosenUrl)
                     if (chosenUrl == url) {
-                        AutoSyncLibassSubtitles.apply(assHandler, trackId, retimed)
+                        // An external libass track (still downloading or shown) takes the copy directly.
+                        if (!sidecar.replaceLibassAddonSubtitle(url, retimed.toByteArray(Charsets.UTF_8))) {
+                            AutoSyncLibassSubtitles.apply(assHandler, trackId, retimed)
+                        }
                     } else {
                         // Nuvio's own switch loads the chosen subtitle; libass gets the synced copy.
                         AutoSyncLibassSubtitles.remember(assHandler, trackId, retimed)
