@@ -284,7 +284,6 @@ internal fun BadgePackBrowserDialog(
                 selectedKey = sort.name,
                 options = sortLabels.map { (key, label) -> NuvioDropdownOption(key.name, label) },
                 onSelected = { option -> sort = BadgePackSort.valueOf(option.key) },
-                focusId = "badge_browser_sort",
             )
             NuvioDropdownChip(
                 title = stringResource(Res.string.badge_browser_type_title),
@@ -292,7 +291,6 @@ internal fun BadgePackBrowserDialog(
                 selectedKey = type.name,
                 options = typeLabels.map { (key, label) -> NuvioDropdownOption(key.name, label) },
                 onSelected = { option -> type = BadgePackType.valueOf(option.key) },
-                focusId = "badge_browser_type",
             )
             NuvioDropdownChip(
                 title = stringResource(Res.string.badge_browser_category_title),
@@ -301,7 +299,6 @@ internal fun BadgePackBrowserDialog(
                 options = listOf(NuvioDropdownOption("", allCategories)) + categories.map { NuvioDropdownOption(it, it) },
                 onSelected = { option -> category = option.key },
                 enabled = categories.isNotEmpty(),
-                focusId = "badge_browser_category",
             )
         }
 
