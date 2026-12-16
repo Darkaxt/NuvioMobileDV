@@ -1,6 +1,10 @@
 package com.nuvio.app.features.settings
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -116,6 +120,7 @@ internal enum class BadgePackTarget { LIST, PLAYER }
 private val BrowserMaxWidth = 1400.dp
 private val PackCardMinWidth = 400.dp
 private val BrowserChromeHeight = 300.dp
+private val NarrowFieldMinWidth = 240.dp
 private val BrowserMinGridHeight = 240.dp
 private val BrowserMaxGridHeight = 900.dp
 private val PreviewChromeHeight = 220.dp
@@ -183,6 +188,7 @@ internal fun PlayerBadgesDialog(
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 internal fun BadgePackBrowserDialog(
     target: BadgePackTarget,
     slots: StreamBadgeSlots,
@@ -251,176 +257,187 @@ internal fun BadgePackBrowserDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
         maxWidth = BrowserMaxWidth,
     ) {
-        val sortLabels = mapOf(
-            BadgePackSort.MOST_BADGES to stringResource(Res.string.badge_browser_sort_most),
-            BadgePackSort.POPULAR to stringResource(Res.string.badge_browser_sort_popular),
-            BadgePackSort.FEWEST to stringResource(Res.string.badge_browser_sort_fewest),
-            BadgePackSort.AZ to stringResource(Res.string.badge_browser_sort_az),
-        )
-        val typeLabels = mapOf(
-            BadgePackType.ALL to stringResource(Res.string.badge_browser_type_all),
-            BadgePackType.IMAGES to stringResource(Res.string.badge_browser_filter_images),
-            BadgePackType.TEXT to stringResource(Res.string.badge_browser_filter_text),
-            BadgePackType.ANIMATED to stringResource(Res.string.badge_browser_filter_animated),
-            BadgePackType.LIGHT to stringResource(Res.string.badge_browser_filter_light),
-        )
-        val allCategories = stringResource(Res.string.badge_browser_category_all)
-        val categories = remember(packs) { packs?.let(BadgePackCatalog::categories).orEmpty() }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
-        ) {
-            OutlinedTextField(
-                value = query,
-                onValueChange = { query = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text(stringResource(Res.string.badge_browser_search)) },
-            )
-            NuvioDropdownChip(
-                title = stringResource(Res.string.badge_browser_sort_title),
-                label = sortLabels.getValue(sort),
-                selectedKey = sort.name,
-                options = sortLabels.map { (key, label) -> NuvioDropdownOption(key.name, label) },
-                onSelected = { option -> sort = BadgePackSort.valueOf(option.key) },
-            )
-            NuvioDropdownChip(
-                title = stringResource(Res.string.badge_browser_type_title),
-                label = typeLabels.getValue(type),
-                selectedKey = type.name,
-                options = typeLabels.map { (key, label) -> NuvioDropdownOption(key.name, label) },
-                onSelected = { option -> type = BadgePackType.valueOf(option.key) },
-            )
-            NuvioDropdownChip(
-                title = stringResource(Res.string.badge_browser_category_title),
-                label = category.ifBlank { allCategories },
-                selectedKey = category,
-                options = listOf(NuvioDropdownOption("", allCategories)) + categories.map { NuvioDropdownOption(it, it) },
-                onSelected = { option -> category = option.key },
-                enabled = categories.isNotEmpty(),
-            )
-        }
-
-        val loaded = packs
-        val error = loadError
-        when {
-            error != null -> Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+        // On a short window (a phone in landscape) the whole browser scrolls, so the buttons stay reachable.
+        BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val windowHeight = maxHeight
+            Column(
+                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
             ) {
-                Text(
-                    text = stringResource(Res.string.badge_browser_failed, error),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.danger,
-                    modifier = Modifier.weight(1f),
+                val sortLabels = mapOf(
+                    BadgePackSort.MOST_BADGES to stringResource(Res.string.badge_browser_sort_most),
+                    BadgePackSort.POPULAR to stringResource(Res.string.badge_browser_sort_popular),
+                    BadgePackSort.FEWEST to stringResource(Res.string.badge_browser_sort_fewest),
+                    BadgePackSort.AZ to stringResource(Res.string.badge_browser_sort_az),
                 )
-                DialogButton(text = stringResource(Res.string.action_retry), onClick = { loadAttempt++ })
-            }
-            loaded == null -> Text(
-                text = stringResource(Res.string.badge_browser_loading),
-                style = MaterialTheme.typography.bodySmall,
-                color = tokens.colors.textMuted,
-            )
-            else -> {
-                val shown = remember(loaded, query, type, category, sort) {
-                    BadgePackFilter(query = query, type = type, category = category, sort = sort).apply(loaded)
-                }
-                // The browser opens on the pack in use: scrolled to, outlined and focused.
-                LaunchedEffect(shown) {
-                    if (revealedInUse) return@LaunchedEffect
-                    revealedInUse = true
-                    val index = shown.indexOfFirst { it.url.equals(inUse, ignoreCase = true) }
-                    if (index < 0) return@LaunchedEffect
-                    gridState.scrollToItem(index)
-                    withFrameNanos { }
-                    runCatching { inUseFocus.requestFocus() }
-                }
-                Text(
-                    text = if (shown.isEmpty()) {
-                        stringResource(Res.string.badge_browser_empty)
-                    } else {
-                        stringResource(Res.string.badge_browser_count, shown.size)
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = tokens.colors.textMuted,
+                val typeLabels = mapOf(
+                    BadgePackType.ALL to stringResource(Res.string.badge_browser_type_all),
+                    BadgePackType.IMAGES to stringResource(Res.string.badge_browser_filter_images),
+                    BadgePackType.TEXT to stringResource(Res.string.badge_browser_filter_text),
+                    BadgePackType.ANIMATED to stringResource(Res.string.badge_browser_filter_animated),
+                    BadgePackType.LIGHT to stringResource(Res.string.badge_browser_filter_light),
                 )
-                // The grid takes the room the window leaves after the toolbar, the URL row and the buttons.
-                BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-                    val gridHeight = (maxHeight - BrowserChromeHeight).coerceIn(BrowserMinGridHeight, BrowserMaxGridHeight)
-                    LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = PackCardMinWidth),
-                        state = gridState,
-                        modifier = Modifier.fillMaxWidth().heightIn(max = gridHeight),
-                        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
-                        verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+                val allCategories = stringResource(Res.string.badge_browser_category_all)
+                val categories = remember(packs) { packs?.let(BadgePackCatalog::categories).orEmpty() }
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                ) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.widthIn(min = NarrowFieldMinWidth).weight(1f),
+                        singleLine = true,
+                        placeholder = { Text(stringResource(Res.string.badge_browser_search)) },
+                    )
+                    NuvioDropdownChip(
+                        title = stringResource(Res.string.badge_browser_sort_title),
+                        label = sortLabels.getValue(sort),
+                        selectedKey = sort.name,
+                        options = sortLabels.map { (key, label) -> NuvioDropdownOption(key.name, label) },
+                        onSelected = { option -> sort = BadgePackSort.valueOf(option.key) },
+                    )
+                    NuvioDropdownChip(
+                        title = stringResource(Res.string.badge_browser_type_title),
+                        label = typeLabels.getValue(type),
+                        selectedKey = type.name,
+                        options = typeLabels.map { (key, label) -> NuvioDropdownOption(key.name, label) },
+                        onSelected = { option -> type = BadgePackType.valueOf(option.key) },
+                    )
+                    NuvioDropdownChip(
+                        title = stringResource(Res.string.badge_browser_category_title),
+                        label = category.ifBlank { allCategories },
+                        selectedKey = category,
+                        options = listOf(NuvioDropdownOption("", allCategories)) + categories.map { NuvioDropdownOption(it, it) },
+                        onSelected = { option -> category = option.key },
+                        enabled = categories.isNotEmpty(),
+                    )
+                }
+
+                val loaded = packs
+                val error = loadError
+                when {
+                    error != null -> Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
                     ) {
-                        gridItems(items = shown, key = { it.id }) { pack ->
-                            val packInUse = pack.url.equals(inUse, ignoreCase = true)
-                            BadgePackCard(
-                                pack = pack,
-                                inUse = packInUse,
-                                focusRequester = inUseFocus.takeIf { packInUse },
-                                busy = busyUrl == pack.url,
-                                enabled = busyUrl == null,
-                                onPreview = { withPack(pack.url, pack.name) { preview = it } },
-                                onUse = { withPack(pack.url, pack.name, ::use) },
-                            )
+                        Text(
+                            text = stringResource(Res.string.badge_browser_failed, error),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.colors.danger,
+                            modifier = Modifier.weight(1f),
+                        )
+                        DialogButton(text = stringResource(Res.string.action_retry), onClick = { loadAttempt++ })
+                    }
+                    loaded == null -> Text(
+                        text = stringResource(Res.string.badge_browser_loading),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = tokens.colors.textMuted,
+                    )
+                    else -> {
+                        val shown = remember(loaded, query, type, category, sort) {
+                            BadgePackFilter(query = query, type = type, category = category, sort = sort).apply(loaded)
+                        }
+                        // The browser opens on the pack in use: scrolled to, outlined and focused.
+                        LaunchedEffect(shown) {
+                            if (revealedInUse) return@LaunchedEffect
+                            revealedInUse = true
+                            val index = shown.indexOfFirst { it.url.equals(inUse, ignoreCase = true) }
+                            if (index < 0) return@LaunchedEffect
+                            gridState.scrollToItem(index)
+                            withFrameNanos { }
+                            runCatching { inUseFocus.requestFocus() }
+                        }
+                        Text(
+                            text = if (shown.isEmpty()) {
+                                stringResource(Res.string.badge_browser_empty)
+                            } else {
+                                stringResource(Res.string.badge_browser_count, shown.size)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = tokens.colors.textMuted,
+                        )
+                        // The grid takes the room the window leaves after the toolbar, the URL row and the buttons.
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            val gridHeight = (windowHeight - BrowserChromeHeight).coerceIn(BrowserMinGridHeight, BrowserMaxGridHeight)
+                            LazyVerticalGrid(
+                                columns = GridCells.Adaptive(minSize = PackCardMinWidth),
+                                state = gridState,
+                                modifier = Modifier.fillMaxWidth().heightIn(max = gridHeight),
+                                horizontalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+                                verticalArrangement = Arrangement.spacedBy(tokens.spacing.listGap),
+                            ) {
+                                gridItems(items = shown, key = { it.id }) { pack ->
+                                    val packInUse = pack.url.equals(inUse, ignoreCase = true)
+                                    BadgePackCard(
+                                        pack = pack,
+                                        inUse = packInUse,
+                                        focusRequester = inUseFocus.takeIf { packInUse },
+                                        busy = busyUrl == pack.url,
+                                        enabled = busyUrl == null,
+                                        onPreview = { withPack(pack.url, pack.name) { preview = it } },
+                                        onUse = { withPack(pack.url, pack.name, ::use) },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
 
-        Text(
-            text = stringResource(Res.string.badge_browser_manual_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = tokens.colors.textSecondary,
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
-        ) {
-            OutlinedTextField(
-                value = manualUrl,
-                onValueChange = {
-                    manualUrl = it
-                    actionError = null
-                },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                label = { Text(stringResource(Res.string.badge_browser_manual_label)) },
-                enabled = busyUrl == null,
-            )
-            DialogButton(
-                text = stringResource(Res.string.badge_browser_preview_all),
-                onClick = { withPack(manualUrl, "") { preview = it } },
-                enabled = manualUrl.isNotBlank() && busyUrl == null,
-            )
-            DialogButton(
-                text = stringResource(Res.string.badge_browser_use),
-                onClick = { withPack(manualUrl, "", ::use) },
-                enabled = manualUrl.isNotBlank() && busyUrl == null,
-                loading = busyUrl != null && busyUrl == manualUrl.trim(),
-                style = DialogButtonStyle.Primary,
-            )
-        }
-        actionError?.let { message ->
-            Text(text = message, style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger)
-        }
-        DialogButtons {
-            if (target == BadgePackTarget.LIST && slots.listImport != null) {
-                DialogButton(
-                    text = stringResource(Res.string.badge_browser_remove),
-                    onClick = {
-                        StreamBadgeSettingsRepository.removeListPack()
-                        onDismiss()
-                    },
-                    style = DialogButtonStyle.Destructive,
+                Text(
+                    text = stringResource(Res.string.badge_browser_manual_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = tokens.colors.textSecondary,
                 )
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                    verticalArrangement = Arrangement.spacedBy(tokens.spacing.controlGap),
+                ) {
+                    OutlinedTextField(
+                        value = manualUrl,
+                        onValueChange = {
+                            manualUrl = it
+                            actionError = null
+                        },
+                        modifier = Modifier.widthIn(min = NarrowFieldMinWidth).weight(1f),
+                        singleLine = true,
+                        label = { Text(stringResource(Res.string.badge_browser_manual_label)) },
+                        enabled = busyUrl == null,
+                    )
+                    DialogButton(
+                        text = stringResource(Res.string.badge_browser_preview_all),
+                        onClick = { withPack(manualUrl, "") { preview = it } },
+                        enabled = manualUrl.isNotBlank() && busyUrl == null,
+                    )
+                    DialogButton(
+                        text = stringResource(Res.string.badge_browser_use),
+                        onClick = { withPack(manualUrl, "", ::use) },
+                        enabled = manualUrl.isNotBlank() && busyUrl == null,
+                        loading = busyUrl != null && busyUrl == manualUrl.trim(),
+                        style = DialogButtonStyle.Primary,
+                    )
+                }
+                actionError?.let { message ->
+                    Text(text = message, style = MaterialTheme.typography.bodySmall, color = tokens.colors.danger)
+                }
+                DialogButtons {
+                    if (target == BadgePackTarget.LIST && slots.listImport != null) {
+                        DialogButton(
+                            text = stringResource(Res.string.badge_browser_remove),
+                            onClick = {
+                                StreamBadgeSettingsRepository.removeListPack()
+                                onDismiss()
+                            },
+                            style = DialogButtonStyle.Destructive,
+                        )
+                    }
+                    DialogButton(text = stringResource(Res.string.action_close), onClick = onDismiss)
+                }
             }
-            DialogButton(text = stringResource(Res.string.action_close), onClick = onDismiss)
         }
     }
 

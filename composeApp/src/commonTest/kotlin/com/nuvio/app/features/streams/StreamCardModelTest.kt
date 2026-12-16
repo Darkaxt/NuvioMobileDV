@@ -182,4 +182,18 @@ class StreamCardModelTest {
         val deduped = dedupePerSlot(listOf(badge("REMUX", "media source gs"), badge("Remux 1", "quality gq"), badge("DV", "hdr gv")))
         assertEquals(listOf("REMUX", "DV"), deduped.map { it.name })
     }
+
+    @Test
+    fun `a pack without size artwork still says Big file`() {
+        val m = build(CardFixtures.lotr, listOf(filter("English", "(?i)english", "languages gl")))
+        assertEquals(listOf("Big file"), names(m.sizeBadges))
+    }
+
+    @Test
+    fun `a filled text badge without an image is drawn in its slot`() {
+        val text = badge("REMUX", "media source gs", image = "").copy(tagStyle = "filled")
+        assertTrue(text.isDrawable())
+        val m = build(CardFixtures.lotr.copy(badges = listOf(text)))
+        assertTrue("img:REMUX" in m.video.flatMap { names(it) })
+    }
 }

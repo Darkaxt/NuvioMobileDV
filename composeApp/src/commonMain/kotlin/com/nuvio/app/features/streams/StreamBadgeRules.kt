@@ -141,11 +141,6 @@ data class StreamBadgeGroup(
     val isExpanded: Boolean = true,
 )
 
-sealed interface StreamBadgeImportResult {
-    data class Success(val rules: StreamBadgeRules) : StreamBadgeImportResult
-    data class Error(val message: String) : StreamBadgeImportResult
-}
-
 internal object StreamBadgeRulesParser {
     @OptIn(ExperimentalSerializationApi::class)
     private val json = Json {

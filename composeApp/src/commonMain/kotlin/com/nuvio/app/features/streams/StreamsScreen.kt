@@ -1,5 +1,8 @@
 package com.nuvio.app.features.streams
 
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import androidx.compose.runtime.produceState
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -719,8 +722,10 @@ internal fun StreamList(
         listState.scrollToItem(0)
     }
 
-    val releaseIndex = remember(filteredGroups, streamBadgeSettings.cardFormatter) {
-        StreamReleaseIndex.from(filteredGroups.flatMap { it.streams }, streamBadgeSettings.cardFormatter)
+    // Built off the main thread; cards show their own facts until it is ready.
+    val releaseIndex by produceState<StreamReleaseIndex?>(null, filteredGroups, streamBadgeSettings.cardFormatter) {
+        val formatter = streamBadgeSettings.cardFormatter
+        value = withContext(Dispatchers.Default) { StreamReleaseIndex.from(filteredGroups.flatMap { it.streams }, formatter) }
     }
     CompositionLocalProvider(LocalStreamReleaseIndex provides releaseIndex) {
     LazyColumn(
