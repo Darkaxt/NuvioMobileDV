@@ -25,14 +25,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.debrid.DebridSettingsRepository
-import com.nuvio.app.features.streams.LocalStreamSizeLabelFormat
+import com.nuvio.app.features.streams.LocalStreamReleaseIndex
 import com.nuvio.app.features.streams.StreamBadgeSettingsRepository
 import com.nuvio.app.features.streams.StreamCard
 import com.nuvio.app.features.streams.StreamCardSkeleton
 import com.nuvio.app.features.streams.StreamItem
+import com.nuvio.app.features.streams.StreamReleaseIndex
 import com.nuvio.app.features.streams.StreamsUiState
 import com.nuvio.app.features.streams.isSelectableForPlayback
-import com.nuvio.app.features.streams.rememberStreamSizeLabelFormat
 import nuvio.composeapp.generated.resources.Res
 import nuvio.composeapp.generated.resources.compose_player_no_streams_found
 import org.jetbrains.compose.resources.stringResource
@@ -118,37 +118,35 @@ internal fun PlayerStreamList(
                 scrolledToCurrent = true
                 listState.scrollToItem(currentStreamIndex)
             }
-            val formatStreamSize = rememberStreamSizeLabelFormat()
-            CompositionLocalProvider(LocalStreamSizeLabelFormat provides formatStreamSize) {
-            LazyColumn(
-                state = listState,
-                modifier = modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = contentPadding,
-            ) {
-                itemsIndexed(
-                    items = streams,
-                    key = { index, _ -> streamKeys[index] },
-                ) { index, stream ->
-                    StreamCard(
-                        stream = stream,
-                        enabled = stream.isSelectableForPlayback(debridSettings.canResolvePlayableLinks),
-                        appendInstantServiceToDefaultName = debridSettings.canResolvePlayableLinks &&
-                            !debridSettings.hasCustomStreamFormatting,
-                        showFileSizeBadges = streamBadgeSettings.showFileSizeBadges,
-                        showAddonLogo = streamBadgeSettings.showAddonLogo,
-                        badgePlacement = streamBadgeSettings.badgePlacement,
-                        isCurrent = index == currentStreamIndex,
-                        currentLabel = currentLabel,
-                        onClick = { onStreamSelected(stream) },
-                    )
-                }
-                if (streamsUiState.isAnyLoading) {
-                    item {
-                        StreamCardSkeleton()
+            val releaseIndex = remember(streams, streamBadgeSettings.cardFormatter) {
+                StreamReleaseIndex.from(streams, streamBadgeSettings.cardFormatter)
+            }
+            CompositionLocalProvider(LocalStreamReleaseIndex provides releaseIndex) {
+                LazyColumn(
+                    state = listState,
+                    modifier = modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = contentPadding,
+                ) {
+                    itemsIndexed(
+                        items = streams,
+                        key = { index, _ -> streamKeys[index] },
+                    ) { index, stream ->
+                        StreamCard(
+                            stream = stream,
+                            enabled = stream.isSelectableForPlayback(debridSettings.canResolvePlayableLinks),
+                            showAddonLogo = streamBadgeSettings.showAddonLogo,
+                            isCurrent = index == currentStreamIndex,
+                            currentLabel = currentLabel,
+                            onClick = { onStreamSelected(stream) },
+                        )
+                    }
+                    if (streamsUiState.isAnyLoading) {
+                        item {
+                            StreamCardSkeleton()
+                        }
                     }
                 }
-            }
             }
         }
     }

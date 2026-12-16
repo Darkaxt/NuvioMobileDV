@@ -17,6 +17,10 @@ internal expect object StreamBadgeSettingsStorage {
     fun saveStreamBackgroundMode(mode: String)
     fun loadStreamBadgePlacement(): String?
     fun saveStreamBadgePlacement(placement: String)
+    fun loadStreamCardFormatter(): String?
+    fun saveStreamCardFormatter(formatter: String)
+    fun loadStreamBadgeSize(): String?
+    fun saveStreamBadgeSize(size: String)
     fun loadLegacyDebridStreamBadgeRules(): String?
     fun clearLegacyDebridStreamBadgeRules()
     fun exportToSyncPayload(): JsonObject

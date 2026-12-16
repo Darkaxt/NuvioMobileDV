@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
 enum class DialogButtonStyle {
@@ -50,14 +53,28 @@ fun DialogSurface(
     title: String? = null,
     message: String? = null,
     properties: DialogProperties = DialogProperties(),
+    /** Wider than the default only for content that needs room, such as a gallery. */
+    maxWidth: Dp? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val tokens = MaterialTheme.nuvio
-    BasicAlertDialog(onDismissRequest = onDismissRequest, properties = properties) {
+    // BasicAlertDialog caps its content at 560dp, so a wider dialog uses the plain window Dialog.
+    val host: @Composable (@Composable () -> Unit) -> Unit = if (maxWidth == null) {
+        { body ->
+            BasicAlertDialog(
+                onDismissRequest = onDismissRequest,
+                properties = properties,
+                content = body,
+            )
+        }
+    } else {
+        { body -> Dialog(onDismissRequest = onDismissRequest, properties = properties, content = body) }
+    }
+    host {
         Surface(
             modifier = modifier
                 .fillMaxWidth()
-                .widthIn(max = tokens.components.dialogMaxWidth),
+                .widthIn(max = maxWidth ?: tokens.components.dialogMaxWidth),
             shape = tokens.shapes.dialog,
             color = tokens.colors.surfaceDialog,
             contentColor = tokens.colors.textPrimary,

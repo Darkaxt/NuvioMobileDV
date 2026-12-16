@@ -1,8 +1,12 @@
 package com.nuvio.app.core.ui
 
+import coil3.ComponentRegistry
 import coil3.ImageLoader
 
 internal expect fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoader.Builder
+
+/** Trims the transparent padding around badge art, where the platform can read pixels (desktop). */
+internal expect fun ComponentRegistry.Builder.addBadgeTrim()
 
 /**
  * Returns `true` when the platform already provides a singleton [ImageLoader]

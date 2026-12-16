@@ -1,5 +1,6 @@
 package com.nuvio.app.core.ui
 
+import coil3.ComponentRegistry
 import android.os.Build
 import coil3.ImageLoader
 import coil3.gif.AnimatedImageDecoder
@@ -15,3 +16,5 @@ internal actual fun ImageLoader.Builder.configurePlatformImageLoader(): ImageLoa
     }
 
 internal actual val platformProvidesImageLoader: Boolean = true
+
+internal actual fun ComponentRegistry.Builder.addBadgeTrim() = Unit

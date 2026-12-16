@@ -71,7 +71,6 @@ internal fun TabletStreamsLayout(
     episodeTitle: String?,
     uiState: StreamsUiState,
     debridEnabled: Boolean,
-    appendInstantServiceToDefaultName: Boolean,
     resumePositionMs: Long?,
     resumeProgressFraction: Float?,
     onStreamSelected: (stream: StreamItem, resumePositionMs: Long?, resumeProgressFraction: Float?) -> Unit,
@@ -222,7 +221,6 @@ internal fun TabletStreamsLayout(
                             StreamList(
                                 uiState = uiState,
                                 debridEnabled = debridEnabled,
-                                appendInstantServiceToDefaultName = appendInstantServiceToDefaultName,
                                 onStreamSelected = onStreamSelected,
                                 onStreamLongPress = onStreamLongPress,
                                 resumePositionMs = resumePositionMs,
