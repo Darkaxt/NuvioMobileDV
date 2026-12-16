@@ -125,9 +125,16 @@ object StreamBadgeSettingsRepository {
     /** Puts [import] in the player slot. */
     fun usePlayerPack(import: StreamBadgeImport) = updateSlots { it.withPlayerPack(import) }
 
-    fun setPlayerSameAsList() = updateSlots { it.withPlayerSameAsList() }
+    // Choosing the mode that is already selected changes nothing (and trims nothing).
+    fun setPlayerSameAsList() {
+        if (currentSlots().playerMode == PlayerBadgeMode.SAME_AS_LIST) return
+        updateSlots { it.withPlayerSameAsList() }
+    }
 
-    fun setPlayerOff() = updateSlots { it.withPlayerOff() }
+    fun setPlayerOff() {
+        if (currentSlots().playerMode == PlayerBadgeMode.OFF) return
+        updateSlots { it.withPlayerOff() }
+    }
 
     fun removeListPack() = updateSlots { it.withoutListPack() }
 
@@ -255,7 +262,8 @@ object StreamBadgeSettingsRepository {
     }
 
     private fun saveStreamBadgeRules() {
-        val normalizedRules = streamBadgeRules.normalized()
+        // Storage keeps every pack: only user changes trim to the two slots, so a migration never loses one.
+        val normalizedRules = streamBadgeRules.normalized(limit = Int.MAX_VALUE)
         val payload = if (normalizedRules.hasImport) {
             json.encodeToString(normalizedRules)
         } else {
@@ -278,7 +286,7 @@ object StreamBadgeSettingsRepository {
         val legacyRules = try {
             json.decodeFromString<LegacyStreamBadgeRules>(value)
                 .toBadgeRules()
-                .normalized()
+                .normalized(limit = Int.MAX_VALUE)
         } catch (_: SerializationException) {
             null
         } catch (_: IllegalArgumentException) {

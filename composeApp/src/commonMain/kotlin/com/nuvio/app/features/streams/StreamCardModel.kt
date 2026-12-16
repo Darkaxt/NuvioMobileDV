@@ -83,9 +83,6 @@ internal class StreamBadgeSlotIndex(filters: List<CompiledStreamBadgeFilter>) {
     private val bySlot = filters.filter { it.badge.isDrawable() }.groupBy { slotOf(it.badge.group) }
     val isEmpty: Boolean = bySlot.isEmpty()
 
-    /** The pack draws file size itself ("Big file", "50GB"); otherwise the card says it. */
-    val hasSizeArt: Boolean = bySlot[StreamBadgeSlot.DELIVERY].orEmpty().any { sizeBadgeRegex.containsMatchIn(it.badge.name) }
-
     fun find(slot: StreamBadgeSlot, value: String?): StreamBadge? {
         if (value.isNullOrBlank()) return null
         val hits = bySlot[slot]?.filter { it.regex.containsMatchIn(value) }.orEmpty()
@@ -222,7 +219,7 @@ internal object StreamCardModelBuilder {
         val deliveryBadges = bySlot[StreamBadgeSlot.DELIVERY].orEmpty()
         val sizeBadges = deliveryBadges.filter { sizeBadgeRegex.containsMatchIn(it.name) }.map { CardItem.Badge(it) }
             .ifEmpty {
-                if (!lookup.hasSizeArt && (fields.sizeBytes ?: 0L) >= BIG_FILE_BYTES) listOf(CardItem.Text("Big file")) else emptyList()
+                if ((fields.sizeBytes ?: 0L) >= BIG_FILE_BYTES) listOf(CardItem.Text("Big file")) else emptyList()
             }
         // AVAILABLE, UNAVAILABLE and the "E02 FAILED" sibling labels describe delivery.
         val delivery = deliveryBadges.filterNot { sizeBadgeRegex.containsMatchIn(it.name) }.map { CardItem.Badge(it) } +

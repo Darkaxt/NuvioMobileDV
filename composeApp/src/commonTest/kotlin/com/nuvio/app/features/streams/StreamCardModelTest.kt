@@ -196,4 +196,10 @@ class StreamCardModelTest {
         val m = build(CardFixtures.lotr.copy(badges = listOf(text)))
         assertTrue("img:REMUX" in m.video.flatMap { names(it) })
     }
+
+    @Test
+    fun `size art that does not match this file still leaves Big file`() {
+        val m = build(CardFixtures.lotr, listOf(filter("100 GB+", "(?i)100 GB", "debrid & delivery gd")))
+        assertEquals(listOf("Big file"), names(m.sizeBadges))
+    }
 }
