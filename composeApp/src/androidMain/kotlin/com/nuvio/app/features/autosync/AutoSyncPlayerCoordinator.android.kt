@@ -65,6 +65,9 @@ internal class AutoSyncPlayerCoordinator(
         appliedListener = listener
     }
 
+    @Volatile
+    private var disposed = false
+
     fun cancel() {
         operationToken++
         job?.cancel()
@@ -75,6 +78,7 @@ internal class AutoSyncPlayerCoordinator(
     }
 
     fun dispose() {
+        disposed = true
         cancel()
         audioFallback?.release()
         audioFallback = null
@@ -386,6 +390,19 @@ internal class AutoSyncPlayerCoordinator(
                     if (token != operationToken) return@launch
                     val trackId = addonSubtitleTrackId(chosenUrl)
                     var speculativeAttachment: Long? = null
+                    // NuvioDV: the run stopped after switching to an alternative (a manual delay
+                    // change, for example). Its raw load would play unsynced while the user's pick
+                    // stays selected: put the pick back, unless a newer selection replaced that
+                    // exact attachment or the player is gone.
+                    fun undoSpeculativeAttachment() {
+                        val attachment = speculativeAttachment ?: return
+                        if (!disposed &&
+                            sidecar.libassAttachmentCount == attachment &&
+                            sidecar.isLibassExternalActive(chosenUrl)
+                        ) {
+                            attach(url)
+                        }
+                    }
                     if (chosenUrl != url) {
                         // Nuvio's own switch loads the chosen subtitle; libass gets the synced copy
                         // from its parser when Media3 loads it.
@@ -400,41 +417,30 @@ internal class AutoSyncPlayerCoordinator(
                     // so a slower one cannot put the unsynced original back.
                     val external = sidecar.isLibassExternalActive(chosenUrl)
                     if (chosenUrl == url || external) {
-                        val committed = AutoSyncLibassSubtitles.apply(
-                            assHandler = assHandler,
-                            trackId = trackId,
-                            retimedText = retimed,
-                            preferExternalTrack = external,
-                            shouldCommit = {
-                                token == operationToken &&
-                                    (!external || sidecar.isLibassExternalActive(chosenUrl))
-                            },
-                            onCommitted = { if (external) sidecar.cancelLibassAddonSubtitleLoad() },
-                        )
-                        if (!committed) {
-                            // NuvioDV: aborted before the write (a manual delay change, for
-                            // example). The alternative's raw load would play unsynced while the
-                            // user's pick stays selected: put the pick back, unless a newer
-                            // selection replaced that exact attachment.
-                            if (speculativeAttachment != null &&
-                                sidecar.libassAttachmentCount == speculativeAttachment &&
-                                sidecar.isLibassExternalActive(chosenUrl)
-                            ) {
-                                attach(url)
-                            }
-                            return@launch
+                        var committed = false
+                        try {
+                            committed = AutoSyncLibassSubtitles.apply(
+                                assHandler = assHandler,
+                                trackId = trackId,
+                                retimedText = retimed,
+                                preferExternalTrack = external,
+                                shouldCommit = {
+                                    token == operationToken &&
+                                        (!external || sidecar.isLibassExternalActive(chosenUrl))
+                                },
+                                onCommitted = { if (external) sidecar.cancelLibassAddonSubtitleLoad() },
+                            )
+                        } finally {
+                            // Covers a refused write, a thrown cancellation and a write failure.
+                            if (!committed) undoSpeculativeAttachment()
                         }
+                        if (!committed) return@launch
                         if (token != operationToken) {
                             // Cancelled right after the write, by a manual delay change for
                             // example: the run must not reset that delay or report the subtitle.
                             // If an alternative was written in place of the user's pick and no
                             // newer selection has started its own load, put the user's pick back.
-                            if (external && chosenUrl != url &&
-                                sidecar.isLibassExternalActive(chosenUrl) &&
-                                !sidecar.isLibassLoadPending()
-                            ) {
-                                attach(url)
-                            }
+                            undoSpeculativeAttachment()
                             return@launch
                         }
                         currentCoroutineContext().ensureActive()
