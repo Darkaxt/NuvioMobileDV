@@ -32,7 +32,13 @@ internal object AutoSyncSubtitleHttp {
             val limited = readBodyLimited(response.body, maxResponseBodyBytes)
             // Addon files can use legacy encodings without declaring a charset. Detect from the
             // bytes before decoding so accented letters are not irreversibly replaced with U+FFFD.
-            val decoded = SubtitleCharsetDetector.decode(limited.bytes, languageHint = languageHint)
+            // A charset the server declares wins over detection (NuvioDV).
+            val contentType = response.headers.entries
+                .firstOrNull { it.key.equals("Content-Type", ignoreCase = true) }?.value
+            val decoded = SubtitleCharsetDetector.decodeDeclared(
+                limited.bytes,
+                SubtitleCharsetDetector.charsetFromContentType(contentType),
+            ) ?: SubtitleCharsetDetector.decode(limited.bytes, languageHint = languageHint)
             RawHttpResponse(
                 status = response.status,
                 statusText = response.statusText,

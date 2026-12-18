@@ -1259,11 +1259,14 @@ private fun ExoPlayerSurface(
                     Log.d(TAG, "setSubtitleUri: url=${url.redactedForLogs()}")
                     builtInRtlSession.reset()
                     subtitleSelectionJob?.cancel()
+                    // NuvioDV: effectiveLibassRenderMode() draws an external track through the
+                    // overlay while no video effect is installed (VIDEO_EFFECT mode and Dolby
+                    // Vision included), so libass can always render it here.
                     val canRenderExternalTrack = canRenderLibassExternalTrack(
                         libassRenderMode = latestLibassRenderMode.value,
                         tunnelingEnabled = latestTunnelingEnabled.value,
                         hasActiveAssVideoEffect = videoEffectsNeeded,
-                    )
+                    ) || !videoEffectsNeeded
                     if (sidecarController.canAttachAddonSubtitleViaLibass(url, useLibass, canRenderExternalTrack)) {
                         Log.d(TAG, "setSubtitleUri: using libass external track for url=${url.redactedForLogs()}")
                         sidecarController.stopSidecarAddonSubtitle(clearView = true)

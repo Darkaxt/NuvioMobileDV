@@ -385,11 +385,15 @@ internal class AutoSyncPlayerCoordinator(
                     currentCoroutineContext().ensureActive()
                     if (token != operationToken) return@launch
                     val trackId = addonSubtitleTrackId(chosenUrl)
+                    var speculativeAttachment: Long? = null
                     if (chosenUrl != url) {
                         // Nuvio's own switch loads the chosen subtitle; libass gets the synced copy
                         // from its parser when Media3 loads it.
                         AutoSyncLibassSubtitles.remember(assHandler, trackId, retimed)
                         attach(chosenUrl)
+                        if (sidecar.isLibassExternalActive(chosenUrl)) {
+                            speculativeAttachment = sidecar.libassAttachmentCount
+                        }
                     }
                     // On the external track path the original file is loaded by the raw download,
                     // not through the parser: write the synced copy there and drop that download,
@@ -407,7 +411,19 @@ internal class AutoSyncPlayerCoordinator(
                             },
                             onCommitted = { if (external) sidecar.cancelLibassAddonSubtitleLoad() },
                         )
-                        if (!committed) return@launch
+                        if (!committed) {
+                            // NuvioDV: aborted before the write (a manual delay change, for
+                            // example). The alternative's raw load would play unsynced while the
+                            // user's pick stays selected: put the pick back, unless a newer
+                            // selection replaced that exact attachment.
+                            if (speculativeAttachment != null &&
+                                sidecar.libassAttachmentCount == speculativeAttachment &&
+                                sidecar.isLibassExternalActive(chosenUrl)
+                            ) {
+                                attach(url)
+                            }
+                            return@launch
+                        }
                         if (token != operationToken) {
                             // Cancelled right after the write, by a manual delay change for
                             // example: the run must not reset that delay or report the subtitle.

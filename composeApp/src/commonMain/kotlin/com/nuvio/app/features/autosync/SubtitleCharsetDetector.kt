@@ -90,6 +90,30 @@ internal object SubtitleCharsetDetector {
         return repairDoubleEncodedUtf8IfNeeded(decoded, languageHint)
     }
 
+    /**
+     * The text decoded with a server-declared charset when it is not UTF-8, the file has no
+     * byte-order mark and the bytes decode cleanly; null when detection should decide instead
+     * (same rule as the Android subtitle download).
+     */
+    fun decodeDeclared(bytes: ByteArray, declaredCharset: String?): String? {
+        val name = declaredCharset?.trim()?.trim('"')?.takeIf { it.isNotEmpty() } ?: return null
+        if (name.equals("utf-8", ignoreCase = true) || name.equals("utf8", ignoreCase = true)) return null
+        val b0 = bytes.getOrNull(0)?.toInt()?.and(0xFF)
+        val b1 = bytes.getOrNull(1)?.toInt()?.and(0xFF)
+        val b2 = bytes.getOrNull(2)?.toInt()?.and(0xFF)
+        if ((b0 == 0xEF && b1 == 0xBB && b2 == 0xBF) || (b0 == 0xFF && b1 == 0xFE) || (b0 == 0xFE && b1 == 0xFF)) {
+            return null
+        }
+        if (!autoSyncIsCharsetSupported(name)) return null
+        return autoSyncDecodeBytes(bytes, 0, bytes.size, name, strict = true)
+    }
+
+    /** The charset parameter of a Content-Type header value, if any. */
+    fun charsetFromContentType(contentType: String?): String? =
+        contentType?.split(';')?.drop(1)?.map { it.trim() }
+            ?.firstOrNull { it.startsWith("charset=", ignoreCase = true) }
+            ?.substringAfter('=')?.trim()?.trim('"')?.takeIf { it.isNotEmpty() }
+
     fun normalizeToUtf8(
         bytes: ByteArray,
         offset: Int = 0,

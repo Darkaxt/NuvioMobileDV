@@ -108,6 +108,11 @@ internal class SidecarSubtitleController(
 
     fun isLibassExternalActive(url: String): Boolean = activeLibassExternalSubtitleKey == url
 
+    /** Counts external libass loads; identifies one attachment across later selections. */
+    @Volatile
+    var libassAttachmentCount = 0L
+        private set
+
     /** Whether a raw external ASS/SSA download is still running. */
     fun isLibassLoadPending(): Boolean = libassSubtitleJob?.isActive == true
 
@@ -115,6 +120,7 @@ internal class SidecarSubtitleController(
         val player = getPlayer() as? ExoPlayer ?: return false
         val assHandler = player.getAssHandlerCompat() ?: return false
         libassSubtitleJob?.cancel()
+        libassAttachmentCount++
         activeLibassExternalSubtitleKey = url
         activeLibassSubtitleUrl = url
         val loadJob = scope.launch(Dispatchers.Main.immediate, start = CoroutineStart.LAZY) {

@@ -112,6 +112,16 @@ class SubtitleCharsetDetectorTest {
     }
 
     @Test
+    fun `declared ISO-8859-2 wins over windows-1250 detection`() {
+        val polish = subtitle("Zażółć gęślą jaźń.", "Ąę są tutaj.")
+        val bytes = polish.toByteArray(Charset.forName("ISO-8859-2"))
+        val contentType = "text/plain; charset=ISO-8859-2"
+        val charset = SubtitleCharsetDetector.charsetFromContentType(contentType)
+        assertEquals(polish, SubtitleCharsetDetector.decodeDeclared(bytes, charset))
+        assertEquals(null, SubtitleCharsetDetector.decodeDeclared(bytes, "UTF-8"))
+    }
+
+    @Test
     fun `double encoded hebrew is repaired`() {
         // Windows-1255 Hebrew bytes read as windows-1252 and saved as UTF-8.
         val mojibake = String(hebrew.toByteArray(Charset.forName("windows-1255")), Charset.forName("windows-1252"))
