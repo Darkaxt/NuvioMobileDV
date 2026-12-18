@@ -98,6 +98,15 @@ jobs:
             '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m' \
             -Pkotlin.compiler.execution.strategy=in-process --stacktrace
 
+      - name: Keep host test results of a failed suite
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-host-test-results
+          path: composeApp/build/test-results/testAndroidHostTest/*.xml
+          retention-days: 14
+          if-no-files-found: ignore
+
       - name: Build signed release APKs
         run: |
           set -euo pipefail

@@ -4,6 +4,32 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-18 upstream libass/home-extras/MDBList sync, 1.1.0-nuviodv.37 (COMPLETE)
+
+Dispatched sync run 50356648308 failed closed on conflicts, so the merge was manual: 231edc665
+merges upstream 6b1e92eea (25 commits: libass external add-on ASS fixes #3068, home catalog
+showInHome/required and boolean extras #3069, MDBList drops paused playback when marking watched
+#3073, el/fr/hu/it/pt-BR/vi strings). Conflicts: PlayerSidecarSubtitles.kt and
+AutoSyncPlayerCoordinator take upstream's guarded external-track design; NuvioDV keeps
+charset-aware subtitle decoding, the Compose `activeLibassSubtitleUrl` mirror for the overlay
+render mode and the MIME callback for an active external track; the fork's replace/install
+helpers and retimedAddonBody were dropped as superseded; values-vi strings_mdblist.xml is
+upstream's. Version.xcconfig 1.1.0-nuviodv.37 / 12306. No manifest/alias, libmpv or Gradle change.
+Verification: 33 sync contract tests + fork invariants OK (pipeline); TMDB key scan 0 hits;
+gated host tests (autosync, player, addons, home, catalog, mdblist, collection) 1127 passed plus
+assembleFullDebug, then 676 and 85 after the audit fixes.
+Audit fixes: ef979428f (#20 direct external libass route kept with forced overlay when no
+effect, DV included; #22 AutoSync download honours the declared charset) and ca1df3dcf (#21
+an aborted AutoSync run undoes only its own speculative alternative attachment).
+Audited by gpt-6.3-astra at ca1df3dcf: AUTHORIZE (3 findings fixed, OVERRULED #23-#28: size
+ratchet on imported upstream translation files). Maintenance #29-#31 open.
+Release run 50364099154 first failed two CI-only host tests (#32; pass locally, untouched by
+the sync), then its rerun published normal Latest v1.1.0-nuviodv.37 at ca1df3dcf: arm64
+117a1a6c97e7a98c99db6b778c1f9a0996ff1d4f930ef343a5d885abdd8369ce, armv7
+f598ad6af3f6b835678dab88c7c8763b45673cc989a5937a8f49fbb443623b80; signer 1fb94424...57d571
+(workflow apksigner). The release workflow now keeps host test XML on a failed suite (#32).
+No device test.
+
 ### 2026-12-09 upstream server-downloads sync (COMPLETE)
 
 Scheduled sync run 48368325042 merged f4ac9664d (upstream 34324278e: media-server
