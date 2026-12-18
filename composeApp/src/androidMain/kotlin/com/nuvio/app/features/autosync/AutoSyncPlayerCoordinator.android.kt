@@ -38,6 +38,8 @@ internal class AutoSyncPlayerCoordinator(
 ) {
     private var job: Job? = null
     private var selectedBodyJob: Job? = null
+    // Read by libass commit checks on AutoSync's background dispatcher.
+    @Volatile
     private var operationToken = 0L
     private var candidates: List<AutoSyncSubtitleCandidate> = emptyList()
     private var contentType: String? = null
@@ -113,8 +115,9 @@ internal class AutoSyncPlayerCoordinator(
         val generationAfter = sidecar.currentGenerationFor(url)
         if (generationAfter != null && generationAfter != generationBefore) {
             onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(url))
-        } else if (sidecar.activeLibassSubtitleUrl == url) {
-            // libass draws it as an external track: the job that loads it must keep running.
+        } else if (sidecar.isLibassExternalActive(url)) {
+            // libass draws it as an external track: the job that loads it must keep running, and
+            // stopping the sidecar would drop it (NuvioDV still reports its MIME type).
             onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(url))
         } else {
             sidecar.stopSidecarAddonSubtitle(clearView = true)
@@ -382,15 +385,43 @@ internal class AutoSyncPlayerCoordinator(
                     currentCoroutineContext().ensureActive()
                     if (token != operationToken) return@launch
                     val trackId = addonSubtitleTrackId(chosenUrl)
-                    if (chosenUrl == url) {
-                        // An external libass track (still downloading or shown) takes the copy directly.
-                        if (!sidecar.replaceLibassAddonSubtitle(url, retimed.toByteArray(Charsets.UTF_8))) {
-                            AutoSyncLibassSubtitles.apply(assHandler, trackId, retimed)
-                        }
-                    } else {
-                        // Nuvio's own switch loads the chosen subtitle; libass gets the synced copy.
+                    if (chosenUrl != url) {
+                        // Nuvio's own switch loads the chosen subtitle; libass gets the synced copy
+                        // from its parser when Media3 loads it.
                         AutoSyncLibassSubtitles.remember(assHandler, trackId, retimed)
                         attach(chosenUrl)
+                    }
+                    // On the external track path the original file is loaded by the raw download,
+                    // not through the parser: write the synced copy there and drop that download,
+                    // so a slower one cannot put the unsynced original back.
+                    val external = sidecar.isLibassExternalActive(chosenUrl)
+                    if (chosenUrl == url || external) {
+                        val committed = AutoSyncLibassSubtitles.apply(
+                            assHandler = assHandler,
+                            trackId = trackId,
+                            retimedText = retimed,
+                            preferExternalTrack = external,
+                            shouldCommit = {
+                                token == operationToken &&
+                                    (!external || sidecar.isLibassExternalActive(chosenUrl))
+                            },
+                            onCommitted = { if (external) sidecar.cancelLibassAddonSubtitleLoad() },
+                        )
+                        if (!committed) return@launch
+                        if (token != operationToken) {
+                            // Cancelled right after the write, by a manual delay change for
+                            // example: the run must not reset that delay or report the subtitle.
+                            // If an alternative was written in place of the user's pick and no
+                            // newer selection has started its own load, put the user's pick back.
+                            if (external && chosenUrl != url &&
+                                sidecar.isLibassExternalActive(chosenUrl) &&
+                                !sidecar.isLibassLoadPending()
+                            ) {
+                                attach(url)
+                            }
+                            return@launch
+                        }
+                        currentCoroutineContext().ensureActive()
                     }
                 }
                 onSubtitleDelayChanged(0)
