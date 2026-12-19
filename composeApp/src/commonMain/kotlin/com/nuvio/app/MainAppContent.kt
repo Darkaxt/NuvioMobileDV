@@ -1015,8 +1015,7 @@ internal fun MainAppContent(
             startFromBeginning: Boolean,
         ) {
             val targetResumePositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L)
-            // NuvioDV: an entry with only a percentage (an MDBList episode without its own runtime)
-            // has no position to pass, so resume from its fraction on every launch path.
+            // NuvioDV: percentage-only entries resume from their fraction.
             val targetResumeProgressFraction = when {
                 startFromBeginning -> null
                 resumeProgressFraction != null -> resumeProgressFraction
@@ -1180,8 +1179,7 @@ internal fun MainAppContent(
                 )
             }
 
-        // NuvioDV: an explicit "Start from beginning" (Details shuffle); a 0 position alone is not
-        // a restart, since percentage-only entries also carry 0.
+        // NuvioDV: explicit restart; a 0 position is not one.
         val onPlayFromBeginning: ContentPlayAction =
             { type, videoId, parentMetaId, parentMetaType, title, logo, poster, background, seasonNumber, episodeNumber, episodeTitle, episodeThumbnail, pauseDescription, _ ->
                 launchPlaybackWithDownloadPreference(
