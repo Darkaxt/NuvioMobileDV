@@ -1015,7 +1015,21 @@ internal fun MainAppContent(
             startFromBeginning: Boolean,
         ) {
             val targetResumePositionMs = if (startFromBeginning) 0L else (resumePositionMs ?: 0L)
-            val targetResumeProgressFraction = if (startFromBeginning) null else resumeProgressFraction
+            // NuvioDV: an entry with only a percentage (an MDBList episode without its own runtime)
+            // has no position to pass, so resume from its fraction on every launch path.
+            val targetResumeProgressFraction = when {
+                startFromBeginning -> null
+                resumeProgressFraction != null -> resumeProgressFraction
+                (resumePositionMs ?: 0L) > 0L -> null
+                else -> WatchProgressRepository.progressForVideo(
+                    videoId = videoId,
+                    parentMetaId = parentMetaId,
+                    seasonNumber = seasonNumber,
+                    episodeNumber = episodeNumber,
+                )?.takeIf { it.durationMs <= 0L && it.isResumable }
+                    ?.progressFraction
+                    ?.takeIf { it > 0f }
+            }
 
             if (!manualSelection) {
                 val downloadedItem = DownloadsRepository.findPlayableDownload(

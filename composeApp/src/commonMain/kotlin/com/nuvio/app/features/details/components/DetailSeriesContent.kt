@@ -818,7 +818,7 @@ private fun EpisodeHorizontalCard(
     val formattedDate = remember(video.released) { video.released?.let { formatCompactReleaseDate(it) } }
     val runtimeLabel = remember(video.runtime) { video.runtime?.takeIf { it > 0 }?.let(::formatEpisodeRuntime) }
     val imageUrl = video.thumbnail ?: fallbackImage
-    val visibleProgressEntry = progressEntry?.takeIf { it.durationMs > 0L && !it.isCompleted }
+    val visibleProgressEntry = progressEntry?.takeIf { it.hasVisibleProgress() }
     val progressBarHeight = 4.dp
     val progressBarContentSpacing = 6.dp
     val progressBarBottomSpacing = 8.dp
@@ -1301,7 +1301,7 @@ private fun EpisodeListCard(
                         .padding(
                             start = 8.dp,
                             end = 8.dp,
-                            bottom = if (progressEntry != null && progressEntry.durationMs > 0L && !progressEntry.isCompleted) {
+                            bottom = if (progressEntry?.hasVisibleProgress() == true) {
                                 24.dp
                             } else {
                                 8.dp
@@ -1379,7 +1379,7 @@ private fun EpisodeListCard(
         }
 
         progressEntry
-            ?.takeIf { it.durationMs > 0L && !it.isCompleted }
+            ?.takeIf { it.hasVisibleProgress() }
             ?.let { entry ->
                 NuvioProgressBar(
                     progress = entry.progressFraction,
@@ -1571,3 +1571,7 @@ private fun formatEpisodeRating(rating: Double): String {
     val tenth = (roundedTenths % 10).absoluteValue
     return "$whole.$tenth"
 }
+
+/** An unfinished entry with a known duration or an explicit percentage (NuvioDV). */
+private fun WatchProgressEntry.hasVisibleProgress(): Boolean =
+    !isCompleted && (durationMs > 0L || progressFraction > 0f)

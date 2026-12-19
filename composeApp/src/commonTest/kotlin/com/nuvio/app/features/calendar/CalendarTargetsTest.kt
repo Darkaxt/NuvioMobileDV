@@ -100,6 +100,29 @@ class CalendarTargetsTest {
     }
 
     @Test
+    fun aDroppedSeriesStaysOutUnderAnotherKnownId() {
+        val targets = calendarTargets(
+            library = listOf(library("tmdb:1", localStatus = TrackingListStatus.DROPPED)),
+            progress = listOf(progress("tt1", lastUpdated = now - day)),
+            nowMs = now,
+            siblings = mapOf("tt1" to setOf("tmdb:1"), "tmdb:1" to setOf("tt1")),
+        )
+
+        assertEquals(emptyList(), targets.map { it.contentId })
+    }
+
+    @Test
+    fun aDroppedMovieDoesNotHideASeriesWithTheSameId() {
+        val targets = calendarTargets(
+            library = listOf(library("tmdb:1", type = "movie", localStatus = TrackingListStatus.DROPPED)),
+            progress = listOf(progress("tmdb:1", lastUpdated = now - day)),
+            nowMs = now,
+        )
+
+        assertEquals(listOf("tmdb:1"), targets.map { it.contentId })
+    }
+
+    @Test
     fun skipsMoviesAndServerItemsAndFollowsOldProgressAfterTheLibrary() {
         val targets = calendarTargets(
             library = listOf(

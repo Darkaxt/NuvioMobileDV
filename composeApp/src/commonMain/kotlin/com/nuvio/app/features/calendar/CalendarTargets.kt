@@ -36,8 +36,11 @@ internal fun calendarTargets(
         targets += target
     }
     val recentCutoff = nowMs - CALENDAR_RECENT_PROGRESS_MS
-    val droppedInLibrary = library.asSequence().filter { it.isPausedOrDropped() }.mapTo(HashSet()) { it.id }
-    fun isLeftOut(contentId: String) = isDropped(contentId) || contentId in droppedInLibrary
+    val droppedInLibrary = library.asSequence()
+        .filter { isSeriesLibraryType(it.type) && it.isPausedOrDropped() }
+        .flatMapTo(HashSet()) { siblings.validSiblingIds(it.id) }
+    fun isLeftOut(contentId: String) =
+        isDropped(contentId) || siblings.validSiblingIds(contentId).any { it in droppedInLibrary }
     val progressHistory = progress.asSequence()
         .filter { isSeriesLibraryType(it.parentMetaType) && it.parentMetaId.isTrackable() }
         .map { entry ->
@@ -71,7 +74,7 @@ internal fun calendarTargets(
         .forEach { (_, target) -> follow(target) }
     val (completedLibrary, activeLibrary) = library.asSequence()
         .filter { isSeriesLibraryType(it.type) && it.id.isTrackable() && it.isFollowedList() }
-        .filterNot { isDropped(it.id) || it.isPausedOrDropped() }
+        .filterNot { isLeftOut(it.id) || it.isPausedOrDropped() }
         .sortedWith(compareBy<LibraryItem> { it.followRank() }.thenByDescending { it.savedAtEpochMs })
         .partition { it.simklStatus() == SimklListStatus.COMPLETED }
     activeLibrary.forEach { follow(it.toCalendarTarget()) }
