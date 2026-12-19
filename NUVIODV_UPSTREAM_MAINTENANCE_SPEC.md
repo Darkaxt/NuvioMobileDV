@@ -4,6 +4,22 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
+### 2026-12-19 upstream provider-logo/calendar/MDBList-runtime sync, 1.1.0-nuviodv.38 (COMPLETE)
+
+Dispatched sync run 50422779571 merged upstream 451f164b3 (plugin providers keep their manifest
+logo #3053, calendar leaves out dropped/paused Nuvio library series #3061, MDBList stops using
+the show runtime as episode duration #3051) as 4ce074413, Version.xcconfig 1.1.0-nuviodv.38 /
+12307; workflow sync contracts, fork invariants, debug build and APK checks passed.
+Audit fixes: 4a1a7f1ef (#33 percentage-only resume fraction on every launch path, #34 dropped
+series excluded through every alias, #35 dropped movies no longer hide series, #36 detail
+progress bar for percentage-only entries), 2b0cef976 (#33 explicit Details shuffle restart),
+300bd50e4 (#37 comment trim for the size ratchet). Gated host tests 473 + 124, debug APK.
+Audited by gpt-6.3-astra at 300bd50e4: AUTHORIZE (5 findings fixed, 0 declined).
+Release run 50426882161 published normal Latest v1.1.0-nuviodv.38 at 300bd50e4: arm64
+0cee1deca5763ad7a22e5f38b3d275d130851c22906bf68e737caa31f60ab925, armv7
+66c3425fba1f15e424f7aa9158b50b32729f69b90544c5940b76e46f6e27cf21; signer 1fb94424...57d571
+(workflow apksigner). No device test.
+
 ### 2026-12-18 upstream libass/home-extras/MDBList sync, 1.1.0-nuviodv.37 (COMPLETE)
 
 Dispatched sync run 50356648308 failed closed on conflicts, so the merge was manual: 231edc665
