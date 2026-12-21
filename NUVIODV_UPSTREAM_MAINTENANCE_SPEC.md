@@ -4,36 +4,20 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
-### 2026-12-20 upstream subtitle-sync-panel/MDBList-v2 sync, 1.1.0-nuviodv.39 (COMPLETE)
+### 2026-12-21 upstream home-hero sync, 1.1.0-nuviodv.40 (COMPLETE)
 
-Wrapper Gradle 9.9.4 (d4a0e54d0, checksums verified). Merge 1b7320bc2 of upstream 172b5c212
-(subtitle sync panel on both engines, MDBList scrobble v2); the fork's PlayerEnhancementPanel
-stays above upstream's SubtitleSyncPanel. 5adba5802 sets Version.xcconfig 1.1.0-nuviodv.39 /
-12308. Host tests 3379 passed, 0 failed; 33 contract tests OK.
-Audited by gpt-6.3-astra at 5adba5802: AUTHORIZE (0 findings fixed, 0 declined; nit A5, libmpv
-autosync copy stays in the track list after turning sync off, left as is).
-Release run 50683045706 published normal Latest v1.1.0-nuviodv.39 at 5adba5802: arm64
-c799c78bf672878e72e235c96ab9d396172c1dbf1bb62819981fa1fbc7a5a445, armv7
-15387fdd0576163430a791c071c14eb6174f5b1d8bf220d5fbdf7785368692aa; signer 1fb94424...57d571.
+Merge 725e66745 of upstream 94be015af (c4c2b2475 removes the View details button from the home
+hero; the hero banner itself opens details; upstream 1.1.0-beta.10). Only conflict
+Version.xcconfig: 1.1.0-nuviodv.40 / 12309. Host tests 3380 passed, 0 failed; 33 contract tests OK.
+Audited by gpt-6.3-astra at 725e66745: OVERRULED A1 (#39 size ratchet on the history archive, which
+is never edited); declined A2 (#40, upstream's disabled baseline-profile generator: the hero selector
+is upstream's code, no APK effect).
+Release run 50775992245 published normal Latest v1.1.0-nuviodv.40 at 725e66745: arm64
+07b0d4440bccb2de03c2aeade407d18f652835b82b8b2ecf97c1e3218427b0aa, armv7
+5abdbfd4f163074798cbc14f0252859929fd910caa0dc9e8d4a1d090e7bdeb13; signer 1fb94424...57d571.
 No device test.
 
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
-
-### 2026-12-19 upstream provider-logo/calendar/MDBList-runtime sync, 1.1.0-nuviodv.38 (COMPLETE)
-
-Dispatched sync run 50422779571 merged upstream 451f164b3 (plugin providers keep their manifest
-logo #3053, calendar leaves out dropped/paused Nuvio library series #3061, MDBList stops using
-the show runtime as episode duration #3051) as 4ce074413, Version.xcconfig 1.1.0-nuviodv.38 /
-12307; workflow sync contracts, fork invariants, debug build and APK checks passed.
-Audit fixes: 4a1a7f1ef (#33 percentage-only resume fraction on every launch path, #34 dropped
-series excluded through every alias, #35 dropped movies no longer hide series, #36 detail
-progress bar for percentage-only entries), 2b0cef976 (#33 explicit Details shuffle restart),
-300bd50e4 (#37 comment trim for the size ratchet). Gated host tests 473 + 124, debug APK.
-Audited by gpt-6.3-astra at 300bd50e4: AUTHORIZE (5 findings fixed, 0 declined).
-Release run 50426882161 published normal Latest v1.1.0-nuviodv.38 at 300bd50e4: arm64
-0cee1deca5763ad7a22e5f38b3d275d130851c22906bf68e737caa31f60ab925, armv7
-66c3425fba1f15e424f7aa9158b50b32729f69b90544c5940b76e46f6e27cf21; signer 1fb94424...57d571
-(workflow apksigner). No device test.
 
 ### 2026-12-08 NuvioDV TV fork under maintenance (ACTIVE)
 
