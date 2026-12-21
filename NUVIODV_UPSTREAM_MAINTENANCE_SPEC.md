@@ -17,6 +17,9 @@ Release run 50775992245 published normal Latest v1.1.0-nuviodv.40 at 725e66745: 
 5abdbfd4f163074798cbc14f0252859929fd910caa0dc9e8d4a1d090e7bdeb13; signer 1fb94424...57d571.
 No device test.
 
+Upstream 9bfdc264c (store-beta.json 1.1.0-beta.10 entry only; no app code) merged as
+647a3263c without a release: the APK would be unchanged.
+
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
 
 ### 2026-12-08 NuvioDV TV fork under maintenance (ACTIVE)
