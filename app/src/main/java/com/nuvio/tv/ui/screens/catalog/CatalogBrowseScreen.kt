@@ -164,8 +164,11 @@ internal fun CatalogBrowseContent(
             FocusArea.GRID -> if (items.none { it.filterKey == before.key }) {
                 if (items.isEmpty()) barFocus.requestFocusAfterFrames() else focusPoster(before.index.coerceIn(items.indices))
             }
-            FocusArea.FOOTER -> if (!showsFooter) {
-                if (items.isEmpty()) barFocus.requestFocusAfterFrames() else focusPoster(before.index.coerceIn(items.indices))
+            FocusArea.FOOTER -> when {
+                // Titles added in front of the focused footer push it below the screen.
+                showsFooter -> gridState.scrollToItem(items.size)
+                items.isEmpty() -> barFocus.requestFocusAfterFrames()
+                else -> focusPoster(before.index.coerceIn(items.indices))
             }
             FocusArea.NONE -> Unit
         }
@@ -186,14 +189,7 @@ internal fun CatalogBrowseContent(
                 false
             }
     ) {
-        Text(
-            text = state.title,
-            style = MaterialTheme.typography.headlineMedium,
-            color = NuvioTheme.colors.TextPrimary,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)
-        )
+        BrowseTitle(state.title)
         CatalogFilterBar(
             state = state,
             entryFocus = barFocus,
@@ -250,6 +246,18 @@ internal fun CatalogBrowseContent(
             }
         }
     }
+}
+
+@Composable
+private fun BrowseTitle(title: String) {
+    Text(
+        text = title,
+        style = MaterialTheme.typography.headlineMedium,
+        color = NuvioTheme.colors.TextPrimary,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)
+    )
 }
 
 @Composable
