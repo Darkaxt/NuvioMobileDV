@@ -2,6 +2,22 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-21 upstream home-hero sync, 1.1.0-nuviodv.40 (COMPLETE)
+
+Merge 725e66745 of upstream 94be015af (c4c2b2475 removes the View details button from the home
+hero; the hero banner itself opens details; upstream 1.1.0-beta.10). Only conflict
+Version.xcconfig: 1.1.0-nuviodv.40 / 12309. Host tests 3380 passed, 0 failed; 33 contract tests OK.
+Audited by gpt-6.3-astra at 725e66745: OVERRULED A1 (#39 size ratchet on the history archive, which
+is never edited); declined A2 (#40, upstream's disabled baseline-profile generator: the hero selector
+is upstream's code, no APK effect).
+Release run 50775992245 published normal Latest v1.1.0-nuviodv.40 at 725e66745: arm64
+07b0d4440bccb2de03c2aeade407d18f652835b82b8b2ecf97c1e3218427b0aa, armv7
+5abdbfd4f163074798cbc14f0252859929fd910caa0dc9e8d4a1d090e7bdeb13; signer 1fb94424...57d571.
+No device test.
+
+Upstream 9bfdc264c (store-beta.json 1.1.0-beta.10 entry only; no app code) merged as
+647a3263c without a release: the APK would be unchanged.
+
 ### 2026-12-20 upstream subtitle-sync-panel/MDBList-v2 sync, 1.1.0-nuviodv.39 (COMPLETE)
 
 Wrapper Gradle 9.9.4 (d4a0e54d0, checksums verified). Merge 1b7320bc2 of upstream 172b5c212

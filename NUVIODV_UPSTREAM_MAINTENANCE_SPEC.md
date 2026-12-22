@@ -4,21 +4,22 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
-### 2026-12-21 upstream home-hero sync, 1.1.0-nuviodv.40 (COMPLETE)
+### 2026-12-22 upstream chapter-skip/server-stream sync, 1.1.0-nuviodv.41 (COMPLETE)
 
-Merge 725e66745 of upstream 94be015af (c4c2b2475 removes the View details button from the home
-hero; the hero banner itself opens details; upstream 1.1.0-beta.10). Only conflict
-Version.xcconfig: 1.1.0-nuviodv.40 / 12309. Host tests 3380 passed, 0 failed; 33 contract tests OK.
-Audited by gpt-6.3-astra at 725e66745: OVERRULED A1 (#39 size ratchet on the history archive, which
-is never edited); declined A2 (#40, upstream's disabled baseline-profile generator: the hero selector
-is upstream's code, no APK effect).
-Release run 50775992245 published normal Latest v1.1.0-nuviodv.40 at 725e66745: arm64
-07b0d4440bccb2de03c2aeade407d18f652835b82b8b2ecf97c1e3218427b0aa, armv7
-5abdbfd4f163074798cbc14f0252859929fd910caa0dc9e8d4a1d090e7bdeb13; signer 1fb94424...57d571.
+Merge 044136048 of upstream e3adb52e3: numbered opening/ending chapters with song titles are
+skippable (#3104), long press opens the stream actions on media server streams (#3105), the Simkl
+anime watched fallback applies only while Simkl is the watch source (#3108). Conflict
+ChapterSkipIntervals.kt resolved to upstream: credits chapters up to 900 s; every ED/Ending title
+drops from the fork's 600 s to 240 s. Fork delta: "Ending Credits" counts as credits.
+Version 1.1.0-nuviodv.41 / 12310. Fork fix c127ca40e (#41): the sheet for a media server stream
+offers only the download, because copy and external open cannot work there; .audit-size.toml added.
+Host tests 3388 passed, 0 failed and 33 contract tests OK at 044136048; the full host suite passed
+again in the release run at c127ca40e.
+Audited by fable at c127ca40e: AUTHORIZE (2 findings fixed, 2 nits accepted).
+Release run 50952200393 published normal Latest v1.1.0-nuviodv.41 at c127ca40e: arm64
+3f90ebb52ade0b44eacde963c5b0adeecce07b71b5a793797227a5119b922cf0, armv7
+0bf0fa7971efe4c341759714ca47ca735a681337681c9b32e9e1b91227fa7519; signer 1fb94424...57d571.
 No device test.
-
-Upstream 9bfdc264c (store-beta.json 1.1.0-beta.10 entry only; no app code) merged as
-647a3263c without a release: the APK would be unchanged.
 
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
 
