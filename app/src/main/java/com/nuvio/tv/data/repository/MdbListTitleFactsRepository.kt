@@ -23,10 +23,10 @@ class MdbListTitleFactsRepository @Inject constructor(
 ) {
     private val cache = ConcurrentHashMap<String, CatalogTitleFacts>()
 
-    /** Rating sites enabled in the MDBList settings; none while MDBList is off. */
-    val scoreSources: Flow<List<String>> = settingsDataStore.settings
+    /** Rating sites enabled in the MDBList settings; null while MDBList is off. */
+    val scoreSources: Flow<List<String>?> = settingsDataStore.settings
         .map { settings ->
-            if (settings.enabled && client.credential(settings.apiKey) != null) settings.enabledRatingOrder() else emptyList()
+            settings.enabledRatingOrder().takeIf { settings.enabled && client.credential(settings.apiKey) != null }
         }
         .distinctUntilChanged()
 

@@ -10,6 +10,7 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.filterKey
 import java.io.IOException
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
@@ -26,6 +27,7 @@ class CatalogFilterLoaderTest {
     private var failsPages = false
     private val factRequests = mutableListOf<Int>()
     private var failsFacts = false
+    private var cancelsFacts = false
 
     @Test
     fun `pages load until the screen is full and again near the end`() = runTest {
@@ -107,17 +109,42 @@ class CatalogFilterLoaderTest {
     }
 
     @Test
-    fun `changing the filter forgets the pages of the previous one`() = runTest {
+    fun `another filter over the same list keeps the pages, another list does not`() = runTest {
         val loader = loader()
         loader.start(request(CatalogFilter(genre = "None")))
         runCurrent()
+        val requests = pages
         loader.start(request(CatalogFilter()))
         runCurrent()
-        assertEquals(40, loader.load.row.items.size)
+        assertEquals(20 + CATALOG_AUTO_LOAD_BUDGET, loader.load.row.items.size)
+        assertEquals(requests, pages)
         assertFalse(loader.load.isPaused)
-        loader.stop()
+
+        loader.start(request(CatalogFilter()).copy(seed = page(0, 1_000).copy(items = emptyList(), currentPage = -1, nextSkip = 0)))
         runCurrent()
-        assertNull(loader.state.value)
+        assertEquals(40, loader.load.row.items.size)
+    }
+
+    @Test
+    fun `watched titles that arrive late are replaced by more pages`() = runTest {
+        val loader = loader()
+        loader.start(request(CatalogFilter(hideWatched = true)))
+        runCurrent()
+        assertEquals(40, loader.load.row.items.size)
+        loader.setWatched { it.id.removePrefix("tt").toInt() < 40 }
+        runCurrent()
+        assertEquals("tt40", loader.load.result.items.first().id)
+        assertEquals(40, loader.load.result.items.size)
+    }
+
+    @Test
+    fun `an account change during a score request ends in Retry, not in a spinner`() = runTest {
+        cancelsFacts = true
+        val loader = loader()
+        loader.start(request(CatalogFilter(scoreSource = "trakt", minScore = 80)))
+        runCurrent()
+        assertEquals(CatalogFilterFailure.SCORES, loader.load.failure)
+        assertFalse(loader.load.isLoading)
     }
 
     private val CatalogFilterLoader.load get() = requireNotNull(state.value)
@@ -131,6 +158,7 @@ class CatalogFilterLoaderTest {
         loadFacts = { items ->
             factRequests += items.size
             if (failsFacts) throw IOException("quota")
+            if (cancelsFacts) throw CancellationException("MDBList account changed")
             items.associate { it.filterKey to CatalogTitleFacts(mapOf("trakt" to if (it.id.last() in '0'..'4') 90 else 70)) }
         }
     )

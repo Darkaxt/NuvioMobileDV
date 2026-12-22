@@ -66,6 +66,7 @@ internal fun CatalogFilterBar(
                 selected = filter.sort.name,
                 options = CatalogSort.entries.map { DiscoverOption(sortLabel(it), it.name) },
                 onSelect = { onFilterChange(filter.copy(sort = CatalogSort.valueOf(it))) },
+                highlighted = filter.sort != CatalogSort.DEFAULT,
                 modifier = Modifier
                     .focusRequester(entryFocus)
                     .focusProperties { left = FocusRequester.Cancel }
@@ -83,7 +84,8 @@ internal fun CatalogFilterBar(
                             .filterNot { offersAll && it.equals("All", ignoreCase = true) }
                             .forEach { add(DiscoverOption(localizedGenreLabel(it), it)) }
                     },
-                    onSelect = { onFilterChange(filter.copy(genre = it.ifEmpty { null })) }
+                    onSelect = { onFilterChange(filter.copy(genre = it.ifEmpty { null })) },
+                    highlighted = filter.genre != null
                 )
             }
             FilterPicker(
@@ -94,7 +96,8 @@ internal fun CatalogFilterBar(
                     CATALOG_SCORE_STEPS.map {
                         DiscoverOption(stringResource(R.string.catalog_filter_min_score_value, it), it.toString())
                     },
-                onSelect = { onFilterChange(filter.copy(minScore = it.toIntOrNull())) }
+                onSelect = { onFilterChange(filter.copy(minScore = it.toIntOrNull())) },
+                highlighted = filter.minScore != null
             )
             if (state.scoreSources.size > 1) {
                 FilterPicker(
@@ -102,7 +105,8 @@ internal fun CatalogFilterBar(
                     title = stringResource(R.string.catalog_filter_score_source),
                     selected = filter.scoreSource,
                     options = state.scoreSources.map { DiscoverOption(scoreSourceLabel(it), it) },
-                    onSelect = { onFilterChange(filter.copy(scoreSource = it)) }
+                    onSelect = { onFilterChange(filter.copy(scoreSource = it)) },
+                    highlighted = filter.needsScore
                 )
             }
             val years = remember { catalogYearOptions(LocalDate.now().year).map { DiscoverOption(it.toString(), it.toString()) } }
@@ -112,21 +116,24 @@ internal fun CatalogFilterBar(
                 title = stringResource(R.string.catalog_filter_from_year),
                 selected = filter.yearFrom?.toString().orEmpty(),
                 options = yearOptions,
-                onSelect = { onFilterChange(filter.withYearFrom(it.toIntOrNull())) }
+                onSelect = { onFilterChange(filter.withYearFrom(it.toIntOrNull())) },
+                highlighted = filter.yearFrom != null
             )
             FilterPicker(
                 tag = "to_year",
                 title = stringResource(R.string.catalog_filter_to_year),
                 selected = filter.yearTo?.toString().orEmpty(),
                 options = yearOptions,
-                onSelect = { onFilterChange(filter.withYearTo(it.toIntOrNull())) }
+                onSelect = { onFilterChange(filter.withYearTo(it.toIntOrNull())) },
+                highlighted = filter.yearTo != null
             )
             FilterPicker(
                 tag = "age",
                 title = stringResource(R.string.catalog_filter_age),
                 selected = filter.age.name,
                 options = CatalogAgeFilter.entries.map { DiscoverOption(ageLabel(it), it.name) },
-                onSelect = { onFilterChange(filter.copy(age = CatalogAgeFilter.valueOf(it))) }
+                onSelect = { onFilterChange(filter.copy(age = CatalogAgeFilter.valueOf(it))) },
+                highlighted = filter.age != CatalogAgeFilter.ANY
             )
             FilterPicker(
                 tag = "watched",
@@ -136,7 +143,8 @@ internal fun CatalogFilterBar(
                     DiscoverOption(stringResource(R.string.catalog_filter_watched_show), "false"),
                     DiscoverOption(stringResource(R.string.catalog_filter_watched_hide), "true")
                 ),
-                onSelect = { onFilterChange(filter.copy(hideWatched = it.toBoolean())) }
+                onSelect = { onFilterChange(filter.copy(hideWatched = it.toBoolean())) },
+                highlighted = filter.hideWatched
             )
             // Always there: a button that vanished when pressed would drop the focus.
             CatalogActionCard(
@@ -165,6 +173,7 @@ private fun FilterPicker(
     selected: String,
     options: List<DiscoverOption>,
     onSelect: (String) -> Unit,
+    highlighted: Boolean,
     modifier: Modifier = Modifier
 ) {
     var expanded by remember { mutableStateOf(false) }
@@ -179,7 +188,8 @@ private fun FilterPicker(
         onSelect = {
             expanded = false
             onSelect(it.value)
-        }
+        },
+        highlighted = highlighted
     )
 }
 

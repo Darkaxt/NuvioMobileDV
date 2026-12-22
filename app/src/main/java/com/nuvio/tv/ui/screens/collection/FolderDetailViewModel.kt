@@ -944,7 +944,9 @@ class FolderDetailViewModel @Inject constructor(
     internal fun fullListOf(item: MetaPreview, addonBaseUrl: String): CatalogBrowseLaunch? {
         val state = _uiState.value
         val tabs = state.tabs.filter { !it.isAllTab && it.catalogRow != null }
-        val focusedKey = if (state.viewMode == FolderViewMode.FOLLOW_LAYOUT && state.homeLayout == HomeLayout.MODERN) {
+        val showsRows = state.viewMode == FolderViewMode.ROWS ||
+            (state.viewMode == FolderViewMode.FOLLOW_LAYOUT && state.homeLayout != HomeLayout.GRID)
+        val focusedKey = if (showsRows) {
             mdbLastFocusedRowKey
         } else {
             state.tabs.getOrNull(state.selectedTabIndex)?.catalogRow?.stableKey()

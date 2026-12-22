@@ -185,6 +185,29 @@ class CatalogBrowseFocusTest {
     }
 
     @Test
+    fun `the footer button keeps the focus while it loads, pauses and fails`() {
+        state = browseState(8, isPaused = true)
+        show()
+        repeat(3) { press(Key.DirectionDown) }
+        assertFocused("catalog_footer")
+        press(Key.DirectionCenter)
+        listOf(
+            browseState(8, isLoading = true),
+            browseState(8, isPaused = true),
+            browseState(16, isLoading = true),
+            browseState(16).run { copy(load = load?.copy(failure = CatalogFilterFailure.PAGE)) },
+            browseState(16, isLoading = true)
+        ).forEach {
+            state = it
+            compose.waitForIdle()
+            assertFocused("catalog_footer")
+        }
+        state = browseState(24)
+        compose.waitForIdle()
+        assertFocused("poster_8")
+    }
+
+    @Test
     fun `the footer can disappear without losing the focus`() {
         state = browseState(8, isPaused = true)
         show()
@@ -284,7 +307,7 @@ class CatalogBrowseFocusTest {
     private fun focusedPoster(): Int = (0 until 60).firstOrNull { isFocusedIn("poster_$it") } ?: -1
 
     private fun focusName(): String =
-        BAR.firstOrNull { isFocusedIn("filter_$it") } ?: focusedPoster().takeIf { it >= 0 }?.let { "poster_$it" } ?: "nothing known"
+        BAR.firstOrNull { isFocusedIn("filter_$it") } ?: "footer".takeIf { isFocusedIn("catalog_footer") } ?: focusedPoster().takeIf { it >= 0 }?.let { "poster_$it" } ?: "nothing known"
 
     private companion object {
         val BAR = listOf("sort", "genre", "min_score", "score_source", "from_year", "to_year", "age", "watched", "reset")

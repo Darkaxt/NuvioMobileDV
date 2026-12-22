@@ -171,14 +171,9 @@ internal fun CatalogBrowseContent(
         }
     }
 
-    val latestOnNearEnd by rememberUpdatedState(onNearEnd)
-    LaunchedEffect(gridState) {
-        snapshotFlow { gridState.isNearEnd() && (area == FocusArea.GRID || area == FocusArea.FOOTER) }
-            .distinctUntilChanged()
-            .collect { if (it) latestOnNearEnd() }
-    }
-
-    BackHandler(enabled = area == FocusArea.GRID || area == FocusArea.FOOTER) {
+    val isInList = area == FocusArea.GRID || area == FocusArea.FOOTER
+    NearEndEffect(gridState, isInList, onNearEnd)
+    BackHandler(enabled = isInList) {
         scope.launch { barFocus.requestFocusAfterFrames(frames = 0) }
     }
 
@@ -221,32 +216,30 @@ internal fun CatalogBrowseContent(
             verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.lg)
         ) {
             itemsIndexed(items, key = { _, item -> item.filterKey }) { index, item ->
-                Box(Modifier.testTag("poster_$index")) {
-                    GridContentCard(
-                        item = item,
-                        posterCardStyle = posterCardStyle,
-                        showLabel = showLabels,
-                        isWatched = state.isWatched(item),
-                        focusRequester = gridFocus.takeIf { index == entryIndex },
-                        onFocused = {
-                            area = FocusArea.GRID
-                            focusedKey = item.filterKey
-                            focusedIndex = index
-                        },
-                        onClick = { onItemClick(item) },
-                        onLongPress = { onItemLongPress(item) }
-                    )
-                }
+                BrowsePoster(
+                    item = item,
+                    index = index,
+                    style = posterCardStyle,
+                    showLabel = showLabels,
+                    isWatched = state.isWatched(item),
+                    focusRequester = gridFocus.takeIf { index == entryIndex },
+                    onFocused = {
+                        area = FocusArea.GRID
+                        focusedKey = item.filterKey
+                        focusedIndex = index
+                    },
+                    onClick = { onItemClick(item) },
+                    onLongPress = { onItemLongPress(item) }
+                )
             }
             if (showsFooter) {
-                // One item for every state: a button that vanished while pressed would drop the focus.
                 item(key = "footer", span = { GridItemSpan(maxLineSpan) }) {
                     CatalogBrowseFooter(
                         load = load,
                         hasItems = items.isNotEmpty(),
                         onCheckMore = onNearEnd,
                         onRetry = onRetry,
-                        modifier = Modifier.onFocusChanged {
+                        modifier = Modifier.testTag("catalog_footer").onFocusChanged {
                             if (it.hasFocus) {
                                 area = FocusArea.FOOTER
                                 focusedIndex = items.size
@@ -259,6 +252,33 @@ internal fun CatalogBrowseContent(
     }
 }
 
+@Composable
+private fun BrowsePoster(
+    item: MetaPreview,
+    index: Int,
+    style: PosterCardStyle,
+    showLabel: Boolean,
+    isWatched: Boolean,
+    focusRequester: FocusRequester?,
+    onFocused: () -> Unit,
+    onClick: () -> Unit,
+    onLongPress: () -> Unit
+) {
+    Box(Modifier.testTag("poster_$index")) {
+        GridContentCard(
+            item = item,
+            posterCardStyle = style,
+            showLabel = showLabel,
+            isWatched = isWatched,
+            focusRequester = focusRequester,
+            onFocused = onFocused,
+            onClick = onClick,
+            onLongPress = onLongPress
+        )
+    }
+}
+
+/** The last item of the grid in every state: progress, a failure, or the offer to check more. */
 @Composable
 private fun CatalogBrowseFooter(
     load: CatalogFilterLoad?,
@@ -289,11 +309,36 @@ private fun CatalogBrowseFooter(
             )
         }
         if (isLoading) LoadingIndicator()
-        when {
-            failure != null -> CatalogActionCard(stringResource(R.string.action_retry), onRetry)
-            load?.isPaused == true -> CatalogActionCard(stringResource(R.string.catalog_filter_check_more), onCheckMore)
-            isLoading && hasItems -> CatalogActionCard(stringResource(R.string.catalog_filter_loading), onClick = {})
+        // One button that changes its text: a button swapped for another one would drop the focus.
+        val label = when {
+            failure != null -> R.string.action_retry
+            load?.isPaused == true -> R.string.catalog_filter_check_more
+            isLoading -> R.string.catalog_filter_loading
+            else -> null
         }
+        if (label != null) {
+            CatalogActionCard(
+                label = stringResource(label),
+                onClick = {
+                    when {
+                        failure != null -> onRetry()
+                        load?.isPaused == true -> onCheckMore()
+                    }
+                }
+            )
+        }
+    }
+}
+
+/** Asks for more once whenever the user gets close to the end of the list. */
+@Composable
+private fun NearEndEffect(gridState: LazyGridState, isInList: Boolean, onNearEnd: () -> Unit) {
+    val latestIsInList by rememberUpdatedState(isInList)
+    val latestOnNearEnd by rememberUpdatedState(onNearEnd)
+    LaunchedEffect(gridState) {
+        snapshotFlow { latestIsInList && gridState.isNearEnd() }
+            .distinctUntilChanged()
+            .collect { if (it) latestOnNearEnd() }
     }
 }
 

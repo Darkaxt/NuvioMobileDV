@@ -130,6 +130,7 @@ class CatalogBrowseViewModel @Inject constructor(
         val filter: CatalogFilter,
         val genreParameter: CatalogExtra?,
         val scoreSources: List<String>,
+        val hasMdbList: Boolean,
         val hideUnreleased: Boolean
     ) {
         /** The part of the filter the add-on cannot apply. */
@@ -154,7 +155,7 @@ class CatalogBrowseViewModel @Inject constructor(
         titleFacts.scoreSources,
         layoutPreferenceDataStore.hideUnreleasedContent
     ) { stored, genre, sites, hideUnreleased ->
-        val sources = listOf(CATALOG_SCORE_SOURCE_LIST) + sites
+        val sources = listOf(CATALOG_SCORE_SOURCE_LIST) + sites.orEmpty()
         Setup(
             filter = stored.copy(
                 genre = stored.genre?.takeIf { genre == null || it in genre.options.orEmpty() },
@@ -162,6 +163,7 @@ class CatalogBrowseViewModel @Inject constructor(
             ),
             genreParameter = genre,
             scoreSources = sources,
+            hasMdbList = sites != null,
             hideUnreleased = hideUnreleased
         )
     }.distinctUntilChanged()
@@ -220,7 +222,6 @@ class CatalogBrowseViewModel @Inject constructor(
     private fun start(row: CatalogRow, setup: Setup) {
         val genre = setup.filter.genre?.takeIf { setup.genreParameter != null && it != row.extraArgs["genre"] }
         val today = LocalDate.now()
-        val canUseSites = setup.scoreSources.size > 1
         loader.start(
             CatalogFilterRequest(
                 seed = if (genre == null) {
@@ -237,7 +238,7 @@ class CatalogBrowseViewModel @Inject constructor(
                     )
                 },
                 filter = setup.localFilter,
-                canLoadFacts = { canUseSites && titleFacts.canLoad(it) },
+                canLoadFacts = { setup.hasMdbList && titleFacts.canLoad(it) },
                 isVisible = { !setup.hideUnreleased || !it.isUnreleased(today) }
             )
         )

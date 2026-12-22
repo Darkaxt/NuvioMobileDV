@@ -297,7 +297,8 @@ internal fun DiscoverDropdownPicker(
     options: List<DiscoverOption>,
     onExpandedChange: (Boolean) -> Unit,
     onSelect: (DiscoverOption) -> Unit,
-    blockFocus: Boolean = false
+    blockFocus: Boolean = false,
+    highlighted: Boolean = false
 ) {
     var isFocused by remember { mutableStateOf(false) }
     var anchorSize by remember { mutableStateOf(IntSize.Zero) }
@@ -350,7 +351,10 @@ internal fun DiscoverDropdownPicker(
             ),
             border = CardDefaults.border(
                 border = Border(
-                    border = BorderStroke(NuvioTheme.spacing.hairline, NuvioTheme.colors.Border),
+                    border = BorderStroke(
+                        NuvioTheme.spacing.hairline,
+                        if (highlighted) NuvioTheme.colors.Secondary else NuvioTheme.colors.Border
+                    ),
                     shape = RoundedCornerShape(14.dp)
                 ),
                 focusedBorder = Border(

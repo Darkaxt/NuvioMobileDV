@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.collection
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
+import com.nuvio.tv.domain.model.stableKey
 import com.nuvio.tv.ui.screens.catalog.CatalogBrowseLaunch
 import com.nuvio.tv.ui.theme.NuvioTheme
 
@@ -210,6 +211,7 @@ fun FolderDetailScreen(
                             viewModel.saveRowsFocusState(vi, vo, rk, ikm, m, ma, ri, ii)
                         },
                         onItemFocus = viewModel::onItemFocused,
+                        onFocusedRowKeyChanged = viewModel::onFocusedRowChanged,
                         onItemLongPress = { item, addonBaseUrl ->
                             viewModel.posterOptions.show(item, addonBaseUrl)
                         }
@@ -599,6 +601,7 @@ private fun RowsContent(
     isItemWatched: (MetaPreview) -> Boolean = { false },
     onItemFocus: (MetaPreview) -> Unit = {},
     onItemLongPress: (MetaPreview, String) -> Unit = { _, _ -> },
+    onFocusedRowKeyChanged: (String?) -> Unit = {},
     posterCardStyle: PosterCardStyle = PosterCardDefaults.Style,
     focusedPosterBackdropExpandEnabled: Boolean = false,
     focusedPosterBackdropExpandDelaySeconds: Int = 3,
@@ -883,6 +886,7 @@ private fun RowsContent(
                             onItemFocused = { itemIndex ->
                                 currentFocusedRowKey.value = rowKey
                                 rowFocusedItemIndex[rowKey] = itemIndex
+                                onFocusedRowKeyChanged(catalogRow.stableKey())
                             }
                         )
                     }
@@ -979,6 +983,7 @@ private fun FollowLayoutContent(
                     onSaveFocusState = onSaveFocusState,
                     isItemWatched = isItemWatched,
                     onItemFocus = handleItemFocus,
+                    onFocusedRowKeyChanged = onFocusedRowKeyChanged,
                     onItemLongPress = onCatalogItemLongPress,
                     posterCardStyle = classicPosterCardStyle,
                     focusedPosterBackdropExpandEnabled = focusedPosterBackdropExpandEnabled,

@@ -10,9 +10,9 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.applyCatalogFilter
 import com.nuvio.tv.domain.model.filterKey
 import com.nuvio.tv.domain.model.mergeCatalogPage
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,20 +66,13 @@ internal class CatalogFilterLoader(
     fun start(newRequest: CatalogFilterRequest) {
         scope.launch {
             job?.cancel()
+            // Another filter or sort over the same list keeps the pages loaded so far.
+            val loaded = row?.takeIf { request?.seed == newRequest.seed } ?: newRequest.seed
             request = newRequest
-            row = newRequest.seed
+            row = loaded
             wanted = INITIAL_MATCHES
-            checkedAtUserAction = newRequest.seed.items.size
+            checkedAtUserAction = loaded.items.size
             fill()
-        }
-    }
-
-    fun stop() {
-        scope.launch {
-            job?.cancel()
-            request = null
-            row = null
-            _state.value = null
         }
     }
 
@@ -88,6 +81,8 @@ internal class CatalogFilterLoader(
             isWatched = newIsWatched
             val current = _state.value ?: return@launch
             _state.value = current.copy(result = evaluate() ?: return@launch)
+            // Hiding watched titles can empty a page that was full.
+            if (current.failure == null && !current.isPaused) fill()
         }
     }
 
@@ -133,9 +128,9 @@ internal class CatalogFilterLoader(
                     _state.value = state
                     val loaded = try {
                         loadFacts(result.pending)
-                    } catch (error: CancellationException) {
-                        throw error
                     } catch (_: Exception) {
+                        // Also a changed MDBList account, which arrives as a cancellation of the request only.
+                        ensureActive()
                         _state.value = state.copy(isLoading = false, failure = CatalogFilterFailure.SCORES)
                         return@launch
                     }
