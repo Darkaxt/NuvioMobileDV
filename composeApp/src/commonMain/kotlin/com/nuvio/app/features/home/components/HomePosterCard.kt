@@ -24,13 +24,14 @@ fun HomePosterCard(
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeMode = useLandscapeBackdropMode || posterCardStyle.catalogLandscapeModeEnabled
-    val rpdbPoster = item.rpdbPosterSelection()
+    // Landscape cards do not use it, and it can cost a request.
+    val rpdbPoster = if (isLandscapeMode) null else item.rpdbPosterSelection()
     val effectiveLandscapePoster =
         if (posterCardStyle.alwaysShowLandscapeClearlogo) null else item.landscapePoster
     val imageUrl = if (isLandscapeMode) {
         effectiveLandscapePoster ?: item.banner ?: item.poster
     } else {
-        rpdbPoster.primaryUrl
+        rpdbPoster?.primaryUrl
     }
     val fallbackImageUrl = if (isLandscapeMode && !effectiveLandscapePoster.isNullOrBlank()) {
         // Landscape custom poster -> fall back to original backdrop, then portrait
@@ -38,7 +39,7 @@ fun HomePosterCard(
     } else if (isLandscapeMode) {
         item.rawPosterUrl
     } else {
-        rpdbPoster.fallbackUrl ?: item.rawPosterUrl
+        rpdbPoster?.fallbackUrl ?: item.rawPosterUrl
     }
 
     NuvioPosterCard(
