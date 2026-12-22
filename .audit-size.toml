@@ -1,0 +1,3 @@
+# Size ratchet settings for the pre-deployment audit.
+# Release ledgers and upstream's bot-published store metadata are not source (#39).
+exclude = ["*.md", "store*.json"]
