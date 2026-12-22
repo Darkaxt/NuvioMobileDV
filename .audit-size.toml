@@ -1,3 +1,4 @@
 # Size ratchet settings for the pre-deployment audit.
 # Release ledgers and upstream's bot-published store metadata are not source (#39).
-exclude = ["*.md", "store*.json"]
+# Translated catalogs come from upstream and are never edited here (#30, #42).
+exclude = ["*.md", "store*.json", "composeApp/src/commonMain/composeResources/values-*/**"]

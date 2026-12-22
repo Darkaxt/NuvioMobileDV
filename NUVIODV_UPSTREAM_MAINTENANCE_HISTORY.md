@@ -2,6 +2,23 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-22 upstream chapter-skip/server-stream sync, 1.1.0-nuviodv.41 (COMPLETE)
+
+Merge 044136048 of upstream e3adb52e3: numbered opening/ending chapters with song titles are
+skippable (#3104), long press opens the stream actions on media server streams (#3105), the Simkl
+anime watched fallback applies only while Simkl is the watch source (#3108). Conflict
+ChapterSkipIntervals.kt resolved to upstream: credits chapters up to 900 s; every ED/Ending title
+drops from the fork's 600 s to 240 s. Fork delta: "Ending Credits" counts as credits.
+Version 1.1.0-nuviodv.41 / 12310. Fork fix c127ca40e (#41): the sheet for a media server stream
+offers only the download, because copy and external open cannot work there; .audit-size.toml added.
+Host tests 3388 passed, 0 failed and 33 contract tests OK at 044136048; the full host suite passed
+again in the release run at c127ca40e.
+Audited by fable at c127ca40e: AUTHORIZE (2 findings fixed, 2 nits accepted).
+Release run 50952200393 published normal Latest v1.1.0-nuviodv.41 at c127ca40e: arm64
+3f90ebb52ade0b44eacde963c5b0adeecce07b71b5a793797227a5119b922cf0, armv7
+0bf0fa7971efe4c341759714ca47ca735a681337681c9b32e9e1b91227fa7519; signer 1fb94424...57d571.
+No device test.
+
 ### 2026-12-21 upstream home-hero sync, 1.1.0-nuviodv.40 (COMPLETE)
 
 Merge 725e66745 of upstream 94be015af (c4c2b2475 removes the View details button from the home
