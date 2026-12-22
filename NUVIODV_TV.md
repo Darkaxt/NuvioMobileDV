@@ -82,6 +82,20 @@ page for lists that are not loaded yet keep `CatalogSeeAllScreen`.
   `CatalogBrowseFocusTest` (Robolectric, 960x540 dp).
 - Choices are remembered per list and profile, keyed by add-on id, never by its address.
 
+### Run record: tv-v1.1.1-nuviodv.3 (2026-12-22)
+
+Full list page with filters (b1210dfc1, 126bb0365), on NuvioTV stable 1.1.1 (upstream `main`
+4cb3e3492, nothing new to merge). Local testFullDebugUnitTest 2585 / 0 at b1210dfc1; focus, loader and
+model tests 123 / 0 at 126bb0365. Audited by fable at 126bb0365: AUTHORIZE (10 findings fixed,
+#43-#47 closed). Run 51066087075 repeated the release host suite, built and published
+NuvioDV-TV-1.1.1-nuviodv.3-armeabi-v7a.apk (55174724 bytes, sha256
+bd144a24738584e0f2429b7524dcef1fce82c4044da4fae3a4ee3a6b40a67dcb, matches SHA256SUMS). apksigner: v2
+signer 1fb94424...d571. aapt2: com.darkaxt.nuviodv.tv 11103 1.1.1-nuviodv.3, armeabi-v7a only. Not
+marked Latest. No device test; the in-app updater offers it on the box.
+
+After the release: 9e78e0c29 keeps the focused footer button on screen (audit nit B1); it needs the
+next version and a follow-up audit round.
+
 ### Run record: tv-v1.1.1-nuviodv.2 (2026-12-08)
 
 First CI-published TV release, on NuvioTV stable 1.1.1 (upstream `main` 4cb3e3492,
