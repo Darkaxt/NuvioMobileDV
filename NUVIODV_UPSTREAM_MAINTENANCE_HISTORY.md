@@ -2,6 +2,20 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-22 catalog filter bar and upstream translations, 1.1.0-nuviodv.42 (COMPLETE)
+
+Filter and sort bar on catalog pages (fd6544843): genre, year range, age rating, minimum score by rating
+site, hide watched, sort. Specification: docs/CATALOG_FILTERS_SPEC.md in Darkaxt/NuvioDesktopDV, stage S2.
+Merges: 4cafce5de of upstream 57e2ea2cf (Slovenian and other translations) and 99158aa6a of upstream
+333093ab1 (one NuvioMobile user agent); no conflicts. Version 1.1.0-nuviodv.42 / 12311.
+Host tests 3411, 0 failed, 14 skipped; 33 contract tests OK.
+Audited by fable at fd6544843: AUTHORIZE (1 maintenance finding closed by ruling, 4 nits accepted).
+Release run 51051728733 failed on the known flaky NextUpEpisodeFocusTest (#32, evidence added); run
+51054348559 at the same commit published normal Latest v1.1.0-nuviodv.42: arm64
+697252f2ead97d1ac7326c9c472a8c32cbb840f223907605e06687d46ac5bb7b, armv7
+e08a6db986e31bd1806ded65a444a1fbc0748d5da0110c68e7d72d325ab4d681; signer 1fb94424...57d571.
+No device test.
+
 ### 2026-12-22 upstream chapter-skip/server-stream sync, 1.1.0-nuviodv.41 (COMPLETE)
 
 Merge 044136048 of upstream e3adb52e3: numbered opening/ending chapters with song titles are
