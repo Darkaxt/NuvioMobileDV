@@ -36,7 +36,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import kotlin.test.assertEquals
+import kotlin.math.abs
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "en-rUS-w393dp-h852dp-port-mdpi")
@@ -142,8 +142,9 @@ class NextUpEpisodeFocusTest {
             MetaDetailsRepository.load(meta.type, meta.id)
         }
 
+        // The new section can move the episode before the page puts it back (#32).
+        compose.waitUntil(5_000) { abs(episode.fetchSemanticsNode().boundsInRoot.top - initialTop) <= 1f }
         episode.assertIsDisplayed()
-        assertEquals(initialTop, episode.fetchSemanticsNode().boundsInRoot.top, absoluteTolerance = 1f)
     }
 
     private fun openDetails(card: ContinueWatchingItem = item, useActionSheet: Boolean = false) {
