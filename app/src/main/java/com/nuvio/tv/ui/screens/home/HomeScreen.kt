@@ -64,6 +64,8 @@ import com.nuvio.tv.core.tracking.LOCAL_LIBRARY_LIST_KEY
 import com.nuvio.tv.core.tracking.supportsMembershipFor
 import com.nuvio.tv.data.local.StartupAuthNotice
 import com.nuvio.tv.ui.components.posteroptions.TrackingRemovalConfirmationDialog
+import com.nuvio.tv.domain.model.catalogRowLegacyKey
+import com.nuvio.tv.ui.screens.catalog.CatalogBrowseLaunch
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -95,6 +97,7 @@ fun HomeScreen(
     onContinueWatchingStartFromBeginning: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
     onContinueWatchingPlayManually: (ContinueWatchingItem) -> Unit = onContinueWatchingClick,
     onNavigateToCatalogSeeAll: (String, String, String) -> Unit = { _, _, _ -> },
+    onOpenFullList: (CatalogBrowseLaunch) -> Unit = {},
     onNavigateToFolderDetail: (String, String) -> Unit = { _, _ -> }
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -163,7 +166,17 @@ fun HomeScreen(
     val onContinueWatchingClickStable = remember(onContinueWatchingClick) { onContinueWatchingClick }
     val onContinueWatchingStartFromBeginningStable = remember(onContinueWatchingStartFromBeginning) { onContinueWatchingStartFromBeginning }
     val onContinueWatchingPlayManuallyStable = remember(onContinueWatchingPlayManually) { onContinueWatchingPlayManually }
-    val onNavigateToCatalogSeeAllStable = remember(onNavigateToCatalogSeeAll) { onNavigateToCatalogSeeAll }
+    val onNavigateToCatalogSeeAllStable = remember(onNavigateToCatalogSeeAll, onOpenFullList) {
+        { catalogId: String, addonId: String, type: String ->
+            // The page with the filter bar needs loaded titles to start from.
+            val row = viewModel.loadedCatalogRow(catalogRowLegacyKey(addonId, type, catalogId))
+            if (row != null) {
+                onOpenFullList(CatalogBrowseLaunch(title = row.catalogName, row = row))
+            } else {
+                onNavigateToCatalogSeeAll(catalogId, addonId, type)
+            }
+        }
+    }
     val onNavigateToFolderDetailStable = remember(onNavigateToFolderDetail) { onNavigateToFolderDetail }
     val onRemoveContinueWatchingStable = remember(viewModel) {
         { contentId: String, season: Int?, episode: Int?, isNextUp: Boolean ->
@@ -464,6 +477,12 @@ fun HomeScreen(
             isWatched = movieWatchedStatus[statusKey] == true,
             isWatchedPending = statusKey in uiState.movieWatchedPending,
             onDismiss = { posterOptionsTarget = null },
+            onOpenFullList = remember(selectedPoster) { viewModel.catalogRowOf(item, selectedPoster.addonBaseUrl) }?.let { row ->
+                {
+                    posterOptionsTarget = null
+                    onOpenFullList(CatalogBrowseLaunch(title = row.catalogName, row = row))
+                }
+            },
             onDetails = {
                 onNavigateToDetail(item.id, item.apiType, selectedPoster.addonBaseUrl)
                 posterOptionsTarget = null
@@ -734,7 +753,8 @@ private fun HomePosterOptionsDialog(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    onOpenFullList: (() -> Unit)? = null
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
 
@@ -758,6 +778,19 @@ private fun HomePosterOptionsDialog(
             )
         ) {
             Text(stringResource(R.string.cw_action_go_to_details))
+        }
+
+        if (onOpenFullList != null) {
+            Button(
+                onClick = onOpenFullList,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.colors(
+                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    contentColor = NuvioTheme.colors.TextPrimary
+                )
+            ) {
+                Text(stringResource(R.string.catalog_open_full_list))
+            }
         }
 
         Button(

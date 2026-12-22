@@ -58,6 +58,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.delay
+import com.nuvio.tv.domain.model.rowOf
+import com.nuvio.tv.domain.model.stableKey
+import com.nuvio.tv.ui.screens.catalog.CatalogBrowseLaunch
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -935,6 +938,25 @@ class FolderDetailViewModel @Inject constructor(
             row.catalogId == catalogId && row.addonId == addonId && row.apiType == type
         }
         if (tabIndex >= 0) loadMoreItems(tabIndex)
+    }
+
+    /** The list [item] was opened from, with its own source; the combined tab has no list of its own. */
+    internal fun fullListOf(item: MetaPreview, addonBaseUrl: String): CatalogBrowseLaunch? {
+        val state = _uiState.value
+        val tabs = state.tabs.filter { !it.isAllTab && it.catalogRow != null }
+        val focusedKey = if (state.viewMode == FolderViewMode.FOLLOW_LAYOUT && state.homeLayout == HomeLayout.MODERN) {
+            mdbLastFocusedRowKey
+        } else {
+            state.tabs.getOrNull(state.selectedTabIndex)?.catalogRow?.stableKey()
+        }
+        val row = tabs.mapNotNull { it.catalogRow }.rowOf(item, addonBaseUrl, focusedKey) ?: return null
+        val tab = tabs.first { it.catalogRow === row }
+        val folderTitle = state.folder?.title.orEmpty()
+        return CatalogBrowseLaunch(
+            title = listOf(folderTitle, tab.label).filter(String::isNotBlank).distinct().joinToString(" - "),
+            row = row,
+            source = tab.source
+        )
     }
 
     fun selectTab(index: Int) {

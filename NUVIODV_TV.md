@@ -67,6 +67,21 @@ from `app/build.gradle.kts`, verifies the APK, and publishes a normal (non-draft
 non-prerelease) `tv-v<version>` release with `make_latest=false`; it refuses an
 existing tag, so every release needs a new bump.
 
+## Full list page with filters (from 1.1.1-nuviodv.3)
+
+`ui/screens/catalog` shows one list as a grid with a filter and sort bar: genre, minimum score by
+rating site, year range, age rating, watched, sort. It is stage S3 of docs/CATALOG_FILTERS_SPEC.md in
+Darkaxt/NuvioDesktopDV; the rules in `domain/model/CatalogFilters.kt` are kept in step with the
+desktop and mobile apps. It opens from "Open full list" in the poster menu (home rows and collection
+folders, every layout) and from the See all cards on the home screen. Search results and the old
+page for lists that are not loaded yet keep `CatalogSeeAllScreen`.
+
+- `CatalogFilterLoader` pages its own copy of the list, so filtering never grows the home rows. It
+  pauses after 500 titles without user action. MDBList is asked once per title and session, in batches.
+- Focus rules are in the KDoc of `CatalogBrowseContent` and are tested with real key presses in
+  `CatalogBrowseFocusTest` (Robolectric, 960x540 dp).
+- Choices are remembered per list and profile, keyed by add-on id, never by its address.
+
 ### Run record: tv-v1.1.1-nuviodv.2 (2026-12-08)
 
 First CI-published TV release, on NuvioTV stable 1.1.1 (upstream `main` 4cb3e3492,

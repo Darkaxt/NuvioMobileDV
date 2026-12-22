@@ -29,6 +29,8 @@ import com.nuvio.tv.core.party.PartyMedia
 import com.nuvio.tv.domain.model.ExperienceMode
 import com.nuvio.tv.data.mediaserver.ServerCatalog
 import com.nuvio.tv.ui.screens.CatalogSeeAllScreen
+import com.nuvio.tv.ui.screens.catalog.CatalogBrowseScreen
+import com.nuvio.tv.ui.screens.catalog.CatalogBrowseStore
 import com.nuvio.tv.ui.screens.ExperienceModeSelectionScreen
 import com.nuvio.tv.ui.screens.LayoutSelectionScreen
 import com.nuvio.tv.ui.screens.detail.MetaDetailsScreen
@@ -283,6 +285,9 @@ private fun PlaybackNavHost(
                 },
                 onNavigateToCatalogSeeAll = { catalogId, addonId, type ->
                     navController.navigate(Screen.CatalogSeeAll.createRoute(catalogId, addonId, type))
+                },
+                onOpenFullList = { launch ->
+                    navController.navigate(Screen.CatalogBrowse.createRoute(CatalogBrowseStore.put(launch)))
                 },
                 onNavigateToFolderDetail = { collectionId, folderId ->
                     navController.navigate(Screen.FolderDetail.createRoute(collectionId, folderId))
@@ -1405,6 +1410,21 @@ private fun PlaybackNavHost(
                 onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
                     val heroBackdrop = HeroBackdropState.consumeAndClear()
                     navController.navigate(Screen.Detail.createRoute(itemId, itemType, addonBaseUrl, heroBackdropUrl = heroBackdrop))
+                },
+                onOpenFullList = { launch ->
+                    navController.navigate(Screen.CatalogBrowse.createRoute(CatalogBrowseStore.put(launch)))
+                },
+                onBack = { navController.popBackStack() }
+            )
+        }
+
+        composable(
+            route = Screen.CatalogBrowse.route,
+            arguments = listOf(navArgument("launchId") { type = NavType.StringType })
+        ) {
+            CatalogBrowseScreen(
+                onNavigateToDetail = { itemId, itemType, addonBaseUrl ->
+                    navController.navigate(Screen.Detail.createRoute(itemId, itemType, addonBaseUrl))
                 },
                 onBack = { navController.popBackStack() }
             )

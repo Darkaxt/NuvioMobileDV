@@ -13,7 +13,8 @@ data class MDBListMediaResponseDto(
     val keywords: List<Any?>? = null,
     val ids: Map<String, Any?>? = null,
     @Json(name = "imdb_id") val imdbId: String? = null,
-    val imdbid: String? = null
+    val imdbid: String? = null,
+    val certification: String? = null
 ) {
     fun resolvedImdbId(): String? = imdbId ?: imdbid ?: ids?.get("imdb") as? String
 

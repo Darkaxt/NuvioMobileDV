@@ -35,6 +35,9 @@ import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.data.repository.MDBListRepository
 import com.nuvio.tv.domain.model.MDBListSettings
 import com.nuvio.tv.domain.model.TmdbSettings
+import com.nuvio.tv.domain.model.hasLoadedTitles
+import com.nuvio.tv.domain.model.legacyKey
+import com.nuvio.tv.domain.model.rowOf
 import com.nuvio.tv.domain.repository.AddonRepository
 import com.nuvio.tv.domain.repository.CatalogRepository
 import com.nuvio.tv.domain.repository.LibraryRepository
@@ -898,6 +901,14 @@ class HomeViewModel @Inject constructor(
             updateCatalogRows()
         }
     }
+
+    /** A home row with real titles, or null while it is missing or still a placeholder. */
+    internal fun loadedCatalogRow(legacyKey: String): CatalogRow? =
+        _fullCatalogRows.value.firstOrNull { it.legacyKey() == legacyKey }?.takeIf(CatalogRow::hasLoadedTitles)
+
+    /** The row [item] was opened from: the focused one if it holds the item, else the first that does. */
+    internal fun catalogRowOf(item: MetaPreview, addonBaseUrl: String): CatalogRow? =
+        _fullCatalogRows.value.rowOf(item, addonBaseUrl, liveFocusedRowKey)
 
     /**
      * Called from the UI when a placeholder catalog row becomes visible.

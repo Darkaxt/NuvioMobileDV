@@ -112,3 +112,19 @@ fun CatalogRow.mergeCatalogPage(
         consecutiveDuplicatePages = duplicatePageCount
     )
 }
+
+fun CatalogRow.hasLoadedTitles(): Boolean =
+    items.isNotEmpty() && items.none { it.id.startsWith("__placeholder_") }
+
+/**
+ * The row that shows [item]: the focused one if it does, else one from the add-on the poster was
+ * opened with, else any. A combined tab names a single add-on for posters from several.
+ */
+fun List<CatalogRow>.rowOf(item: MetaPreview, addonBaseUrl: String, focusedKey: String?): CatalogRow? {
+    val candidates = filter { row ->
+        row.hasLoadedTitles() && row.items.any { it.id == item.id && it.apiType == item.apiType }
+    }
+    return candidates.firstOrNull { it.stableKey() == focusedKey || it.legacyKey() == focusedKey }
+        ?: candidates.firstOrNull { it.addonBaseUrl == addonBaseUrl }
+        ?: candidates.firstOrNull()
+}

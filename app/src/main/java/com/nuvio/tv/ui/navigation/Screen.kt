@@ -173,6 +173,11 @@ sealed class Screen(val route: String) {
         }
     }
 
+    /** A list as a full page with the filter bar; the list itself waits in CatalogBrowseStore. */
+    data object CatalogBrowse : Screen("catalog_browse/{launchId}") {
+        fun createRoute(launchId: Long): String = "catalog_browse/$launchId"
+    }
+
     data object Collections : Screen("collections")
 
     data object CollectionEditor : Screen("collection_editor?collectionId={collectionId}") {

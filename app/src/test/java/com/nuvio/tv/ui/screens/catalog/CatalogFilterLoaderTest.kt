@@ -1,0 +1,169 @@
+package com.nuvio.tv.ui.screens.catalog
+
+import com.nuvio.tv.domain.model.CATALOG_AUTO_LOAD_BUDGET
+import com.nuvio.tv.domain.model.CatalogFilter
+import com.nuvio.tv.domain.model.CatalogRow
+import com.nuvio.tv.domain.model.CatalogSort
+import com.nuvio.tv.domain.model.CatalogTitleFacts
+import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.PosterShape
+import com.nuvio.tv.domain.model.filterKey
+import java.io.IOException
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class CatalogFilterLoaderTest {
+    private var pages = 0
+    private var failsPages = false
+    private val factRequests = mutableListOf<Int>()
+    private var failsFacts = false
+
+    @Test
+    fun `pages load until the screen is full and again near the end`() = runTest {
+        val loader = loader()
+        loader.start(request(CatalogFilter(genre = "Rare")))
+        runCurrent()
+        assertEquals(40, loader.load.result.items.size)
+        assertFalse(loader.load.isLoading || loader.load.isPaused)
+
+        val before = loader.load.row.items.size
+        loader.checkMore()
+        runCurrent()
+        assertTrue(loader.load.row.items.size > before)
+        assertEquals(80, loader.load.result.items.size)
+    }
+
+    @Test
+    fun `a filter without matches pauses and goes on when asked`() = runTest {
+        val loader = loader()
+        loader.start(request(CatalogFilter(genre = "None")))
+        runCurrent()
+        assertTrue(loader.load.isPaused)
+        assertEquals(20 + CATALOG_AUTO_LOAD_BUDGET, loader.load.row.items.size)
+        loader.checkMore()
+        runCurrent()
+        assertEquals(20 + 2 * CATALOG_AUTO_LOAD_BUDGET, loader.load.row.items.size)
+    }
+
+    @Test
+    fun `a sort looks at the whole list`() = runTest {
+        val loader = loader(lastPage = 10)
+        loader.start(request(CatalogFilter(sort = CatalogSort.NEWEST)))
+        runCurrent()
+        assertTrue(loader.load.isComplete)
+        assertEquals("tt200", loader.load.result.items.first().id)
+    }
+
+    @Test
+    fun `a failed page is kept apart from the end of the list and can be retried`() = runTest {
+        failsPages = true
+        val loader = loader()
+        loader.start(request(CatalogFilter(genre = "Rare")))
+        runCurrent()
+        assertEquals(CatalogFilterFailure.PAGE, loader.load.failure)
+        assertFalse(loader.load.isComplete)
+        val requests = pages
+        loader.checkMore()
+        runCurrent()
+        assertEquals(requests, pages)
+
+        failsPages = false
+        loader.retry()
+        runCurrent()
+        assertNull(loader.load.failure)
+        // The request made meanwhile still counts: 40 more than the two titles shown then.
+        assertEquals(42, loader.load.result.items.size)
+    }
+
+    @Test
+    fun `scores are asked once per title and a failure stops`() = runTest {
+        failsFacts = true
+        val loader = loader(lastPage = 2)
+        val filter = CatalogFilter(scoreSource = "trakt", minScore = 80)
+        loader.start(request(filter))
+        runCurrent()
+        assertEquals(CatalogFilterFailure.SCORES, loader.load.failure)
+
+        failsFacts = false
+        factRequests.clear()
+        loader.retry()
+        runCurrent()
+        assertEquals(listOf(20, 20, 20), factRequests)
+        assertEquals(30, loader.load.result.items.size)
+        assertEquals(0, loader.load.result.missingDataCount)
+
+        loader.start(request(filter))
+        runCurrent()
+        assertEquals(3, factRequests.size)
+    }
+
+    @Test
+    fun `changing the filter forgets the pages of the previous one`() = runTest {
+        val loader = loader()
+        loader.start(request(CatalogFilter(genre = "None")))
+        runCurrent()
+        loader.start(request(CatalogFilter()))
+        runCurrent()
+        assertEquals(40, loader.load.row.items.size)
+        assertFalse(loader.load.isPaused)
+        loader.stop()
+        runCurrent()
+        assertNull(loader.state.value)
+    }
+
+    private val CatalogFilterLoader.load get() = requireNotNull(state.value)
+
+    private fun TestScope.loader(lastPage: Int = 1_000) = CatalogFilterLoader(
+        scope = backgroundScope,
+        loadPage = { row ->
+            pages++
+            if (failsPages) null else page(row.currentPage + 1, lastPage)
+        },
+        loadFacts = { items ->
+            factRequests += items.size
+            if (failsFacts) throw IOException("quota")
+            items.associate { it.filterKey to CatalogTitleFacts(mapOf("trakt" to if (it.id.last() in '0'..'4') 90 else 70)) }
+        }
+    )
+
+    private fun request(filter: CatalogFilter) =
+        CatalogFilterRequest(seed = page(0, 1_000), filter = filter, canLoadFacts = { true })
+
+    private fun page(index: Int, lastPage: Int) = CatalogRow(
+        addonId = "org.example",
+        addonName = "Example",
+        addonBaseUrl = "https://example.org",
+        catalogId = "list",
+        catalogName = "List",
+        type = ContentType.SERIES,
+        items = (index * 20 until index * 20 + 20).map { title(it) },
+        hasMore = index < lastPage,
+        currentPage = index,
+        supportsSkip = true,
+        skipStep = 20,
+        nextSkip = (index + 1) * 20
+    )
+
+    private fun title(number: Int) = MetaPreview(
+        id = "tt$number",
+        type = ContentType.SERIES,
+        name = "Title $number",
+        poster = null,
+        posterShape = PosterShape.POSTER,
+        background = null,
+        logo = null,
+        description = null,
+        releaseInfo = "${1900 + number / 20}",
+        imdbRating = 8f,
+        genres = if (number % 10 == 0) listOf("Rare") else emptyList()
+    )
+}

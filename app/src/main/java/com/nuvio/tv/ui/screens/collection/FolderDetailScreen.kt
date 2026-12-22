@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.collection
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 
+import com.nuvio.tv.ui.screens.catalog.CatalogBrowseLaunch
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import androidx.activity.compose.BackHandler
@@ -109,6 +110,7 @@ import kotlinx.coroutines.launch
 fun FolderDetailScreen(
     viewModel: FolderDetailViewModel = hiltViewModel(),
     onNavigateToDetail: (String, String, String) -> Unit,
+    onOpenFullList: (CatalogBrowseLaunch) -> Unit = {},
     onBack: () -> Unit
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -224,6 +226,9 @@ fun FolderDetailScreen(
         controller = viewModel.posterOptions,
         onNavigateToDetail = { id, type, addonBaseUrl ->
             onNavigateToDetail(id, type, addonBaseUrl)
+        },
+        fullListAction = { item, addonBaseUrl ->
+            viewModel.fullListOf(item, addonBaseUrl)?.let { launch -> { onOpenFullList(launch) } }
         }
     )
 }

@@ -38,6 +38,7 @@ import com.nuvio.tv.core.tracking.supportsMembershipFor
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.localizedMembershipTitle
 import com.nuvio.tv.domain.model.LibrarySourceMode
+import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.NuvioDialog
 
 @OptIn(ExperimentalTvMaterial3Api::class)
@@ -54,7 +55,8 @@ fun PosterOptionsDialog(
     onDismiss: () -> Unit,
     onDetails: () -> Unit,
     onToggleLibrary: () -> Unit,
-    onToggleWatched: () -> Unit
+    onToggleWatched: () -> Unit,
+    onOpenFullList: (() -> Unit)? = null
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
 
@@ -78,6 +80,19 @@ fun PosterOptionsDialog(
             )
         ) {
             Text(stringResource(R.string.cw_action_go_to_details))
+        }
+
+        if (onOpenFullList != null) {
+            Button(
+                onClick = onOpenFullList,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.colors(
+                    containerColor = NuvioTheme.colors.BackgroundCard,
+                    contentColor = NuvioTheme.colors.TextPrimary
+                )
+            ) {
+                Text(stringResource(R.string.catalog_open_full_list))
+            }
         }
 
         Button(
@@ -212,7 +227,9 @@ fun PosterListPickerDialog(
 fun PosterOptionsHost(
     state: PosterOptionsState,
     controller: PosterOptionsController,
-    onNavigateToDetail: (id: String, type: String, addonBaseUrl: String) -> Unit
+    onNavigateToDetail: (id: String, type: String, addonBaseUrl: String) -> Unit,
+    /** Opens the list a poster belongs to, or null when it has none. */
+    fullListAction: (MetaPreview, addonBaseUrl: String) -> (() -> Unit)? = { _, _ -> null }
 ) {
     val target = state.target
     if (target != null) {
@@ -230,6 +247,12 @@ fun PosterOptionsHost(
             isWatched = state.isWatched,
             isWatchedPending = state.isWatchedPending,
             onDismiss = { controller.dismiss() },
+            onOpenFullList = remember(target, state.addonBaseUrl) { fullListAction(target, state.addonBaseUrl) }?.let { open ->
+                {
+                    controller.dismiss()
+                    open()
+                }
+            },
             onDetails = {
                 onNavigateToDetail(target.id, target.apiType, state.addonBaseUrl)
                 controller.dismiss()
