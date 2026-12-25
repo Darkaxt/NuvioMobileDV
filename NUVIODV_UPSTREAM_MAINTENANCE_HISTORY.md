@@ -2,6 +2,18 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-22 RPDB posters by IMDb number, 1.1.0-nuviodv.43 (COMPLETE)
+
+RPDB matches some new TMDB titles to another show (the anime Red River got a Greek series' poster and
+score), so TMDB titles are asked for with their IMDb number first (#48; dabdccd0a, a7ee0b4b5). Same code as
+NuvioDesktopDV 63fe89856. The TV variant is #49. Version 1.1.0-nuviodv.43 / 12312.
+Host tests 3415, 0 failed, 14 skipped; 33 contract tests OK.
+Audited by fable at a7ee0b4b5: AUTHORIZE (Desktop findings fixed first; #50 filed as maintenance).
+Release run 51107812918 (attempt 2; attempt 1 failed only on #32) published normal Latest v1.1.0-nuviodv.43: arm64
+8ebb2ed4a1e20b82a37819c7548a31c21d16150032d3726b93f48b08d1d2aab6, armv7
+f36ff6a49c1c4c0390bb2d6ffb61832c0ff2ba3612fa663aaf3dc5f7e30a3da4; signer 1fb94424...57d571.
+No device test.
+
 ### 2026-12-22 catalog filter bar and upstream translations, 1.1.0-nuviodv.42 (COMPLETE)
 
 Filter and sort bar on catalog pages (fd6544843): genre, year range, age rating, minimum score by rating
