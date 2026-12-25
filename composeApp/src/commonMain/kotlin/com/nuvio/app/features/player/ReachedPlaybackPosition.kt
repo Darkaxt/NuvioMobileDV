@@ -26,15 +26,26 @@ internal class ReachedPlaybackPosition {
     private var reachedMs = 0L
     private var seekTargetMs: Long? = null
     private var hasRendered = false
+    private var carriedOver: Pair<Long, Long>? = null
+
+    /** Where the viewer is heading: a seek target on its way, else what played. Null before either. */
+    val headingMs: Long?
+        get() = seekTargetMs ?: reachedMs.takeIf { hasRendered }
 
     /** What to keep while a seek is on its way: never ahead of what played. */
     private val beforeArrivalMs: Long
         get() = seekTargetMs?.let { minOf(it, reachedMs) } ?: reachedMs
 
     fun onLoad(startMs: Long) {
-        reachedMs = startMs
-        seekTargetMs = null
+        reachedMs = carriedOver?.takeIf { (headingMs, _) -> headingMs == startMs }?.second ?: startMs
+        seekTargetMs = startMs.takeIf { it != reachedMs }
         hasRendered = false
+        carriedOver = null
+    }
+
+    /** Before another engine or source loads at [headingMs]: a seek target there is still not progress. */
+    fun carryOver() {
+        carriedOver = headingMs?.let { it to beforeArrivalMs }
     }
 
     fun onSeek(targetMs: Long) {
@@ -75,6 +86,8 @@ internal class ReachedPlaybackPosition {
     }
 
     private fun atEnd(reportedMs: Long, durationMs: Long): Long {
+        // The target of a seek that never showed can be all the engine reports at the end.
+        if (seekTargetMs?.let { it < durationMs - SEEK_TO_END_MS } == true) return minOf(reportedMs, beforeArrivalMs)
         val endMs = seekTargetMs?.takeIf { it >= durationMs - SEEK_TO_END_MS } ?: beforeArrivalMs
         val endedEarly = hasReachedPlaybackEnd(reportedMs, durationMs) && !hasReachedPlaybackEnd(endMs, durationMs)
         return if (endedEarly) endMs else reportedMs

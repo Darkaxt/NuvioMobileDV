@@ -3,6 +3,7 @@ package com.nuvio.app.features.player
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class ReachedPlaybackPositionTest {
@@ -75,6 +76,37 @@ class ReachedPlaybackPositionTest {
         assertEquals(seeking, reached.resolve(seeking))
         // The jump to the end of the file, before the engine reports the end.
         assertEquals(120_000L, reached.resolve(seeking.copy(positionMs = DURATION_MS)).positionMs)
+    }
+
+    @Test
+    fun aSeekWhoseTargetIsAllThatIsReportedEndsWhereItLastPlayed() {
+        reached.resolve(playing(120_000L))
+        reached.onSeek(300_000L)
+
+        assertEndsEarlyAt(120_000L, reported = 300_000L)
+    }
+
+    @Test
+    fun aSeekCarriedToTheNextLoadIsProgressOnlyOnceItShows() {
+        assertNull(reached.headingMs)
+        reached.resolve(playing(120_000L))
+        reached.onSeek(300_000L)
+        assertEquals(300_000L, reached.headingMs)
+
+        reached.carryOver()
+        reached.onLoad(300_000L)
+
+        val opening = PlayerPlaybackSnapshot(isLoading = true, positionMs = 300_000L, durationMs = DURATION_MS)
+        assertEquals(300_000L, reached.headingMs)
+        assertEquals(120_000L, reached.reached(reached.resolve(opening)).positionMs)
+        reached.resolve(playing(300_100L))
+        assertEquals(300_100L, reached.headingMs)
+
+        // Another start is another playback.
+        reached.carryOver()
+        reached.onLoad(0L)
+        assertNull(reached.headingMs)
+        assertEquals(0L, reached.reached(reached.resolve(opening)).positionMs)
     }
 
     private fun assertEndsEarlyAt(positionMs: Long, reported: Long = DURATION_MS) {

@@ -36,6 +36,12 @@ actual object RpdbSettingsStorage {
         preferences?.edit()?.putString(ProfileScopedKey.of(apiKeyKey), apiKey)?.apply()
     }
 
+    actual fun removeProfile(profileId: Int) {
+        preferences?.edit()?.apply {
+            listOf(enabledKey, apiKeyKey).forEach { remove(ProfileScopedKey.of(it, profileId)) }
+        }?.apply()
+    }
+
     actual fun exportToSyncPayload(): JsonObject = buildJsonObject {
         loadEnabled()?.let { put(enabledKey, encodeSyncBoolean(it)) }
     }

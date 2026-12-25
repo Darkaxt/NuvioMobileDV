@@ -9,5 +9,6 @@ internal expect object RpdbSettingsStorage {
     fun saveApiKey(apiKey: String)
     fun exportToSyncPayload(): JsonObject
     fun replaceFromSyncPayload(payload: JsonObject)
+    fun removeProfile(profileId: Int)
 }
 

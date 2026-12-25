@@ -49,6 +49,28 @@ class PlaylistAnsweredByFileTest {
     }
 
     @Test
+    fun aFileOfAnUnknownKindIsNotReadWholeEither() {
+        val avi = "RIFF".toByteArray()
+        val film = Upstream(size = 9_340_000_000L) { if (it < 4) avi[it.toInt()] else (it % 251).toByte() }
+        val source = HlsParameterSetInitDataSource(film) { film }
+
+        assertEquals(film.size, source.open(DataSpec(Uri.parse("https://example.test/mux/3/playlist.m3u8"))))
+        assertTrue("read ${film.served} bytes just to open", film.served < 64 * 1024)
+        assertArrayEquals(ByteArray(3_000) { film.at(it.toLong()) }, source.readBytes(3_000))
+    }
+
+    @Test
+    fun aPlaylistWithoutEndIsNotReadWhole() {
+        val start = "#EXTM3U\n".toByteArray()
+        val endless = Upstream(size = 9_340_000_000L) { if (it < start.size) start[it.toInt()] else '#'.code.toByte() }
+        val source = HlsParameterSetInitDataSource(endless) { endless }
+
+        assertEquals(endless.size, source.open(DataSpec(Uri.parse("https://example.test/mux/4/playlist.m3u8"))))
+        assertEquals(16L * 1024 * 1024, endless.served)
+        assertArrayEquals(ByteArray(3_000) { endless.at(it.toLong()) }, source.readBytes(3_000))
+    }
+
+    @Test
     fun aRealPlaylistStillArrivesWhole() {
         val text = ("#EXTM3U\n#EXT-X-VERSION:3\n" + "# line\n".repeat(400) + "#EXT-X-ENDLIST\n").toByteArray()
         val playlist = Upstream(text.size.toLong()) { text[it.toInt()] }

@@ -77,6 +77,7 @@ object TraktLibraryRepository {
     private var hasLoaded = false
     private val stateLock = SynchronizedObject()
     private val refreshMutex = Mutex()
+    private val membershipMutex = Mutex()
     private var refreshJob: Job? = null
     private var lastRefreshAtMs: Long = 0L
     private var refreshJobMode = RefreshMode.AUTOMATIC
@@ -185,17 +186,23 @@ object TraktLibraryRepository {
         refresh(RefreshMode.AUTOMATIC)
     }
 
-    private suspend fun preloadListTabs() {
+    internal suspend fun preloadListTabs() {
+        val profileId = ProfileRepository.activeProfileId
+        val generation = profileGeneration
         ensureLoaded()
         refreshMutex.withLock {
-            if (_uiState.value.listTabs.isNotEmpty()) return
+            if (!isCurrent(profileId, generation) || _uiState.value.listTabs.isNotEmpty()) return
 
             val headers = headers() ?: return
+            if (!isCurrent(profileId, generation)) return
             val tabs = fetchListTabs(headers).tabs
-            _uiState.value = _uiState.value.copy(
-                listTabs = tabs,
-                errorMessage = null,
-            )
+            synchronized(stateLock) {
+                if (!isCurrent(profileId, generation) || _uiState.value.listTabs.isNotEmpty()) return
+                _uiState.value = _uiState.value.copy(
+                    listTabs = tabs,
+                    errorMessage = null,
+                )
+            }
         }
     }
 
@@ -378,44 +385,72 @@ object TraktLibraryRepository {
             previousState
         }
 
+        val unconfirmed = desired.filter { (key, after) -> (current[key] == true) != after }.toMutableMap()
         try {
-            for ((key, after) in desired) {
-                if (!isCurrent(profileId, generation)) return
-                val before = current[key] == true
-                if (before == after) continue
-
-                if (key == WATCHLIST_KEY) {
-                    if (after) {
-                        addToWatchlist(headers, item)
-                    } else {
-                        removeFromWatchlist(headers, item)
-                    }
-                } else {
-                    val listId = key.removePrefix(PERSONAL_LIST_PREFIX)
-                    if (listId == key || listId.isBlank()) continue
-                    if (after) {
-                        addToPersonalList(headers, listId, item)
-                    } else {
-                        removeFromPersonalList(headers, listId, item)
-                    }
+            // One change at a time, so Trakt gets them in the order they were made.
+            membershipMutex.withLock {
+                for ((key, after) in unconfirmed.toMap()) {
+                    if (!isCurrent(profileId, generation)) return
+                    sendMembershipChange(headers, item, key, after)
+                    unconfirmed -= key
                 }
             }
         } catch (error: Throwable) {
             synchronized(stateLock) {
                 if (isCurrent(profileId, generation)) {
-                    _uiState.value = previousState.copy(
-                        isLoading = _uiState.value.isLoading,
-                        errorMessage = _uiState.value.errorMessage,
-                    )
+                    _uiState.value = undoMembershipChanges(_uiState.value, previousState, item, unconfirmed)
                 }
             }
+            // The failed request may still have reached Trakt.
+            if (isCurrent(profileId, generation)) TraktSyncRepository.refreshAsync(TrackingRefreshIntent.INVALIDATED)
             throw error
         } finally {
-            synchronized(stateLock) {
+            // With another change on its way, the state holds what Trakt has not confirmed yet.
+            val settledState = synchronized(stateLock) {
                 if (generation == profileGeneration) activeMutations.value -= 1
+                _uiState.value.takeIf { activeMutations.value == 0 && hasCompleteSnapshot }
+            }
+            if (settledState != null) persistSnapshot(profileId, generation, settledState)
+        }
+    }
+
+    private suspend fun sendMembershipChange(headers: Map<String, String>, item: LibraryItem, key: String, add: Boolean) {
+        if (key == WATCHLIST_KEY) {
+            if (add) addToWatchlist(headers, item) else removeFromWatchlist(headers, item)
+            return
+        }
+        val listId = key.removePrefix(PERSONAL_LIST_PREFIX)
+        if (listId == key || listId.isBlank()) return
+        if (add) addToPersonalList(headers, listId, item) else removeFromPersonalList(headers, listId, item)
+    }
+
+    /** [state] with only the [failed] changes of [item] taken back; other titles and lists stay as they are now. */
+    private fun undoMembershipChanges(
+        state: TraktLibraryUiState,
+        previous: TraktLibraryUiState,
+        item: LibraryItem,
+        failed: Map<String, Boolean>,
+    ): TraktLibraryUiState {
+        val itemKey = contentKey(item.id, item.type)
+        fun isItem(entry: LibraryItem) = itemKey in allContentKeys(entry)
+        val entriesByList = state.entriesByList.toMutableMap()
+        failed.forEach { (listKey, added) ->
+            val entries = entriesByList[listKey].orEmpty()
+            // A later change of the same title already decided otherwise.
+            if (entries.any(::isItem) != added) return@forEach
+            if (added) {
+                entriesByList[listKey] = entries.filterNot(::isItem)
+            } else {
+                val previousEntries = previous.entriesByList[listKey].orEmpty()
+                val index = previousEntries.indexOfFirst(::isItem)
+                if (index >= 0) {
+                    entriesByList[listKey] = entries.toMutableList()
+                        .apply { add(index.coerceAtMost(size), previousEntries[index]) }
+                }
             }
         }
-        if (hasCompleteSnapshot) persistSnapshot(profileId, generation, _uiState.value)
+        return rebuildUiState(state.listTabs, entriesByList)
+            .copy(isLoading = state.isLoading, errorMessage = state.errorMessage)
     }
 
     private fun applyOptimisticMembershipChanges(

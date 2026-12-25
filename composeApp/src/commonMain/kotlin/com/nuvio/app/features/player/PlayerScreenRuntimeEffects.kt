@@ -437,6 +437,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         }
 
         controller.seekTo(targetPositionMs)
+        reachedPosition.onSeek(targetPositionMs)
         initialSeekApplied = true
     }
 
@@ -573,7 +574,7 @@ private fun PlayerScreenRuntime.BindPlayerUiVisibilityEffects() {
     ) {
         ServerPlayback.onPlaybackSnapshot(
             url = activeSourceUrl,
-            positionMs = playbackSnapshot.positionMs,
+            positionMs = reachedSnapshot.positionMs,
             isPlaying = playbackSnapshot.isPlaying,
             isLoading = playbackSnapshot.isLoading,
             isEnded = playbackSnapshot.isEnded,
@@ -1136,7 +1137,6 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
     val failedUrl = activeSourceUrl
     if (credentialRefreshAttemptedSourceUrl == failedUrl) return false
     credentialRefreshAttemptedSourceUrl = failedUrl
-    val savedPositionMs = playbackSnapshot.positionMs.coerceAtLeast(0L)
     errorMessage = null
     credentialRefreshJob = scope.launch {
         val playback = ServerPlayback.fallback(failedUrl)
@@ -1145,11 +1145,10 @@ private fun PlayerScreenRuntime.retryServerSourceAfterError(message: String?): B
             controlsVisible = !playerControlsLocked
             return@launch
         }
+        keepPositionForReload()
         externalSubtitles = playback.subtitles
         activeSourceUrl = playback.url
         activeSourceHeaders = playback.headers
-        activeInitialPositionMs = savedPositionMs
-        activeInitialProgressFraction = null
     }
     return true
 }

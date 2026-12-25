@@ -2,6 +2,7 @@ package com.nuvio.app.features.debrid
 
 import android.app.Application
 import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
+import com.nuvio.app.features.profiles.ProfileRepository
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -37,6 +38,22 @@ class DebridSettingsSignOutTest {
         DebridSettingsRepository.clearLocalState()
 
         assertEquals("", DebridSettingsRepository.uiState.value.torboxApiKey)
+        assertEquals("", DebridSettingsRepository.snapshot().torboxApiKey)
+    }
+
+    @Test
+    fun aDeletedProfileLeavesNothingForTheNextOneWithItsNumber() {
+        val active = ProfileRepository.activeProfileId
+        val other = active + 1
+        val preferences = RuntimeEnvironment.getApplication()
+            .getSharedPreferences("nuvio_debrid_settings", android.content.Context.MODE_PRIVATE)
+        DebridSettingsStorage.saveTorboxApiKey("deleted account")
+        DebridSettingsStorage.savePendingDeviceAuthorization(DebridProviders.TORBOX_ID, "pending")
+        preferences.edit().putString("debrid_torbox_api_key_$other", "other account").commit()
+
+        DebridSettingsStorage.removeProfile(active)
+
+        assertEquals(mapOf<String, Any?>("debrid_torbox_api_key_$other" to "other account"), preferences.all)
         assertEquals("", DebridSettingsRepository.snapshot().torboxApiKey)
     }
 

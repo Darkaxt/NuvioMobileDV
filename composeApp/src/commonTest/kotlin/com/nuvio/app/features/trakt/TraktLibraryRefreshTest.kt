@@ -42,6 +42,7 @@ class TraktLibraryRefreshTest {
     private var watchlist = listOf("tt0000001")
     private var listDates = mapOf(7 to "a1", 8 to "b1")
     private var beforeResponse: suspend (String) -> Unit = {}
+    private var failedPath: String? = null
 
     @BeforeTest
     fun setUp() {
@@ -55,7 +56,8 @@ class TraktLibraryRefreshTest {
             val path = url.removePrefix("https://api.trakt.tv").substringBefore('?')
             synchronized(lock) { requests += "$method $path" }
             beforeResponse(path)
-            RawHttpResponse(status = 200, statusText = "OK", url = url, body = bodyFor(path), headers = emptyMap())
+            val status = if (path == failedPath) 500 else 200
+            RawHttpResponse(status = status, statusText = "", url = url, body = if (status == 200) bodyFor(path) else "", headers = emptyMap())
         }
         TraktLibraryRepository.onProfileChanged()
         runBlocking {
@@ -247,6 +249,90 @@ class TraktLibraryRefreshTest {
         assertTrue(TraktLibraryRepository.isInAnyList("tt0000003", "movie"))
     }
 
+    private suspend fun save(imdb: String, vararg lists: String) = TraktLibraryRepository.applyMembershipChanges(
+        item = movie(imdb),
+        changes = TraktMembershipChanges(lists.associateWith { true }),
+    )
+
+    private fun lists(imdb: String) =
+        TraktLibraryRepository.uiState.value.membershipByContent["movie:$imdb"].orEmpty()
+
+    @Test
+    fun aFailedSaveKeepsWhatAnotherOneSaved() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        failedPath = "/users/me/lists/7/items"
+        beforeResponse = { path ->
+            if (path == failedPath) {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        val stored = store.payload
+        val failing = async(Dispatchers.Default) { runCatching { save("tt0000008", "trakt:list:7") } }
+        withTimeout(5_000L) { entered.await() }
+        val saving = async(Dispatchers.Default) { save("tt0000009", "trakt:watchlist") }
+        waitUntil { lists("tt0000009").isNotEmpty() }
+        assertEquals(setOf("trakt:list:7", "trakt:list:8"), lists("tt0000008"))
+        assertEquals(stored, store.payload)
+
+        release.complete(Unit)
+
+        assertTrue(failing.await().isFailure)
+        saving.await()
+        assertEquals(setOf("trakt:list:8"), lists("tt0000008"))
+        assertEquals(setOf("trakt:watchlist"), lists("tt0000009"))
+        TraktLibraryRepository.onProfileChanged()
+        TraktLibraryRepository.ensureLoaded()
+        assertEquals(setOf("trakt:list:8"), lists("tt0000008"))
+        assertEquals(setOf("trakt:watchlist"), lists("tt0000009"))
+    }
+
+    @Test
+    fun aSecondListThatFailsLeavesTheFirstOneSaved() = runBlocking {
+        failedPath = "/users/me/lists/8/items"
+
+        assertTrue(runCatching { save("tt0000009", "trakt:list:7", "trakt:list:8") }.isFailure)
+
+        assertEquals(setOf("trakt:list:7"), lists("tt0000009"))
+    }
+
+    @Test
+    fun aRemovalThatFailsPutsTheTitleBack() = runBlocking {
+        failedPath = "/sync/watchlist/remove"
+        val before = TraktLibraryRepository.uiState.value
+
+        val removal = runCatching {
+            TraktLibraryRepository.applyMembershipChanges(
+                item = movie("tt0000001"),
+                changes = TraktMembershipChanges(mapOf("trakt:watchlist" to false)),
+            )
+        }
+
+        assertTrue(removal.isFailure)
+        assertEquals(before.entriesByList, TraktLibraryRepository.uiState.value.entriesByList)
+    }
+
+    @Test
+    fun listTabsOfThePreviousProfileAreNotShown() = runBlocking {
+        store.payload = null
+        TraktLibraryRepository.onProfileChanged()
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        beforeResponse = {
+            entered.complete(Unit)
+            release.await()
+        }
+        val preload = async(Dispatchers.Default) { TraktLibraryRepository.preloadListTabs() }
+        withTimeout(5_000L) { entered.await() }
+
+        TraktLibraryRepository.onProfileChanged()
+        release.complete(Unit)
+        preload.await()
+
+        assertEquals(emptyList(), TraktLibraryRepository.uiState.value.listTabs)
+    }
+
     private fun activities(watchlist: String, lists: String) = TraktSyncActivities(
         all = "$watchlist$lists",
         watchlistUpdatedAt = watchlist,
@@ -260,7 +346,7 @@ class TraktLibraryRefreshTest {
         }
         "/users/me/lists/7/items/movie" -> "[${movieJson("tt0000007")}]"
         "/users/me/lists/8/items/movie" -> "[${movieJson("tt0000008")}]"
-        "/sync/watchlist" -> """{"added":{"movies":1}}"""
+        "/sync/watchlist", "/users/me/lists/7/items", "/users/me/lists/8/items" -> """{"added":{"movies":1}}"""
         else -> "[]"
     }
 

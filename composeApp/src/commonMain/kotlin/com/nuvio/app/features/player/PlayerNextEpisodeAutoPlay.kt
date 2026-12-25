@@ -75,6 +75,24 @@ internal fun PlayerScreenRuntime.cancelNextEpisodeAutoPlay() {
     nextEpisodeAutoPlayCountdown = null
 }
 
+/**
+ * A source worth taking before the search is over: any the watched addon answered with, then another
+ * addon's from the same binge group.
+ */
+internal fun earlyNextEpisodeMatch(
+    groups: List<AddonStreamGroup>,
+    watchedAddonId: String?,
+    select: (List<StreamItem>) -> StreamItem?,
+    selectBingeGroup: (List<StreamItem>) -> StreamItem?,
+): StreamItem? {
+    val (watched, rest) = groups.partition { watchedAddonId != null && it.addonId == watchedAddonId }
+    val fromWatched = watched.takeIf { it.none(AddonStreamGroup::isLoading) }
+        ?.flatMap { it.streams }
+        ?.takeIf { it.isNotEmpty() }
+        ?.let(select)
+    return fromWatched ?: selectBingeGroup((watched + rest).flatMap { it.streams })
+}
+
 internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
     previousJob: Job?,
     nextEpisodeInfo: NextEpisodeInfo?,
@@ -290,7 +308,12 @@ internal fun CoroutineScope.launchPlayerNextEpisodeAutoPlay(
                 } else if (timeoutElapsed) {
                     tryFinalSelect(state.groups)?.let(::selectStream)
                 } else if (allStreams.isNotEmpty()) {
-                    val earlyMatch = tryBingeGroupOnly(allStreams)
+                    val earlyMatch = earlyNextEpisodeMatch(
+                        groups = state.groups,
+                        watchedAddonId = watchedAddonId,
+                        select = ::trySelectStream,
+                        selectBingeGroup = ::tryBingeGroupOnly,
+                    )
                     if (earlyMatch != null) {
                         selectStream(earlyMatch)
                     }

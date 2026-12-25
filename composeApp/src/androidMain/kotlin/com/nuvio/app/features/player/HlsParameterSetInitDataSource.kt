@@ -50,11 +50,11 @@ internal class HlsParameterSetInitDataSource(
         videoFileMimeType(head)?.let { mimeType ->
             if (videoFiles.size >= MAX_VIDEO_FILES) videoFiles.clear()
             videoFiles[dataSpec.uri.toString()] = mimeType
-            playlist = head
-            followedByUpstream = true
-            return length
+            return passThrough(head, length)
         }
-        val body = head + readAll(upstream)
+        if (!isPlaylistText(head)) return passThrough(head, length)
+        val body = head + readUpTo(MAX_PLAYLIST_BYTES - head.size, upstream)
+        if (body.size >= MAX_PLAYLIST_BYTES) return passThrough(body, length)
         val baseUri = (upstream.uri ?: dataSpec.uri).toString()
         // Healthy streams pay for this check too, so a slow segment host must not hold up the start.
         val rewritten = resultWithin(CHECK_TIMEOUT_MS) {
@@ -64,6 +64,13 @@ internal class HlsParameterSetInitDataSource(
         val served = rewritten?.toByteArray(Charsets.UTF_8) ?: body
         playlist = served
         return served.size.toLong()
+    }
+
+    /** Hands on what was already [read], then the rest as it comes. */
+    private fun passThrough(read: ByteArray, length: Long): Long {
+        playlist = read
+        followedByUpstream = true
+        return length
     }
 
     override fun read(buffer: ByteArray, offset: Int, length: Int): Int {
@@ -126,6 +133,11 @@ internal class HlsParameterSetInitDataSource(
         private const val SEGMENT_HEAD_STEP_BYTES = 4 * 1024
         private const val HEAD_BYTES = 512
         private const val MAX_VIDEO_FILES = 64
+        private const val MAX_PLAYLIST_BYTES = 16 * 1024 * 1024
+
+        /** The player refuses a playlist that does not start like this, so anything else need not be read. */
+        private fun isPlaylistText(head: ByteArray): Boolean =
+            head.toString(Charsets.UTF_8).removePrefix("\uFEFF").trimStart().startsWith("#EXTM3U")
 
         private fun isPlaylist(uri: Uri, headers: Map<String, List<String>>): Boolean {
             val path = uri.path.orEmpty().lowercase()
@@ -146,11 +158,11 @@ internal class HlsParameterSetInitDataSource(
             return head.copyOf(filled)
         }
 
-        private fun readAll(source: DataSource): ByteArray {
+        private fun readUpTo(limit: Int, source: DataSource): ByteArray {
             val out = ByteArrayOutputStream()
             val chunk = ByteArray(16 * 1024)
-            while (true) {
-                val read = source.read(chunk, 0, chunk.size)
+            while (out.size() < limit) {
+                val read = source.read(chunk, 0, minOf(chunk.size, limit - out.size()))
                 if (read == C.RESULT_END_OF_INPUT) break
                 out.write(chunk, 0, read)
             }

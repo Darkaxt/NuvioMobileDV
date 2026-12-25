@@ -386,6 +386,38 @@ class PlayerEngineSwitchTrackPreferenceTest {
         assertNull(runtime.pendingEngineSwitchTrackPreference)
     }
 
+    @Test
+    fun switchingBeforeAnythingPlayedKeepsTheResumeFraction() {
+        val runtime = failoverRuntime()
+        runtime.activeInitialProgressFraction = 0.4f
+        runtime.resetIdentityStateIfNeeded()
+        // The engine takes the start over before it opens the stream.
+        runtime.initialSeekApplied = true
+        runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(isLoading = true, durationMs = 1_200_000L))
+
+        assertTrue(runtime.maybeFailoverPlaybackEngine(null))
+
+        assertEquals(0.4f, runtime.activeInitialProgressFraction)
+        assertEquals(0L, runtime.activeInitialPositionMs)
+    }
+
+    @Test
+    fun switchingDuringASeekGoesOnToItsTargetWithoutCountingIt() {
+        val runtime = failoverRuntime()
+        runtime.resetIdentityStateIfNeeded()
+        val playing = PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, positionMs = 240_000L, durationMs = 1_200_000L)
+        runtime.updatePlaybackSnapshot(playing)
+        runtime.scheduleProgressSyncAfterSeek(600_000L)
+        runtime.updatePlaybackSnapshot(playing.copy(isLoading = true, positionMs = 600_000L))
+
+        assertTrue(runtime.maybeFailoverPlaybackEngine(null))
+        assertEquals(600_000L, runtime.activeInitialPositionMs)
+
+        runtime.updatePlaybackSnapshot(playing.copy(isLoading = true, positionMs = 600_000L))
+        assertEquals(240_000L, runtime.reachedSnapshot.positionMs)
+        assertEquals(600_000L, runtime.startedPositionMs?.takeIf { runtime.initialSeekApplied })
+    }
+
     private fun failoverRuntime(): PlayerScreenRuntime = runtime().apply {
         playerController = FakeController(playbackEngine = AndroidPlaybackEngine.ExoPlayer)
         playerSettingsUiState = playerSettingsUiState.copy(autoSwitchPlaybackEngineOnError = true)
