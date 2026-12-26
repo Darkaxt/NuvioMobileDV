@@ -1,0 +1,38 @@
+# Maintaining NuvioDV for phones and tablets
+
+How to test, release and merge upstream in this fork, and the traps found so far. Status and open work are in the issues. What each release contained is in `NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md` and `NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md`. The TV app is a separate code base on the `tv` branch (`NUVIODV_TV.md` there). Desktop has its own guide in Darkaxt/NuvioDesktopDV.
+
+## Test
+
+- `:composeApp:testAndroidHostTest -Pnuvio.android.distribution=full` (about 10 minutes). Without the property the `androidFullHostTest` sources, for the variant that ships, do not run. Expect 0 failed and 0 skipped.
+- Contracts: `python -m unittest discover -s .github/scripts -p "test_*.py"`.
+- A host test has no Android resources. A failure text built with `getString` in a background job shows up as `UncaughtExceptionsBeforeTest` in the next test class; make the text replaceable, as in `TraktLibraryRepository.loadFailedMessage`.
+- An expected failure inside `async` cancels `runBlocking`: wrap it in `runCatching` inside the `async`.
+- #32 is a flaky test in the release workflow. If only that one fails, run `gh run rerun <id>`.
+
+## Release
+
+1. The daily workflow "Sync NuvioDV with upstream" may already have merged and bumped the version. Fetch origin first and fast-forward. Never force-push.
+2. Get the audit's AUTHORIZE for the commit.
+3. Raise version and code in `iosApp/Configuration/Version.xcconfig`, commit and push. Before each commit, check that the staged diff adds no key.
+4. `gh workflow run nuviodv-android-release.yml -R Darkaxt/NuvioMobileDV --ref cmp-rewrite -f source_sha=<sha>` (15 to 25 minutes). It runs the full test suite too.
+5. Verify: the release is normal and Latest and targets the bump commit; both APKs (arm64-v8a and armeabi-v7a) match their digests; the log's "V2 Signer: certificate SHA-256" is `1fb94424753a90f993c678b6fa4322579253bb303f22c335db395a9e2557d571`.
+6. Record it below "## Requirements" in the maintenance spec and move the entry before it to the history file.
+
+## Merging upstream
+
+Keep these:
+
+- The `com.darkaxt.nuviodv` identity and the updater pointing at this repository.
+- Both patched libmpv AARs. A libmpv update must rebuild arm64 and armv7. The armv7 one must never be named `lib-*.aar`, or the wrapper classes are packaged twice.
+- The switch from ExoPlayer to libmpv when a video track is unsupported (`UnsupportedVideoTrack.kt`). Dolby Vision profile 5 is a black picture on ExoPlayer without it.
+- The per-title Animation toggle and Anime4K S/M. The shaders must sample `MAIN_raw`: under gpu-next on Adreno, `MAIN_texOff` passes fail to compile while the status still says Active. A vo_gpu harness does not show this; check in the app.
+- A LEANBACK_LAUNCHER entry for every launcher alias, in `androidApp/src/full/AndroidManifest.xml`. A contract test checks it.
+- RPDB lookups by IMDb number first (`features/rpdb/RpdbImdbIds.kt`), `features/trakt/TraktLibraryLedger.kt` and the catalog filter files. They are the same in the desktop app; change them together.
+- Trailers always play a source with sound: the adaptive pair, then progressive, then the HLS master.
+
+## On a device
+
+- Never put the debug APK on a device that has the released app.
+- `screencap` leaves out the video surface; use `screenrecord`.
+- Looping a Dolby Vision clip with ffmpeg needs `-strict unofficial` to keep dvcC.
