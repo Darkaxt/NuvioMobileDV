@@ -943,6 +943,15 @@ internal object AutomaticSubtitleSync {
                     return
                 }
 
+                // NuvioDV: a forced-only subtitle can fit a full dialogue track confidently at a
+                // wrong offset, so the forced and sparse tracks compete from the start.
+                val candidateReferenceTracks =
+                    if (forcedFallbackTracks.isNotEmpty() && isSparseTarget(loaded.cues, referenceTracks)) {
+                        (forcedFallbackTracks + referenceTracks).distinctBy { it.key }
+                    } else {
+                        referenceTracks
+                    }
+
                 val targetActivity = withContext(autoSyncCpuDispatcher) {
                     AutoSyncTimelineRetimer.prepareUnitActivity(loaded.cues)
                 }
@@ -950,7 +959,7 @@ internal object AutomaticSubtitleSync {
                 val preflightResult = if (targetActivity != null) {
                     withContext(autoSyncCpuDispatcher) {
                         AutoSyncDelayPreflight.evaluate(
-                            referenceTracks = referenceTracks,
+                            referenceTracks = candidateReferenceTracks,
                             target = loaded.cues,
                             referenceActivityCache = referenceActivityCache,
                             preparedTargetActivity = targetActivity,
@@ -968,7 +977,7 @@ internal object AutomaticSubtitleSync {
                 val rankedReferences = withContext(autoSyncCpuDispatcher) {
                     rankReferenceCandidates(
                         target = loaded.cues,
-                        referenceTracks = referenceTracks,
+                        referenceTracks = candidateReferenceTracks,
                         preferredReferenceKey = preflight?.referenceKey,
                     )
                 }
@@ -2149,6 +2158,23 @@ internal object AutomaticSubtitleSync {
             unflaggedSparseCandidate = unflaggedSparseCandidate,
             rankingScore = rankingScore,
         )
+    }
+
+    private fun isSparseTarget(
+        target: List<SubtitleSyncCue>,
+        referenceTracks: List<ReferenceTrack>,
+    ): Boolean {
+        if (target.size < MIN_FULL_DIALOGUE_CUES) return false
+        val spanMs = referenceSpanMs(target)
+        if (spanMs >= 60_000L) {
+            val density = target.size * 60_000.0 / spanMs.toDouble()
+            if (density < MIN_FULL_DIALOGUE_DENSITY_PER_MINUTE) return true
+        }
+        if (referenceTracks.isEmpty()) return false
+        val sizes = IntArray(referenceTracks.size) { referenceTracks[it].cues.size }
+        sizes.sort()
+        val medianRefSize = sizes[sizes.size / 2]
+        return medianRefSize >= target.size * 3
     }
 
     private fun orderReferenceProfiles(profiles: List<ReferenceProfile>): List<ReferenceProfile> =
