@@ -262,9 +262,16 @@ internal class BuiltInUsenetService(
             // Every indexer is searched at once unless the user chose priority fallback: then equal
             // priorities are searched together and lower ones only when nothing playable was found.
             val tiers = if (config.indexerFallback) enabled.groupBy { it.priority }.entries.sortedBy { it.key }.map { it.value } else listOf(enabled)
-            // A language rule with "Original" needs the title's original language, from the same lookup.
-            val needsOriginal = config.audioRules.needsOriginal(UsenetCriterion.AUDIO_LANGUAGE in config.effectivePriority) ||
-                config.subtitleRules.needsOriginal(UsenetCriterion.SUBTITLE_LANGUAGE in config.effectivePriority)
+            // A language rule with "Original" needs the title's original language, from the same lookup;
+            // so does any language rule once a release tags one of its tracks as the original.
+            val sortsAudio = UsenetCriterion.AUDIO_LANGUAGE in config.effectivePriority
+            val sortsSubtitles = UsenetCriterion.SUBTITLE_LANGUAGE in config.effectivePriority
+            val rulesNeedOriginal = config.audioRules.needsOriginal(sortsAudio) || config.subtitleRules.needsOriginal(sortsSubtitles)
+            val readsAudio = config.audioRules.readsTags(sortsAudio)
+            val readsSubtitles = config.subtitleRules.readsTags(sortsSubtitles)
+            fun needsOriginal(found: List<UsenetRelease>) = rulesNeedOriginal || found.any {
+                (readsAudio && "original" in it.audioTags) || (readsSubtitles && "original" in it.subtitleTags)
+            }
             for (tier in tiers) {
                 val results = Channel<Pair<UsenetIndexer, Result<List<UsenetRelease>>>>(Channel.UNLIMITED)
                 val jobs = tier.map { indexer ->
@@ -280,7 +287,7 @@ internal class BuiltInUsenetService(
                                 seriesChecked(indexer, found, titleMetadata.takeIf { it.isCompleted }?.await()
                                     ?: seriesFacts.value ?: titleLookup.takeIf { it.isCompleted }?.await())
                             }
-                            val original = if (needsOriginal) titleLookup.await()?.originalLanguage else null
+                            val original = if (needsOriginal(found)) titleLookup.await()?.originalLanguage else null
                             Result.success(if (original == null) found else found.map { it.copy(originalLanguage = original) })
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) { Result.failure(e) }

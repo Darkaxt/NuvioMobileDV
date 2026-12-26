@@ -37,7 +37,7 @@ internal interface MpvSpotAudioSyncHost {
 
     fun setSubtitleDelayMs(delayMs: Int) {}
 
-    suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String?
+    suspend fun writeSubtitleFile(fileName: String, content: String): String?
 }
 
 internal class SyncModelTimeMapping(private val model: SubtitleSyncModel) : SubtitleTimeMapping {
@@ -396,7 +396,7 @@ internal class MpvSpotAudioSyncFallback(
         }
         val name = if (original) "orig" else text.hashCode().toUInt().toString(16)
         return runCatching {
-            host.writeSubtitleFile(fileName = "$prefix$name.$extension", stalePrefix = prefix, content = text)
+            host.writeSubtitleFile(fileName = "$prefix$name.$extension", content = text)
         }.getOrNull()
     }
 

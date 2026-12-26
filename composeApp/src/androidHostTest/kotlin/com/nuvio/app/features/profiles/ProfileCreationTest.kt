@@ -159,6 +159,7 @@ class ProfileCreationTest {
                 override fun load() = """{"version":1,"listTabs":[{"key":"trakt:watchlist","title":"Watchlist","type":"WATCHLIST"}],"entriesByList":{}}"""
                     .takeIf { ProfileRepository.activeProfileId == 2 }
                 override fun save(payload: String) = Unit
+                override fun remove(profileId: Int) = Unit
             }
             val defaultLibrary = TraktLibraryRepository.storage
             TraktLibraryRepository.storage = library

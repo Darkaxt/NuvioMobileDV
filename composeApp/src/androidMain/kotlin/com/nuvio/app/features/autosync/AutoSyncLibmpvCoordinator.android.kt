@@ -80,12 +80,14 @@ internal fun rememberLibmpvAutoSyncCoordinator(
 }
 
 private class AndroidAutoSyncMpvPlatform(private val context: Context) : AutoSyncMpvPlatform {
-    override suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String? =
+    override suspend fun writeSubtitleFile(fileName: String, content: String): String? =
         withContext(Dispatchers.IO) {
             val cacheDir = File(context.cacheDir, "subtitles").also { it.mkdirs() }
             val file = File(cacheDir, fileName)
-            cacheDir.listFiles { candidate -> candidate.name.startsWith(stalePrefix) && candidate != file }
-                ?.forEach { it.delete() }
+            val oldest = System.currentTimeMillis() - LIBMPV_AUTOSYNC_FILE_MAX_AGE_MS
+            cacheDir.listFiles { candidate ->
+                candidate.name.startsWith(LIBMPV_AUTOSYNC_FILE_PREFIX) && candidate != file && candidate.lastModified() < oldest
+            }?.forEach { it.delete() }
             file.writeText(content, Charsets.UTF_8)
             file.absolutePath
         }

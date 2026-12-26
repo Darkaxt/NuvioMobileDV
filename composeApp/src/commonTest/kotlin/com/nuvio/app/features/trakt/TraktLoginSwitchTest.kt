@@ -1,0 +1,140 @@
+package com.nuvio.app.features.trakt
+
+import kotlin.test.AfterTest
+import kotlin.test.BeforeTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+
+/** Trakt's answers that arrive after the profile was switched. */
+class TraktLoginSwitchTest {
+    private val auth = TraktAuthRepository
+    private val defaultActive = auth.activeProfileId
+    private val defaultLoad = auth.loadPayload
+    private val defaultSave = auth.savePayload
+    private val defaultGet = auth.getText
+    private val defaultPost = auth.postJson
+    private val defaultCredentials = auth.credentialsConfigured
+    private val defaultText = auth.localizedString
+
+    private val payloads = mutableMapOf<Int, String>()
+    private lateinit var syncStore: MemoryTraktSyncStore
+
+    @BeforeTest
+    fun setUp() {
+        syncStore = resetTraktSyncRepository()
+        auth.loadPayload = { payloads[it] }
+        auth.savePayload = { profileId, payload -> payloads[profileId] = payload }
+        auth.credentialsConfigured = { true }
+        auth.localizedString = { "text" }
+        payloads[1] = login("alice")
+        payloads[2] = login("bob")
+        switchTo(1)
+    }
+
+    @AfterTest
+    fun tearDown() {
+        auth.loadPayload = { null }
+        auth.savePayload = { _, _ -> }
+        auth.clearLocalState()
+        auth.activeProfileId = defaultActive
+        auth.loadPayload = defaultLoad
+        auth.savePayload = defaultSave
+        auth.getText = defaultGet
+        auth.postJson = defaultPost
+        auth.credentialsConfigured = defaultCredentials
+        auth.localizedString = defaultText
+    }
+
+    @Test
+    fun `settings that arrive after a switch name only the profile that asked`() = runBlocking {
+        auth.getText = { _, headers ->
+            assertEquals("Bearer alice-token", headers["Authorization"])
+            switchTo(2)
+            """{"user":{"username":"Alice","ids":{"slug":"alice-new"}}}"""
+        }
+
+        auth.refreshUserSettings(1)
+
+        assertEquals("bob", auth.uiState.value.username)
+        assertEquals("bob", stored(2).userSlug)
+        assertEquals("alice-new", stored(1).userSlug)
+        assertEquals("alice-token", stored(1).accessToken)
+    }
+
+    @Test
+    fun `a disconnect that ends after a switch leaves the other profile signed in`() = runBlocking {
+        syncStore.seed(syncedSnapshot(shows = listOf(truthBeTold)), profileId = 2)
+        auth.postJson = { url, _ ->
+            assertTrue(url.endsWith("/oauth/revoke"))
+            assertFalse(stored(1).isAuthenticated)
+            syncStore.profile = 2
+            switchTo(2)
+            "{}"
+        }
+
+        auth.disconnect(1)
+
+        assertTrue(auth.isAuthenticated.value)
+        assertFalse(auth.uiState.value.isLoading)
+        assertNull(auth.uiState.value.statusMessage)
+        assertTrue(stored(2).isAuthenticated)
+        assertTrue(syncStore.payloads.containsKey(2))
+    }
+
+    @Test
+    fun `a sign-in that ends after a switch belongs to the profile that started it`() = runBlocking {
+        payloads[1] = traktTestJson.encodeToString(TraktAuthState(pendingAuthorizationState = "attempt"))
+        switchTo(1)
+        auth.postJson = { _, _ ->
+            switchTo(2)
+            """{"access_token":"carol-token","refresh_token":"r","token_type":"bearer","expires_in":86400,"created_at":4000000000}"""
+        }
+        auth.getText = { _, headers ->
+            assertEquals("Bearer carol-token", headers["Authorization"])
+            """{"user":{"username":"carol","ids":{"slug":"carol"}}}"""
+        }
+
+        auth.exchangeAuthorizationCode("code", 1, "attempt")
+
+        assertEquals("bob", auth.uiState.value.username)
+        assertEquals("bob-token", stored(2).accessToken)
+        assertEquals("carol-token", stored(1).accessToken)
+        assertEquals("carol", stored(1).userSlug)
+    }
+
+    @Test
+    fun `a job gets no headers once another sign-in took the place of its own`() = runBlocking {
+        val alice = assertNotNull(auth.currentLogin())
+        assertEquals("Bearer alice-token", withContext(alice) { auth.authorizedHeaders() }?.get("Authorization"))
+
+        switchTo(2)
+
+        assertNull(withContext(alice) { auth.authorizedHeaders() })
+        assertEquals("Bearer bob-token", auth.authorizedHeaders()?.get("Authorization"))
+    }
+
+    private fun switchTo(profileId: Int) {
+        auth.activeProfileId = { profileId }
+        auth.onProfileChanged(profileId)
+    }
+
+    private fun stored(profileId: Int) = traktTestJson.decodeFromString<TraktAuthState>(payloads.getValue(profileId))
+
+    /** As stored by a version that did not tell sign-ins apart: no login id. */
+    private fun login(name: String) = traktTestJson.encodeToString(
+        TraktAuthState(
+            accessToken = "$name-token",
+            refreshToken = "$name-refresh",
+            createdAt = 4_000_000_000L,
+            expiresIn = 86_400,
+            username = name,
+            userSlug = name,
+        ),
+    )
+}

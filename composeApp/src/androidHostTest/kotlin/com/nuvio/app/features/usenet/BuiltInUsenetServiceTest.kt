@@ -561,6 +561,19 @@ class BuiltInUsenetServiceTest {
         assertEquals(1, metadata.titleLookups)
     }
 
+    @Test fun `an explicit language rule finds a release that calls that language the original`() = runTest {
+        val indexer = UsenetIndexer(id = "one", name = "One", apiUrl = "https://one.test/api")
+        val config = UsenetSourceConfiguration(enabled = true, providers = listOf(provider), indexers = listOf(indexer),
+            audioLanguageFilters = UsenetFilterRules(required = listOf("fr")))
+        val client = mockk<NewznabClient>()
+        coEvery { client.capabilities(indexer) } returns NewznabCapabilities()
+        coEvery { client.search(indexer, any(), any(), any()) } returns listOf(
+            release(indexer, "Movie.2020.1080p").copy(audioLanguages = setOf("original")), release(indexer, "Movie.2020.English"))
+        val metadata = FakeMetadata(title = { UsenetTitleMetadata(tmdbId = "10", title = "Movie", originalLanguage = "fr") })
+        val found = BuiltInUsenetService(client, metadata).search(config, "movie", "tt1", null, null).toList().lastGroup().streams
+        assertEquals(listOf("Movie.2020.1080p"), found.map { it.title })
+    }
+
     @Test fun `each result is labelled by its indexer unless Usenet has its own name`() = runTest {
         val first = UsenetIndexer(id = "a", name = "A", apiUrl = "https://a.test/api", priority = 1)
         val backup = UsenetIndexer(id = "c", name = "C", apiUrl = "https://c.test/api", priority = 2)

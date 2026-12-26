@@ -22,6 +22,9 @@ data class UsenetFilterRules(
     fun needsOriginal(sortActive: Boolean) = "original" in required || "original" in excluded ||
         "original" in included || (sortActive && "original" in preferred)
 
+    /** Whether these rules read a release's own tags, one of which may say "original". */
+    internal fun readsTags(sortActive: Boolean) = filters || included.isNotEmpty() || (sortActive && preferred.isNotEmpty())
+
     private fun matches(tags: Set<String>, choice: String, language: Boolean, originalLanguage: String?) =
         if (language) tags.any { languageMatches(it, choice, originalLanguage) } else choice in tags
 

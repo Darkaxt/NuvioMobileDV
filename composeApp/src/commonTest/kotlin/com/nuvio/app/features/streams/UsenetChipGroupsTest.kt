@@ -18,7 +18,15 @@ class UsenetChipGroupsTest {
         val state = StreamsUiState(groups = groups, selectedFilter = "$BUILT_IN_USENET_GROUP_ID:A")
         assertEquals(listOf("1", "3"), state.filteredGroups.single().streams.map { it.title })
         assertEquals(listOf(addon, usenet), StreamsUiState(groups = groups).filteredGroups)
-        assertEquals(emptyList(), StreamsUiState(groups = groups, selectedFilter = BUILT_IN_USENET_GROUP_ID).filteredGroups)
+    }
+
+    @Test fun `Usenet chosen before its results came stays chosen when they split by label`() {
+        val usenet = AddonStreamGroup(BUILT_IN_USENET_GROUP_NAME, BUILT_IN_USENET_GROUP_ID,
+            listOf(result("1", "A"), result("2", "C")), isLoading = true)
+        val groups = listOf(addon, usenet)
+        assertEquals(listOf("addon", BUILT_IN_USENET_GROUP_ID), groups.chipGroups(BUILT_IN_USENET_GROUP_ID).map { it.addonId })
+        val state = StreamsUiState(groups = groups, selectedFilter = BUILT_IN_USENET_GROUP_ID)
+        assertEquals(listOf("1", "2"), state.filteredGroups.single().streams.map { it.title })
     }
 
     @Test fun `with its own name, or before results, Usenet is one chip under its shown name`() {

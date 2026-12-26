@@ -47,8 +47,8 @@ internal fun createIosAudioSyncFallback(
             bridge.setSubtitleDelayMs(delayMs)
         }
 
-        override suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String? =
-            IosAutoSyncMpvPlatform.writeSubtitleFile(fileName, stalePrefix, content)
+        override suspend fun writeSubtitleFile(fileName: String, content: String): String? =
+            IosAutoSyncMpvPlatform.writeSubtitleFile(fileName, content)
     }
     return MpvSpotAudioSyncFallback(
         scope = scope,

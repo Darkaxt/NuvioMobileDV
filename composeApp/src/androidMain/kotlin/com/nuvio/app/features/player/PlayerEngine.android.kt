@@ -1274,6 +1274,7 @@ private fun ExoPlayerSurface(
                         val headers = externalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty()
                         if (sidecarController.startLibassAddonSubtitle(url = url, headers = headers)) {
                             attachedAddonSubtitleConfig = null
+                            selectedExternalSubtitleMimeType = PlayerSubtitleUtils.mimeTypeFromUrl(url)
                             exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                                 .buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -1291,6 +1292,7 @@ private fun ExoPlayerSurface(
                         )
                         if (attached) {
                             attachedAddonSubtitleConfig = null
+                            selectedExternalSubtitleMimeType = PlayerSubtitleUtils.mimeTypeFromUrl(url)
                             exoPlayer.trackSelectionParameters = exoPlayer.trackSelectionParameters
                                 .buildUpon()
                                 .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
@@ -2496,8 +2498,8 @@ private class NuvioLibmpvView(
 
     /**
      * True when this local file is an earlier synced copy of the same subtitle as [path]: copies are
-     * named `<per-subtitle prefix>_<content hash>.<ext>` in one directory, and a new copy deletes the
-     * earlier ones, so a selection still naming one must follow the new copy.
+     * named `<per-subtitle prefix>_<content hash>.<ext>` in one directory, and a selection still
+     * naming an earlier one must follow the new copy.
      */
     private fun String.isEarlierCopyOf(path: String): Boolean =
         this != path && startsWith('/') &&

@@ -1,10 +1,12 @@
 package com.nuvio.app.features.trakt
 
+import com.nuvio.app.features.profiles.ProfileRepository
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class TraktLibraryPersistenceTest {
@@ -16,6 +18,10 @@ class TraktLibraryPersistenceTest {
         override fun save(payload: String) {
             saves += payload
             this.payload = payload
+        }
+
+        override fun remove(profileId: Int) {
+            payload = null
         }
     }
 
@@ -70,9 +76,9 @@ class TraktLibraryPersistenceTest {
         store.payload = payload(version = 1)
         TraktLibraryRepository.onProfileChanged()
 
-        TraktLibraryRepository.clearCurrentProfile()
+        TraktLibraryRepository.clearProfile(ProfileRepository.activeProfileId)
 
-        assertEquals("", store.payload)
+        assertNull(store.payload)
         assertTrue(TraktLibraryRepository.uiState.value.listTabs.isEmpty())
         assertFalse(TraktLibraryRepository.isInAnyList("tt0903747", "series"))
     }

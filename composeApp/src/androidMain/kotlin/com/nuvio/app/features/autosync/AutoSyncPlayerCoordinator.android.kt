@@ -19,6 +19,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -448,6 +449,8 @@ internal class AutoSyncPlayerCoordinator(
         job = scope.launch {
             var activeLibassUrl = url
             var switchedToSidecar = false
+            // The synced subtitle on screen; null while it is still the original.
+            var shown: PreparedMobileLibassCommit? = null
             var delayResetDone = false
             var lastMarkedState: Pair<String, AutoSyncState>? = url to AutoSyncState.IN_PROGRESS
             fun markStatusIfChanged(targetUrl: String, state: AutoSyncState) {
@@ -511,12 +514,10 @@ internal class AutoSyncPlayerCoordinator(
                                     },
                                     onCommitted = { if (external) sidecar.cancelLibassAddonSubtitleLoad() },
                                 )
-                                if (!committed || !isOwnerValid()) return@AutoSyncProgressiveSession false
-                                true
+                                if (committed) shown = prepared
+                                committed && isOwnerValid()
                             } else {
-                                val previousUrl = activeLibassUrl
-                                val wasSidecar = switchedToSidecar
-                                if (wasSidecar) {
+                                if (switchedToSidecar) {
                                     sidecar.stopSidecarAddonSubtitle(clearView = true)
                                 }
                                 AutoSyncLibassSubtitles.remember(assHandler, trackId, prepared.retimedText)
@@ -524,20 +525,20 @@ internal class AutoSyncPlayerCoordinator(
                                 lastMarkedState = null
                                 val external = sidecar.isLibassExternalActive(prepared.url)
                                 val attachment = sidecar.libassAttachmentCount
-                                // NuvioDV: the run stopped after switching to an alternative (a manual delay
-                                // change, for example). Its raw load would play unsynced while the earlier pick
-                                // stays selected: put that back, unless a newer selection replaced this exact
-                                // attachment or the player is gone.
-                                fun undoSpeculativeAttachment() {
+                                // NuvioDV: the run stopped, or the write failed, after switching away from what
+                                // was shown (a manual delay change, for example). The raw load would play
+                                // unsynced while the earlier pick stays selected: put that back as it was
+                                // shown, unless a newer selection replaced this exact attachment or the
+                                // player is gone.
+                                suspend fun undoSpeculativeAttachment() {
                                     if (!disposed &&
                                         external &&
-                                        prepared.url != url &&
                                         sidecar.libassAttachmentCount == attachment &&
                                         sidecar.isLibassExternalActive(prepared.url)
                                     ) {
-                                        activeLibassUrl = if (wasSidecar) url else previousUrl
-                                        switchedToSidecar = false
-                                        attach(activeLibassUrl)
+                                        switchedToSidecar = shown is PreparedMobileLibassCommit.SidecarFallback
+                                        activeLibassUrl = (shown as? PreparedMobileLibassCommit.Ass)?.url ?: url
+                                        withContext(NonCancellable) { putBack(shown, url, assHandler, attach) }
                                     }
                                 }
                                 if (external) {
@@ -565,6 +566,7 @@ internal class AutoSyncPlayerCoordinator(
                                 }
                                 activeLibassUrl = prepared.url
                                 switchedToSidecar = false
+                                shown = prepared
                                 true
                             }
                         }
@@ -576,18 +578,16 @@ internal class AutoSyncPlayerCoordinator(
                                     expectedCurrentUrl = expectedKey.url,
                                     expectedGeneration = expectedGen,
                                     prepared = prepared.sidecar,
-                                )
+                                ).also { if (it) shown = prepared }
                             } else {
                                 val startedSidecar = sidecar.startPreparedSidecarSubtitle(
                                     newUrl = prepared.sidecar.url,
                                     cues = prepared.sidecar.retimedCues,
                                 )
                                 if (!startedSidecar) return@AutoSyncProgressiveSession false
-                                player.trackSelectionParameters = player.trackSelectionParameters
-                                    .buildUpon()
-                                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
-                                    .build()
+                                disableTextTracks()
                                 switchedToSidecar = true
+                                shown = prepared
                                 true
                             }
                         }
@@ -688,5 +688,47 @@ internal class AutoSyncPlayerCoordinator(
         }.also { activeJob ->
             activeJob.invokeOnCompletion { AutoSyncSyncedSubtitle.end(activeInProgressRun) }
         }
+    }
+
+    /** Shows [shown], or the original at [originalUrl], again after a switch away from it came to nothing. */
+    private suspend fun putBack(
+        shown: PreparedMobileLibassCommit?,
+        originalUrl: String,
+        assHandler: AssHandler,
+        attach: (String) -> Unit,
+    ) {
+        when (shown) {
+            null -> attach(originalUrl)
+            is PreparedMobileLibassCommit.Ass -> {
+                val trackId = addonSubtitleTrackId(shown.url)
+                AutoSyncLibassSubtitles.remember(assHandler, trackId, shown.retimedText)
+                attach(shown.url)
+                if (!sidecar.isLibassExternalActive(shown.url)) return
+                val attachment = sidecar.libassAttachmentCount
+                AutoSyncLibassSubtitles.apply(
+                    assHandler = assHandler,
+                    trackId = trackId,
+                    retimedText = shown.retimedText,
+                    preferExternalTrack = true,
+                    shouldCommit = {
+                        !disposed &&
+                            sidecar.libassAttachmentCount == attachment &&
+                            sidecar.isLibassExternalActive(shown.url)
+                    },
+                    onCommitted = { sidecar.cancelLibassAddonSubtitleLoad() },
+                )
+            }
+            is PreparedMobileLibassCommit.SidecarFallback -> {
+                if (!sidecar.startPreparedSidecarSubtitle(shown.sidecar.url, shown.sidecar.retimedCues)) return
+                onMimeTypeSelected(PlayerSubtitleUtils.mimeTypeFromUrl(shown.sidecar.url))
+                disableTextTracks()
+            }
+        }
+    }
+
+    private fun disableTextTracks() {
+        player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+            .build()
     }
 }

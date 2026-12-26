@@ -29,6 +29,10 @@ class TraktLibraryRefreshTest {
         override fun save(payload: String) {
             this.payload = payload
         }
+
+        override fun remove(profileId: Int) {
+            payload = null
+        }
     }
 
     private val defaultHttp = TraktLibraryRepository.http

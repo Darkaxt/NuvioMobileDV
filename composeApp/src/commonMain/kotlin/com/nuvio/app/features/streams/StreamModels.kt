@@ -343,12 +343,13 @@ data class AddonStreamGroup(
 /**
  * The groups the source chips offer: built-in Usenet's results split by their labels, one chip per
  * indexer unless the settings give Usenet one name. The list of all results keeps its group whole,
- * in the search's order.
+ * in the search's order, and so does Usenet's one chip while it is the [selectedFilter], as one
+ * chosen before the first results named their indexers.
  */
-fun List<AddonStreamGroup>.chipGroups(): List<AddonStreamGroup> = flatMap { group ->
+fun List<AddonStreamGroup>.chipGroups(selectedFilter: String? = null): List<AddonStreamGroup> = flatMap { group ->
     if (group.addonId != BUILT_IN_USENET_GROUP_ID) return@flatMap listOf(group)
     val labelled = group.streams.groupBy { it.usenetLabel }
-    if (group.streams.isEmpty() || null in labelled.keys) {
+    if (group.streams.isEmpty() || null in labelled.keys || selectedFilter == group.addonId) {
         return@flatMap listOf(group.copy(addonName = group.displayName ?: group.addonName))
     }
     labelled.map { (label, streams) ->
@@ -380,7 +381,7 @@ data class StreamsUiState(
 ) {
     val filteredGroups: List<AddonStreamGroup>
         get() = if (selectedFilter == null) groups
-                else groups.chipGroups().filter { it.addonId == selectedFilter }
+                else groups.chipGroups(selectedFilter).filter { it.addonId == selectedFilter }
 
     val allStreams: List<StreamItem>
         get() = filteredGroups.flatMap { it.streams }

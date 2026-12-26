@@ -178,6 +178,33 @@ class TraktSyncRepositoryTest {
     }
 
     @Test
+    fun `a limit of an unnamed sign-in does not pass to the next one in the same profile`() = runBlocking {
+        val store = resetTraktSyncRepository(remote) { now }
+        remote.failure = TraktActivityRateLimit(429, 120_000L)
+        TraktSyncRepository.refresh(TrackingRefreshIntent.INVALIDATED)
+
+        remote.failure = null
+        store.loginId = "next"
+        store.account = "bob"
+        TraktSyncRepository.refresh(TrackingRefreshIntent.USER_INITIATED)
+        assertEquals(2, remote.activitiesCalls)
+    }
+
+    @Test
+    fun `clearing a profile that is no longer active keeps what is shown`() = runBlocking {
+        val store = resetTraktSyncRepository(remote) { now }
+        store.seed(syncedSnapshot(shows = listOf(truthBeTold)), profileId = 1)
+        store.profile = 2
+        TraktSyncRepository.refresh(TrackingRefreshIntent.INVALIDATED)
+
+        TraktSyncRepository.clearProfile(1)
+
+        assertNull(store.payloads[1])
+        assertTrue(store.payloads.containsKey(2))
+        assertTrue(TraktSyncRepository.state.value.snapshot.isInitialized)
+    }
+
+    @Test
     fun `a response after a profile switch limits only the requesting account`() = runBlocking {
         lateinit var store: MemoryTraktSyncStore
         val switchingRemote = object : FakeTraktSyncRemote() {
@@ -268,7 +295,7 @@ class TraktSyncRepositoryTest {
         val store = resetTraktSyncRepository(remote) { now }
         TraktSyncRepository.refresh(TrackingRefreshIntent.INVALIDATED)
 
-        TraktSyncRepository.clearCurrentProfile()
+        TraktSyncRepository.clearProfile(1)
 
         assertNull(store.payloads[1])
         assertFalse(TraktSyncRepository.state.value.snapshot.isInitialized)

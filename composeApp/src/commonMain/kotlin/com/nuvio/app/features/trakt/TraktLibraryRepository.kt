@@ -150,8 +150,12 @@ object TraktLibraryRepository {
         resetMemory(clearStorage = true)
     }
 
-    fun clearCurrentProfile() {
-        resetMemory(clearStorage = true, loaded = true)
+    /** Drops what is stored for [profileId], and what is shown when it is the active one. */
+    fun clearProfile(profileId: Int) {
+        synchronized(stateLock) {
+            storage.remove(profileId)
+            if (profileId == ProfileRepository.activeProfileId) resetMemory(loaded = true)
+        }
     }
 
     private fun resetMemory(clearStorage: Boolean = false, loaded: Boolean = false) {
@@ -1000,6 +1004,7 @@ object TraktLibraryRepository {
 internal interface TraktLibraryPayloadStore {
     fun load(): String?
     fun save(payload: String)
+    fun remove(profileId: Int)
 }
 
 private object PlatformTraktLibraryPayloadStore : TraktLibraryPayloadStore {
@@ -1008,6 +1013,8 @@ private object PlatformTraktLibraryPayloadStore : TraktLibraryPayloadStore {
     override fun save(payload: String) {
         TraktLibraryStorage.savePayload(payload)
     }
+
+    override fun remove(profileId: Int) = TraktLibraryStorage.removeProfile(profileId)
 }
 
 private object TraktLibraryProfileStore : TrackingProfileStore {

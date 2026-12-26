@@ -13,15 +13,19 @@ import kotlinx.coroutines.withContext
 
 /** File name prefix of the retimed subtitle copies that mpv players load. */
 internal const val LIBMPV_AUTOSYNC_FILE_PREFIX = "autosync_"
+
+/** mpv opens a synced copy again whenever it reopens the video, so one is only deleted at this age. */
+internal const val LIBMPV_AUTOSYNC_FILE_MAX_AGE_MS = 24 * 60 * 60_000L
 private const val SHARED_PROVIDER_GRACE_BUDGET_MS = 10_000L
 
 /** What an mpv player needs from its platform to apply AutoSync results. */
 internal interface AutoSyncMpvPlatform {
     /**
-     * Writes [content] to the subtitle cache as [fileName], deletes the other files whose names
-     * start with [stalePrefix], and returns the written file's path, or null when it cannot be written.
+     * Writes [content] to the subtitle cache as [fileName] and returns the written file's path, or
+     * null when it cannot be written. Earlier synced copies stay, as mpv may still use one, until
+     * they are older than [LIBMPV_AUTOSYNC_FILE_MAX_AGE_MS].
      */
-    suspend fun writeSubtitleFile(fileName: String, stalePrefix: String, content: String): String?
+    suspend fun writeSubtitleFile(fileName: String, content: String): String?
 }
 
 /** Optional audio-based fallback when embedded AutoSync keeps the subtitle's original timing. */
@@ -317,7 +321,6 @@ internal class AutoSyncMpvCoordinator(
         }
         return platform.writeSubtitleFile(
             fileName = "$prefix${retimed.hashCode().toHexString()}.$extension",
-            stalePrefix = prefix,
             content = retimed,
         )
     }

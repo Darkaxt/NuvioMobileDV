@@ -10,20 +10,18 @@ internal const val TRAKT_ERROR_RETRY_INTERVAL_MS = 60_000L
 
 // Accessed under the sync repository's refresh gate. Profile reloads must keep server deadlines.
 internal class TraktActivityLimits(private val timeSource: TimeSource = TimeSource.Monotonic) {
-    private class Limit(val profileId: Int, var account: String?, val until: TimeMark)
+    private class Limit(val loginId: String, var account: String?, val until: TimeMark)
     private val limits = mutableListOf<Limit>()
 
-    fun record(profileId: Int, account: String?, retryAfterMs: Long) {
-        limits += Limit(profileId, account, timeSource.markNow() + retryAfterMs.milliseconds)
+    fun record(login: TraktLogin, retryAfterMs: Long) {
+        limits += Limit(login.id, login.account, timeSource.markNow() + retryAfterMs.milliseconds)
     }
 
-    fun isLimited(profileId: Int, account: String?): Boolean {
+    /** A limit follows the sign-in that got it, and its account to other profiles once Trakt named it. */
+    fun isLimited(login: TraktLogin): Boolean {
         limits.removeAll { it.until.hasPassedNow() }
-        if (account == null) return limits.any { it.profileId == profileId }
-
-        // Login can save tokens before the account name is available.
-        limits.firstOrNull { it.profileId == profileId && it.account == null }?.account = account
-        return limits.any { it.account == account }
+        limits.forEach { if (it.loginId == login.id && it.account == null) it.account = login.account }
+        return limits.any { it.loginId == login.id || (login.account != null && it.account == login.account) }
     }
 }
 
