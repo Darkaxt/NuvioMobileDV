@@ -72,6 +72,7 @@ internal fun PlayerDestination(
         torrentFilename = launch.torrentFilename,
         torrentTrackers = launch.torrentTrackers,
         initialPositionMs = launch.initialPositionMs,
+        initialReachedPositionMs = launch.initialReachedPositionMs,
         initialProgressFraction = launch.initialProgressFraction,
         contentLanguage = launch.contentLanguage,
         subtitleExtras = launch.subtitleExtras,

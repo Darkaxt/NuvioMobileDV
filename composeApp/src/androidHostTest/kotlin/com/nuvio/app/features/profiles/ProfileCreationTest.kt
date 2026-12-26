@@ -11,6 +11,10 @@ import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.ServerConfigurationStorage
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.player.PlayerSettingsStorage
+import com.nuvio.app.features.trakt.TraktLibraryPayloadStore
+import com.nuvio.app.features.trakt.TraktLibraryRepository
 import com.russhwolf.settings.SettingsInitializer
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -137,6 +141,49 @@ class ProfileCreationTest {
         assertEquals(listOf(PrimaryProfile), account.profiles)
     }
 
+    @Test
+    fun deletingTheActiveProfileLeavesNothingOfIt() = activeProfileGoes { ProfileRepository.deleteProfile(2) }
+
+    @Test
+    fun anActiveProfileDeletedElsewhereLeavesNothingOfIt() = activeProfileGoes { account ->
+        account.removeProfile(2)
+        ProfileRepository.pullProfiles()
+    }
+
+    private fun activeProfileGoes(delete: suspend (TestAccount) -> Unit) =
+        withTestAccount(listOf(PrimaryProfile, NewProfile)) { account ->
+            account.rejectProfileReads = false
+            ProfileRepository.pullProfiles()
+            PlayerSettingsStorage.initialize(RuntimeEnvironment.getApplication())
+            val library = object : TraktLibraryPayloadStore {
+                override fun load() = """{"version":1,"listTabs":[{"key":"trakt:watchlist","title":"Watchlist","type":"WATCHLIST"}],"entriesByList":{}}"""
+                    .takeIf { ProfileRepository.activeProfileId == 2 }
+                override fun save(payload: String) = Unit
+            }
+            val defaultLibrary = TraktLibraryRepository.storage
+            TraktLibraryRepository.storage = library
+            try {
+                ProfileRepository.selectProfile(2)
+                TraktLibraryRepository.onProfileChanged()
+                PlayerSettingsRepository.setIntroDbApiKey("second viewer")
+                assertEquals(1, TraktLibraryRepository.uiState.value.listTabs.size)
+
+                delete(account)
+
+                assertEquals(listOf(1), ProfileRepository.state.value.profiles.map { it.profileIndex })
+                assertEquals(1, ProfileRepository.activeProfileId)
+                assertEquals("", PlayerSettingsRepository.uiState.value.introDbApiKey)
+                assertTrue(TraktLibraryRepository.uiState.value.listTabs.isEmpty())
+                // The next profile created takes the number again.
+                ProfileRepository.selectProfile(2)
+                assertEquals("", PlayerSettingsRepository.uiState.value.introDbApiKey)
+            } finally {
+                TraktLibraryRepository.storage = defaultLibrary
+                ProfileRepository.selectProfile(1)
+                TraktLibraryRepository.onProfileChanged()
+            }
+        }
+
     private fun withTestAccount(
         initialProfiles: List<NuvioProfile> = listOf(PrimaryProfile),
         test: suspend (TestAccount) -> Unit,
@@ -190,6 +237,10 @@ class ProfileCreationTest {
             profiles = profiles + profile
         }
 
+        fun removeProfile(index: Int) {
+            profiles = profiles.filterNot { it.profileIndex == index }
+        }
+
         override fun dispatch(request: RecordedRequest): MockResponse {
             val path = request.requestUrl?.encodedPath
             if (path == "/auth/v1/token") {
@@ -216,6 +267,11 @@ class ProfileCreationTest {
                     }
                     profiles = (profiles + incoming).associateBy { it.profileIndex }.values.sortedBy { it.profileIndex }
                     pushCount++
+                    json("null")
+                }
+                "/rest/v1/rpc/sync_delete_profile_data" -> {
+                    val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                    removeProfile(checkNotNull(body["p_profile_id"]).jsonPrimitive.int)
                     json("null")
                 }
                 "/rest/v1/rpc/set_profile_pin" -> {

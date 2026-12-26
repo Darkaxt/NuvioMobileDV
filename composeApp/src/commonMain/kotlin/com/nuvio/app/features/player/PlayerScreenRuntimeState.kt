@@ -285,7 +285,9 @@ internal class PlayerScreenRuntime(
     var partyPreviousKey: String? = null
     var partyAppInBackground = false
     var playbackSnapshotMark: TimeMark? = null
-    val reachedPosition = ReachedPlaybackPosition()
+    val reachedPosition = ReachedPlaybackPosition().apply {
+        args.initialReachedPositionMs?.let { continueFrom(args.initialPositionMs, it) }
+    }
     var pendingSeekTarget: Pair<Long, TimeMark>? = null
     var streamMediaInfo by mutableStateOf(PlayerMediaInfo())
     var playbackEngineOverride by mutableStateOf<AndroidPlaybackEngine?>(null)

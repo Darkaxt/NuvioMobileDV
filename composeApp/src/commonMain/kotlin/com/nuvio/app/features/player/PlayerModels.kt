@@ -49,6 +49,8 @@ data class PlayerLaunch(
     val torrentFilename: String? = null,
     val torrentTrackers: List<String> = emptyList(),
     val initialPositionMs: Long = 0L,
+    /** How far it really played, when it goes on at a seek target that had not shown yet. */
+    val initialReachedPositionMs: Long? = null,
     val initialProgressFraction: Float? = null,
     val contentLanguage: String? = null,
     val subtitleExtras: SubtitleRequestExtras? = null,

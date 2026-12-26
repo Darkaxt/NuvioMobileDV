@@ -27,6 +27,7 @@ internal class ReachedPlaybackPosition {
     private var seekTargetMs: Long? = null
     private var hasRendered = false
     private var carriedOver: Pair<Long, Long>? = null
+    private var isContinued = false
 
     /** Where the viewer is heading: a seek target on its way, else what played. Null before either. */
     val headingMs: Long?
@@ -37,7 +38,9 @@ internal class ReachedPlaybackPosition {
         get() = seekTargetMs?.let { minOf(it, reachedMs) } ?: reachedMs
 
     fun onLoad(startMs: Long) {
-        reachedMs = carriedOver?.takeIf { (headingMs, _) -> headingMs == startMs }?.second ?: startMs
+        val carriedMs = carriedOver?.takeIf { (headingMs, _) -> headingMs == startMs }?.second
+        isContinued = carriedMs != null
+        reachedMs = carriedMs ?: startMs
         seekTargetMs = startMs.takeIf { it != reachedMs }
         hasRendered = false
         carriedOver = null
@@ -48,10 +51,20 @@ internal class ReachedPlaybackPosition {
         carriedOver = headingMs?.let { it to beforeArrivalMs }
     }
 
+    /** The next load at [startMs] goes on with a playback that got to [reachedMs]. */
+    fun continueFrom(startMs: Long, reachedMs: Long) {
+        carriedOver = startMs to reachedMs
+    }
+
+    /** How far the playback going on at [startMs] really got. Null when nothing is known about one there. */
+    fun reachedBefore(startMs: Long): Long? =
+        carriedOver?.takeIf { (headingMs, _) -> headingMs == startMs }?.second
+            ?: beforeArrivalMs.takeIf { headingMs == startMs }
+
     fun onSeek(targetMs: Long) {
         seekTargetMs = targetMs
         // Before anything has shown, a seek only moves the start.
-        if (!hasRendered) reachedMs = targetMs
+        if (!hasRendered && !isContinued) reachedMs = targetMs
     }
 
     /** [snapshot] with an end that came early marked as such, at the position playback got to. */
@@ -63,7 +76,8 @@ internal class ReachedPlaybackPosition {
         }
         if (!snapshot.isEnded && snapshot.positionMs < durationMs - NEAR_END_MS) return snapshot
         val positionMs = atEnd(snapshot.positionMs, durationMs)
-        val endedEarly = snapshot.isEnded && !(hasRendered && hasReachedPlaybackEnd(positionMs, durationMs))
+        val endedEarly = snapshot.isEnded &&
+            (hasLostSeek(durationMs) || !(hasRendered && hasReachedPlaybackEnd(positionMs, durationMs)))
         return snapshot.copy(
             positionMs = positionMs,
             isEnded = snapshot.isEnded && !endedEarly,
@@ -85,9 +99,15 @@ internal class ReachedPlaybackPosition {
         hasRendered = true
     }
 
+    /** Without a duration nothing tells a seek to the end from one whose stream died. */
+    private fun hasLostSeek(durationMs: Long): Boolean = durationMs <= 0L && seekTargetMs != null
+
     private fun atEnd(reportedMs: Long, durationMs: Long): Long {
         // The target of a seek that never showed can be all the engine reports at the end.
-        if (seekTargetMs?.let { it < durationMs - SEEK_TO_END_MS } == true) return minOf(reportedMs, beforeArrivalMs)
+        val isUnresolved = durationMs <= 0L && !hasRendered
+        if (isUnresolved || hasLostSeek(durationMs) || seekTargetMs?.let { it < durationMs - SEEK_TO_END_MS } == true) {
+            return minOf(reportedMs, beforeArrivalMs)
+        }
         val endMs = seekTargetMs?.takeIf { it >= durationMs - SEEK_TO_END_MS } ?: beforeArrivalMs
         val endedEarly = hasReachedPlaybackEnd(reportedMs, durationMs) && !hasReachedPlaybackEnd(endMs, durationMs)
         return if (endedEarly) endMs else reportedMs

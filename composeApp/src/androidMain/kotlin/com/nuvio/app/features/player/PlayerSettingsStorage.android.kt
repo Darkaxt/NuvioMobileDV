@@ -1344,6 +1344,12 @@ actual object PlayerSettingsStorage {
             ?.apply()
     }
 
+    actual fun removeAccounts(profileId: Int) {
+        preferences?.edit()?.apply {
+            listOf(animeSkipClientIdKey, introDbApiKeyKey).forEach { remove(ProfileScopedKey.of(it, profileId)) }
+        }?.apply()
+    }
+
     actual fun loadIntroDbApiKey(): String? =
         preferences?.getString(ProfileScopedKey.of(introDbApiKeyKey), null)
 

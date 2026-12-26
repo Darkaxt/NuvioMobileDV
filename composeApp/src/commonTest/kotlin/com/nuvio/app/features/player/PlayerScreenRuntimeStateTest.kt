@@ -242,6 +242,32 @@ class PlayerScreenRuntimeStateTest {
     }
 
     @Test
+    fun aPlayerRestoredDuringASeekHasOnlyReachedWhatPlayed() {
+        val playing = PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, positionMs = 240_000L, durationMs = 1_200_000L)
+        val opening = PlayerPlaybackSnapshot(isLoading = true, positionMs = 600_000L, durationMs = 1_200_000L)
+        val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
+        runtime.initialSeekApplied = true
+        runtime.updatePlaybackSnapshot(playing)
+        runtime.reachedPosition.onSeek(600_000L)
+
+        val launch = runtime.currentLaunch(testPlayerLaunch())
+        val args = testPlayerScreenArgs().copy(
+            initialPositionMs = launch.initialPositionMs,
+            initialReachedPositionMs = launch.initialReachedPositionMs,
+        )
+        // Restored twice: the second time before the engine said anything.
+        val again = PlayerScreenRuntime(args).currentLaunch(launch)
+        assertEquals(launch.initialPositionMs to launch.initialReachedPositionMs, again.initialPositionMs to again.initialReachedPositionMs)
+
+        val restored = PlayerScreenRuntime(args)
+        restored.updatePlaybackSnapshot(opening)
+        assertEquals(600_000L, launch.initialPositionMs)
+        assertEquals(240_000L, restored.reachedSnapshot.positionMs)
+        restored.updatePlaybackSnapshot(opening.copy(isLoading = false, isEnded = true))
+        assertEquals(240_000L, restored.reachedSnapshot.positionMs)
+    }
+
+    @Test
     fun restoredLaunchFollowsTheActiveEpisode() {
         val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
         runtime.updatePlaybackSnapshot(

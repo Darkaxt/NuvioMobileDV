@@ -81,6 +81,9 @@ object TraktLibraryRepository {
     private var refreshJob: Job? = null
     private var lastRefreshAtMs: Long = 0L
     private var refreshJobMode = RefreshMode.AUTOMATIC
+    /** What Trakt has confirmed, while [pendingChanges] are on their way. The UI shows both together. */
+    private var confirmedState = TraktLibraryUiState()
+    private val pendingChanges = mutableListOf<MembershipChange>()
     private val activeMutations = MutableStateFlow(0)
     private var mutationVersion = 0L
     @Volatile
@@ -157,6 +160,7 @@ object TraktLibraryRepository {
             profileGeneration += 1L
             refreshJob?.cancel()
             refreshJob = null
+            pendingChanges.clear()
             activeMutations.value = 0
             storedContent = null
             if (clearStorage) storage.save("")
@@ -198,6 +202,7 @@ object TraktLibraryRepository {
             val tabs = fetchListTabs(headers).tabs
             synchronized(stateLock) {
                 if (!isCurrent(profileId, generation) || _uiState.value.listTabs.isNotEmpty()) return
+                confirmedState = confirmedState.copy(listTabs = tabs)
                 _uiState.value = _uiState.value.copy(
                     listTabs = tabs,
                     errorMessage = null,
@@ -370,48 +375,56 @@ object TraktLibraryRepository {
         val headers = headers() ?: return
         if (!isCurrent(profileId, generation)) return
 
-        val current = getMembershipSnapshot(item).listMembership
-        val desired = changes.desiredMembership
-        val previousState = synchronized(stateLock) {
+        getMembershipSnapshot(item)
+        val savedAt = item.savedAtEpochMs.takeIf { it > 0L } ?: TraktPlatformClock.nowEpochMs()
+        val change = MembershipChange(item.copy(savedAtEpochMs = savedAt), changes.desiredMembership)
+        synchronized(stateLock) {
             if (!isCurrent(profileId, generation)) return
-            val previousState = _uiState.value
-            _uiState.value = applyOptimisticMembershipChanges(
-                state = previousState,
-                item = item,
-                desiredMembership = desired,
-            )
+            if (pendingChanges.isEmpty()) confirmedState = _uiState.value
+            pendingChanges += change
             mutationVersion += 1L
-            activeMutations.value += 1
-            previousState
+            showPendingChanges()
         }
 
-        val unconfirmed = desired.filter { (key, after) -> (current[key] == true) != after }.toMutableMap()
         try {
-            // One change at a time, so Trakt gets them in the order they were made.
+            // One change at a time: what the one before it left decides what this one still has to send.
             membershipMutex.withLock {
-                for ((key, after) in unconfirmed.toMap()) {
-                    if (!isCurrent(profileId, generation)) return
+                for ((key, after) in change.desired) {
+                    val isConfirmed = synchronized(stateLock) {
+                        if (!isCurrent(profileId, generation)) return
+                        (key in confirmedState.membershipByContent[contentKey(item.id, item.type)].orEmpty()) == after
+                    }
+                    if (isConfirmed) continue
                     sendMembershipChange(headers, item, key, after)
-                    unconfirmed -= key
+                    synchronized(stateLock) {
+                        if (!isCurrent(profileId, generation)) return
+                        confirmedState = applyOptimisticMembershipChanges(confirmedState, change.item, mapOf(key to after))
+                    }
                 }
             }
         } catch (error: Throwable) {
-            synchronized(stateLock) {
-                if (isCurrent(profileId, generation)) {
-                    _uiState.value = undoMembershipChanges(_uiState.value, previousState, item, unconfirmed)
-                }
-            }
             // The failed request may still have reached Trakt.
             if (isCurrent(profileId, generation)) TraktSyncRepository.refreshAsync(TrackingRefreshIntent.INVALIDATED)
             throw error
         } finally {
-            // With another change on its way, the state holds what Trakt has not confirmed yet.
             val settledState = synchronized(stateLock) {
-                if (generation == profileGeneration) activeMutations.value -= 1
-                _uiState.value.takeIf { activeMutations.value == 0 && hasCompleteSnapshot }
+                if (isCurrent(profileId, generation)) {
+                    pendingChanges -= change
+                    showPendingChanges()
+                }
+                _uiState.value.takeIf { pendingChanges.isEmpty() && hasCompleteSnapshot }
             }
             if (settledState != null) persistSnapshot(profileId, generation, settledState)
         }
+    }
+
+    /** Call it under the lock. A change that failed is gone from [pendingChanges], so nothing has to be undone. */
+    private fun showPendingChanges() {
+        val shown = _uiState.value
+        _uiState.value = pendingChanges
+            .fold(confirmedState) { state, change -> applyOptimisticMembershipChanges(state, change.item, change.desired) }
+            .copy(isLoading = shown.isLoading, hasLoaded = shown.hasLoaded, errorMessage = shown.errorMessage)
+        activeMutations.value = pendingChanges.size
     }
 
     private suspend fun sendMembershipChange(headers: Map<String, String>, item: LibraryItem, key: String, add: Boolean) {
@@ -422,35 +435,6 @@ object TraktLibraryRepository {
         val listId = key.removePrefix(PERSONAL_LIST_PREFIX)
         if (listId == key || listId.isBlank()) return
         if (add) addToPersonalList(headers, listId, item) else removeFromPersonalList(headers, listId, item)
-    }
-
-    /** [state] with only the [failed] changes of [item] taken back; other titles and lists stay as they are now. */
-    private fun undoMembershipChanges(
-        state: TraktLibraryUiState,
-        previous: TraktLibraryUiState,
-        item: LibraryItem,
-        failed: Map<String, Boolean>,
-    ): TraktLibraryUiState {
-        val itemKey = contentKey(item.id, item.type)
-        fun isItem(entry: LibraryItem) = itemKey in allContentKeys(entry)
-        val entriesByList = state.entriesByList.toMutableMap()
-        failed.forEach { (listKey, added) ->
-            val entries = entriesByList[listKey].orEmpty()
-            // A later change of the same title already decided otherwise.
-            if (entries.any(::isItem) != added) return@forEach
-            if (added) {
-                entriesByList[listKey] = entries.filterNot(::isItem)
-            } else {
-                val previousEntries = previous.entriesByList[listKey].orEmpty()
-                val index = previousEntries.indexOfFirst(::isItem)
-                if (index >= 0) {
-                    entriesByList[listKey] = entries.toMutableList()
-                        .apply { add(index.coerceAtMost(size), previousEntries[index]) }
-                }
-            }
-        }
-        return rebuildUiState(state.listTabs, entriesByList)
-            .copy(isLoading = state.isLoading, errorMessage = state.errorMessage)
     }
 
     private fun applyOptimisticMembershipChanges(
@@ -1118,6 +1102,8 @@ private object PlatformTraktLibraryPayloadStore : TraktLibraryPayloadStore {
         TraktLibraryStorage.savePayload(payload)
     }
 }
+
+private class MembershipChange(val item: LibraryItem, val desired: Map<String, Boolean>)
 
 private object TraktLibraryProfileStore : TrackingProfileStore {
     override val providerId: TrackingProviderId = TrackingProviderId.TRAKT

@@ -298,6 +298,58 @@ class TraktLibraryRefreshTest {
     }
 
     @Test
+    fun aSecondSaveOfTheSameTitleSendsWhatTheFailedOneDidNot() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        failedPath = "/users/me/lists/7/items"
+        beforeResponse = { path ->
+            // Only the first request fails.
+            if (path == failedPath) {
+                if (entered.complete(Unit)) release.await() else failedPath = null
+            }
+        }
+        val failing = async(Dispatchers.Default) { runCatching { save("tt0000009", "trakt:list:7") } }
+        withTimeout(5_000L) { entered.await() }
+        val saving = async(Dispatchers.Default) { save("tt0000009", "trakt:list:7", "trakt:list:8") }
+        waitUntil { "trakt:list:8" in lists("tt0000009") }
+        release.complete(Unit)
+
+        assertTrue(failing.await().isFailure)
+        saving.await()
+
+        assertEquals(setOf("trakt:list:7", "trakt:list:8"), lists("tt0000009"))
+        assertEquals(2, takeRequests().count { it == "POST /users/me/lists/7/items" })
+    }
+
+    @Test
+    fun anAddAndARemovalThatBothFailLeaveNothingBehind() = runBlocking {
+        val entered = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        failedPath = "/users/me/lists/7/items"
+        beforeResponse = { path ->
+            if (path == failedPath) {
+                entered.complete(Unit)
+                release.await()
+            }
+        }
+        val adding = async(Dispatchers.Default) { runCatching { save("tt0000009", "trakt:list:7") } }
+        withTimeout(5_000L) { entered.await() }
+        val removing = async(Dispatchers.Default) {
+            TraktLibraryRepository.applyMembershipChanges(
+                item = movie("tt0000009"),
+                changes = TraktMembershipChanges(mapOf("trakt:list:7" to false)),
+            )
+        }
+        waitUntil { lists("tt0000009").isEmpty() }
+        release.complete(Unit)
+
+        assertTrue(adding.await().isFailure)
+        removing.await()
+
+        assertEquals(emptySet(), lists("tt0000009"))
+    }
+
+    @Test
     fun aRemovalThatFailsPutsTheTitleBack() = runBlocking {
         failedPath = "/sync/watchlist/remove"
         val before = TraktLibraryRepository.uiState.value

@@ -138,6 +138,7 @@ internal fun PlayerScreenRuntime.currentLaunch(launch: PlayerLaunch): PlayerLaun
         torrentTrackers = activeTorrentTrackers,
         sourceFilename = activeSourceFilename,
         initialPositionMs = positionMs ?: activeInitialPositionMs,
+        initialReachedPositionMs = reachedPosition.reachedBefore(positionMs ?: activeInitialPositionMs),
         initialProgressFraction = activeInitialProgressFraction.takeIf { positionMs == null },
     )
 }

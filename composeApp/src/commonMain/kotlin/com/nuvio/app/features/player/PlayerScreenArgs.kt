@@ -39,6 +39,7 @@ internal data class PlayerScreenArgs(
     val torrentTrackers: List<String>,
     val initialPositionMs: Long,
     val initialProgressFraction: Float?,
+    val initialReachedPositionMs: Long? = null,
     val contentLanguage: String? = null,
     val subtitleExtras: SubtitleRequestExtras? = null,
     val launchId: Long? = null,

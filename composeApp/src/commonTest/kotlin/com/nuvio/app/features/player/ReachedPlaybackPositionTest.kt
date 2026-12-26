@@ -109,6 +109,31 @@ class ReachedPlaybackPositionTest {
         assertEquals(0L, reached.reached(reached.resolve(opening)).positionMs)
     }
 
+    @Test
+    fun aCarriedSeekThatDiesWithoutADurationIsNoProgress() {
+        reached.resolve(playing(120_000L))
+        reached.onSeek(300_000L)
+        reached.carryOver()
+        reached.onLoad(300_000L)
+        // The engine did not start there by itself, so the player asks again.
+        reached.onSeek(300_000L)
+
+        val snapshot = reached.resolve(ended(300_000L).copy(durationMs = 0L))
+
+        assertFalse(snapshot.isEnded)
+        assertEquals(120_000L, snapshot.positionMs)
+    }
+
+    @Test
+    fun anEndWithoutADurationIsAnEndOnlyAfterItPlayed() {
+        reached.onLoad(60_000L)
+        val end = ended(90_000L).copy(durationMs = 0L)
+        assertEquals(60_000L to false, reached.resolve(end).let { it.positionMs to it.isEnded })
+
+        reached.resolve(playing(89_000L).copy(durationMs = 0L))
+        assertEquals(end, reached.resolve(end))
+    }
+
     private fun assertEndsEarlyAt(positionMs: Long, reported: Long = DURATION_MS) {
         val snapshot = reached.resolve(ended(reported))
         assertFalse(snapshot.isEnded)
