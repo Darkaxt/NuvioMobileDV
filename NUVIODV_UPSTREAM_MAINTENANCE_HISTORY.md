@@ -2,6 +2,24 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-26 audit fixes: accounts, lists and playback position, 1.1.0-nuviodv.45 (COMPLETE)
+
+No upstream change (behind 0). Fixes from the audit of .44 (#51 to #59, #61, #62) and the findings shared with
+NuvioDesktopDV (#83 to #94 there): accounts, Trakt, library, add-on and plugin syncs stay with the profile they
+started on; deleting a profile removes its stored accounts; TraktLibraryLedger.kt holds what Trakt confirmed and
+an unread list is never taken for an empty one; list pickers send only what was changed; a seek or an engine
+switch keeps both the target and the position that really played.
+The release workflow now runs the unit tests with -Pnuvio.android.distribution=full, the variant that ships.
+Local runs need the same property, otherwise androidFullHostTest is left out.
+Version 1.1.0-nuviodv.45 / 12314. Host tests (full variant) 3533, 0 failed, 0 skipped; 33 contract tests OK.
+Audited by Astra at 2179e9bfc: BLOCK only on #58; released with deferred #58, #60 declined.
+#58: a slot that another device deleted and reused before this one pulled can still show the old accounts. It is
+older than this release and needs the profile identity redesign (with NuvioDesktopDV #25), which starts 2027-01-02.
+Release run 51877931951 (attempt 1) published normal Latest v1.1.0-nuviodv.45 from 0935c7fd0: arm64
+fda8a9c91f485c181315123d13a1bbf4f0c96468464b7febb916d18fdfb688f1, armv7
+0d4be6405762ea2e920ab415865887994cfd200302932c4b9f4ad34da0cdce7a; signer 1fb94424...57d571.
+No device test.
+
 ### 2026-12-25 upstream 1.1.0-beta.11 sync, 1.1.0-nuviodv.44 (COMPLETE)
 
 Merged upstream d1f88ea79 (50 commits; nightly sync run 51778970509, merge f6377fe93). Only Version.xcconfig
