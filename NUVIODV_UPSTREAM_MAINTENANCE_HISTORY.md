@@ -2,6 +2,26 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-26 upstream sync: Usenet search and subtitle sync, 1.1.0-nuviodv.46 (COMPLETE)
+
+Merged upstream cbebf1c15 (behind 0 at release): per-indexer search modes and title filters, filters and sort
+priority for built-in Usenet results, results labelled by indexer with one source chip each, faster embedded
+subtitle sync with cut recovery, audio sync kept across stream URL rotations, Trakt Retry-After honoured on
+activity checks.
+Audit fixes (#62 to #72): a failed subtitle switch restores the synced copy that was shown; forced and sparse
+references are tried first again; Trakt limits and late answers stay with the sign-in they belong to; Usenet
+language rules look up the original language.
+Version 1.1.0-nuviodv.46 / 12315. Host tests (full variant) 3624, 0 failed, 0 skipped; 33 contract tests OK.
+Audited by Astra at 95ee5a45d: AUTHORIZE (9 findings fixed, 0 declined); #73 follows in the next release.
+Release run 51887983621 (520756103) failed in the host suite and published nothing: TraktLoginSwitchTest signed in
+through the shared login, LibraryRepository refreshed the library in the background, and its failure without Android
+resources surfaced in the next runTest. A test that signs in must also stub TraktLibraryRepository.headers.
+Release run 51889366954 (attempt 1) published normal Latest v1.1.0-nuviodv.46 from b3764e2f8, which differs from the
+audited commit only in that test and the version: arm64
+9dbda54d81a5276b9b65148339173e7704270bcb80bcdefb1588ab854a275b47, armv7
+9936f9b84f706b8ee5ede686bd889e418acc682b300ce27ff4b3a26e9b1e8dc7; signer 1fb94424...57d571.
+No device test.
+
 ### 2026-12-26 audit fixes: accounts, lists and playback position, 1.1.0-nuviodv.45 (COMPLETE)
 
 No upstream change (behind 0). Fixes from the audit of .44 (#51 to #59, #61, #62) and the findings shared with

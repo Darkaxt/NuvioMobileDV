@@ -4,24 +4,23 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
-### 2026-12-26 upstream sync: Usenet search and subtitle sync, 1.1.0-nuviodv.46 (COMPLETE)
+### 2026-12-26 upstream sync: add-on edits merged with the server, 1.1.0-nuviodv.47 (COMPLETE)
 
-Merged upstream cbebf1c15 (behind 0 at release): per-indexer search modes and title filters, filters and sort
-priority for built-in Usenet results, results labelled by indexer with one source chip each, faster embedded
-subtitle sync with cut recovery, audio sync kept across stream URL rotations, Trakt Retry-After honoured on
-activity checks.
-Audit fixes (#62 to #72): a failed subtitle switch restores the synced copy that was shown; forced and sparse
-references are tried first again; Trakt limits and late answers stay with the sign-in they belong to; Usenet
-language rules look up the original language.
-Version 1.1.0-nuviodv.46 / 12315. Host tests (full variant) 3624, 0 failed, 0 skipped; 33 contract tests OK.
-Audited by Astra at 95ee5a45d: AUTHORIZE (9 findings fixed, 0 declined); #73 follows in the next release.
-Release run 51887983621 (520756103) failed in the host suite and published nothing: TraktLoginSwitchTest signed in
-through the shared login, LibraryRepository refreshed the library in the background, and its failure without Android
-resources surfaced in the next runTest. A test that signs in must also stub TraktLibraryRepository.headers.
-Release run 51889366954 (attempt 1) published normal Latest v1.1.0-nuviodv.46 from b3764e2f8, which differs from the
-audited commit only in that test and the version: arm64
-9dbda54d81a5276b9b65148339173e7704270bcb80bcdefb1588ab854a275b47, armv7
-9936f9b84f706b8ee5ede686bd889e418acc682b300ce27ff4b3a26e9b1e8dc7; signer 1fb94424...57d571.
+Merged upstream b44e8039a (behind 0 at release): add-on edits are queued per profile and account, merged with the
+server's current list and then uploaded, instead of uploading the whole local list. Upstream's AddonRepository
+replaces the fork's .45 profile guards.
+Fork changes on top: no add-on sync until the signed-in account is confirmed; a server reply without a total fails the
+read; the add-on consent dialog belongs to one profile and closes on a switch; a change to "use primary add-ons" shows
+at once; a deleted profile's queued edits are dropped (#74 to #77, #79, #80). A synced subtitle keeps its own name when
+the delay is changed while mpv takes the new copy (#73).
+Declined: #78. sync_push_addons takes the whole list without a revision, so two devices uploading at the same moment
+can still overwrite each other; only the server can prevent that.
+Version 1.1.0-nuviodv.47 / 12316. Host tests (full variant) on cbafc1de8: 3642, 0 failed, 0 skipped; 33 contract tests
+OK. On 9db3c12d8: 3646, 0 failed, 0 skipped. The release run passed the suite on the final commit.
+Audited by Astra at a5a189a91: AUTHORIZE (6 findings fixed, 1 declined).
+Release run 51950662194 (attempt 1) published normal Latest v1.1.0-nuviodv.47 from a5a189a91: arm64
+4b26284288233b74b750c3e629bfdd930677da7e82287ec0d6f5d832e4100cff, armv7
+4c092b76aae55a0736332d993987c0498f6bdd79778d56ddd0581e5650c3d48a; signer 1fb94424...57d571.
 No device test.
 
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
