@@ -194,6 +194,7 @@ import com.nuvio.app.features.tracking.TrackingLibraryTab
 import com.nuvio.app.features.tracking.TrackingMembershipApplyResult
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.providerId
+import com.nuvio.app.features.tracking.changedTrackingMembership
 import com.nuvio.app.features.tracking.toggleTrackingLibraryMembership
 import com.nuvio.app.features.updater.AppUpdaterHost
 import com.nuvio.app.features.updater.AppUpdaterPlatform
@@ -323,6 +324,7 @@ internal fun MainAppContent(
         var pickerTitle by remember { mutableStateOf("") }
         var pickerTabs by remember { mutableStateOf<List<TrackingLibraryTab>>(emptyList()) }
         var pickerMembership by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
+        var pickerLoaded by remember { mutableStateOf<Map<String, Boolean>>(emptyMap()) }
         var pickerPending by remember { mutableStateOf(false) }
         var pickerError by remember { mutableStateOf<String?>(null) }
         var pendingTrackingRemoval by remember { mutableStateOf<PendingTrackingMembershipRemoval?>(null) }
@@ -2005,8 +2007,10 @@ internal fun MainAppContent(
                                             LibraryRepository.remove(libraryItem.id)
                                         }
                                     } else {
+                                        val token = LibraryRepository.profileToken()
                                         coroutineScope.launch {
                                             toggleLibraryWithFeedback(
+                                                token = token,
                                                 item = libraryItem,
                                                 failureMessage = trackingListsUpdateFailedMessage,
                                                 onRemovalConfirmation = { pending -> pendingTrackingRemoval = pending },
@@ -2024,6 +2028,7 @@ internal fun MainAppContent(
                                     pickerTitle = preview.name
                                     pickerTabs = LibraryRepository.libraryListTabs(libraryItem)
                                     pickerMembership = pickerTabs.associate { it.key to false }
+                                    pickerLoaded = pickerMembership
                                     pickerPending = true
                                     pickerError = null
                                     showLibraryListPicker = true
@@ -2035,6 +2040,7 @@ internal fun MainAppContent(
                                             pickerMembership = tabs.associate { tab ->
                                                 tab.key to (snapshot[tab.key] == true)
                                             }
+                                            pickerLoaded = pickerMembership
                                         }.onFailure { error ->
                                             pickerError = error.message ?: getString(Res.string.trakt_lists_load_failed)
                                         }
@@ -2222,7 +2228,8 @@ internal fun MainAppContent(
                     coroutineScope.launch {
                         pickerPending = true
                         pickerError = null
-                        val desiredMembership = pickerMembership.toMap()
+                        val desiredMembership = changedTrackingMembership(pickerLoaded, pickerMembership)
+                        pickerLoaded = pickerLoaded - desiredMembership.keys
                         val applyMembership: suspend (Set<TrackingProviderId>) ->
                             TrackingMembershipApplyResult = { confirmedProviders ->
                             LibraryRepository.applyMembershipChanges(

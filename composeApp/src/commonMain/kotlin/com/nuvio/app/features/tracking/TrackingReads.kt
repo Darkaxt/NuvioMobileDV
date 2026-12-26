@@ -59,6 +59,13 @@ fun toggleTrackingLibraryMembership(
     }
 }
 
+/**
+ * Only what the user changed of the [loaded] lists: the others may not have been read, or have changed since.
+ * A list missing from [loaded] always counts: after a save that failed, nobody knows what it holds.
+ */
+fun changedTrackingMembership(loaded: Map<String, Boolean>, edited: Map<String, Boolean>): Map<String, Boolean> =
+    edited.filter { (key, isMember) -> isMember != loaded[key] }
+
 data class TrackingLibrarySnapshot(
     val items: List<LibraryItem> = emptyList(),
     val sections: List<LibrarySection> = emptyList(),

@@ -4,6 +4,7 @@ import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.library.LibraryItem
 import com.nuvio.app.features.library.LibraryProfileToken
 import com.nuvio.app.features.library.LibraryRepository
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -35,6 +36,7 @@ class TraktLibraryRefreshTest {
     private val defaultIsAuthenticated = TraktLibraryRepository.isAuthenticated
     private val defaultNow = TraktLibraryRepository.now
     private val defaultWatchlistTitle = TraktLibraryRepository.watchlistTitle
+    private val defaultLoadFailedMessage = TraktLibraryRepository.loadFailedMessage
 
     private val lock = SynchronizedObject()
     private val requests = mutableListOf<String>()
@@ -54,6 +56,7 @@ class TraktLibraryRefreshTest {
         TraktLibraryRepository.isAuthenticated = { true }
         TraktLibraryRepository.now = { clock }
         TraktLibraryRepository.watchlistTitle = { "Watchlist" }
+        TraktLibraryRepository.loadFailedMessage = { "Load failed" }
         TraktLibraryRepository.http = TraktWriteHttp { method, url, _, _ ->
             val path = url.removePrefix("https://api.trakt.tv").substringBefore('?')
             synchronized(lock) { requests += "$method $path" }
@@ -78,6 +81,7 @@ class TraktLibraryRefreshTest {
         TraktLibraryRepository.isAuthenticated = defaultIsAuthenticated
         TraktLibraryRepository.now = defaultNow
         TraktLibraryRepository.watchlistTitle = defaultWatchlistTitle
+        TraktLibraryRepository.loadFailedMessage = defaultLoadFailedMessage
     }
 
     @Test
@@ -418,11 +422,40 @@ class TraktLibraryRefreshTest {
     }
 
     @Test
+    fun leavingTheWatchlistKeepsTheListsNotReadYet() = runBlocking {
+        val release = CompletableDeferred<Unit>()
+        watchlist = listOf("tt0000007")
+        beforeResponse = { path -> if (path == "/users/me/lists/7/items/movie") release.await() }
+        store.payload = null
+        TraktLibraryRepository.onProfileChanged()
+        TraktLibraryRepository.isAuthenticated = { false }
+        val refresh = async(Dispatchers.Default) { TraktLibraryRepository.refreshNow() }
+        waitUntil { lists("tt0000007").isNotEmpty() }
+        // Trakt says it deleted nothing, so the watchlist is read again.
+        watchlist = emptyList()
+
+        val item = movie("tt0000007")
+        val membership = TraktTrackingLibraryProvider.membership(item)
+        TraktTrackingLibraryProvider.applyMembership(
+            ProfileRepository.activeProfileId,
+            item,
+            TraktTrackingLibraryProvider.toggledDefaultMembership(membership),
+            false,
+        )
+
+        assertEquals(listOf("POST /sync/watchlist/remove"), takeRequests().filter { it.startsWith("POST") })
+        release.complete(Unit)
+        withTimeout(5_000L) { refresh.await() }
+        assertEquals(setOf("trakt:list:7"), lists("tt0000007"))
+    }
+
+    @Test
     fun aRefreshThatFailsHalfwayKeepsTheOtherLists() = runBlocking {
         failedPath = "/users/me/lists/7/items/movie"
         clock += 6 * 60_000L
 
         TraktLibraryRepository.refreshNow()
+        assertFalse(TraktLibraryRepository.uiState.value.isLoading)
         assertEquals(setOf("trakt:list:7"), lists("tt0000007"))
         TraktLibraryRepository.isAuthenticated = { false }
         save("tt0000009", "trakt:watchlist")

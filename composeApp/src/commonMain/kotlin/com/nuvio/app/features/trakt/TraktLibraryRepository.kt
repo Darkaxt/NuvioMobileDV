@@ -100,6 +100,7 @@ object TraktLibraryRepository {
     internal var isAuthenticated: () -> Boolean = { TraktAuthRepository.isAuthenticated.value }
     internal var now: () -> Long = TraktPlatformClock::nowEpochMs
     internal var watchlistTitle: suspend () -> String = { getString(Res.string.trakt_watchlist) }
+    internal var loadFailedMessage: suspend () -> String = { getString(Res.string.trakt_library_load_failed) }
 
     private enum class RefreshMode { AUTOMATIC, CHANGED, FULL }
 
@@ -552,7 +553,7 @@ object TraktLibraryRepository {
     }
 
     private suspend fun traktLibraryLoadErrorMessage(error: Throwable): String {
-        val fallback = getString(Res.string.trakt_library_load_failed)
+        val fallback = loadFailedMessage()
         val detail = error.userVisibleMessage()
         return when {
             detail.isBlank() -> fallback
