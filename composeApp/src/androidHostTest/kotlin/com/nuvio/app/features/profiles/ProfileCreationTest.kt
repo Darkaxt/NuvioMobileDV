@@ -11,6 +11,7 @@ import com.nuvio.app.core.network.ServerConfiguration
 import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.ServerConfigurationStorage
 import com.nuvio.app.core.network.SupabaseProvider
+import com.nuvio.app.features.addons.AddonStorage
 import com.nuvio.app.features.player.PlayerSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsStorage
 import com.nuvio.app.features.trakt.TraktLibraryPayloadStore
@@ -36,6 +37,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -155,6 +157,8 @@ class ProfileCreationTest {
             account.rejectProfileReads = false
             ProfileRepository.pullProfiles()
             PlayerSettingsStorage.initialize(RuntimeEnvironment.getApplication())
+            AddonStorage.initialize(RuntimeEnvironment.getApplication())
+            AddonStorage.savePendingEdits(2, "edits not sent yet")
             val library = object : TraktLibraryPayloadStore {
                 override fun load() = """{"version":1,"listTabs":[{"key":"trakt:watchlist","title":"Watchlist","type":"WATCHLIST"}],"entriesByList":{}}"""
                     .takeIf { ProfileRepository.activeProfileId == 2 }
@@ -173,6 +177,7 @@ class ProfileCreationTest {
 
                 assertEquals(listOf(1), ProfileRepository.state.value.profiles.map { it.profileIndex })
                 assertEquals(1, ProfileRepository.activeProfileId)
+                assertNull(AddonStorage.loadPendingEdits(2))
                 assertEquals("", PlayerSettingsRepository.uiState.value.introDbApiKey)
                 assertTrue(TraktLibraryRepository.uiState.value.listTabs.isEmpty())
                 // The next profile created takes the number again.

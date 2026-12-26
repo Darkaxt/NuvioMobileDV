@@ -394,6 +394,7 @@ object ProfileRepository {
         TmdbSettingsStorage.removeProfile(profileIndex)
         AddonStorage.saveInstalledAddonUrls(profileIndex, emptyList())
         AddonStorage.saveAddonEnabledStates(profileIndex, emptyMap())
+        AddonStorage.savePendingEdits(profileIndex, null)
         ensureTrackingProvidersRegistered()
         TrackingProviderRegistry.removeStoredProfiles(listOf(profileIndex))
     }

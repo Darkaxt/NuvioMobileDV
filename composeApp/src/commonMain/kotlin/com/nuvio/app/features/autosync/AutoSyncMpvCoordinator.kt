@@ -5,6 +5,7 @@ import com.nuvio.app.features.player.PlayerEngineController
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -61,6 +62,9 @@ internal class AutoSyncMpvCoordinator(
 ) {
     private var job: Job? = null
     private var operationToken = 0L
+    /** Changes when another subtitle is chosen or none; a manual delay only ends the run. */
+    private var selectionToken = 0L
+    private var manualDelayMs = 0
     private var candidates: List<AutoSyncSubtitleCandidate> = emptyList()
     private var contentType: String? = null
     private var videoId: String? = null
@@ -104,11 +108,38 @@ internal class AutoSyncMpvCoordinator(
     fun canSyncToAudio(): Boolean =
         audioFallbackFactory != null && AudioSyncSettings.fallbackEnabled.value && canUseAudioFallback()
 
-    fun cancel(restoreAudioSyncOriginal: Boolean = false) {
+    fun cancel() {
+        selectionToken++
+        endRun(restoreAudioSyncOriginal = false)
+    }
+
+    /** The same subtitle stays on with the user's delay, so the audio-synced copy gives way to the original. */
+    fun cancelForManualDelay() = endRun(restoreAudioSyncOriginal = true)
+
+    fun setManualDelay(delayMs: Int) {
+        manualDelayMs = delayMs
+    }
+
+    private fun endRun(restoreAudioSyncOriginal: Boolean) {
         operationToken++
         job?.cancel()
         job = null
         audioFallback?.stop(restoreOriginalOnMpv = restoreAudioSyncOriginal)
+    }
+
+    /**
+     * Hands a synced copy to mpv for the current run and tells whether the run goes on with it.
+     * mpv keeps a copy it took even when the run is cancelled meanwhile, so its answer is awaited
+     * regardless. When only a manual delay ended the run, the copy is what plays from then on: the
+     * app is told its subtitle, and the delay stays the user's.
+     */
+    internal suspend fun handOver(subtitleUrl: String, replace: suspend () -> Boolean): Boolean {
+        val run = operationToken
+        val selection = selectionToken
+        val accepted = withContext(NonCancellable) { replace() }
+        if (run == operationToken) return accepted
+        if (accepted && selection == selectionToken) appliedListener?.invoke(subtitleUrl, manualDelayMs)
+        return false
     }
 
     fun dispose() {
@@ -193,9 +224,11 @@ internal class AutoSyncMpvCoordinator(
                 prepare = { proposal ->
                     writeRetimedSubtitle(proposal.subtitleUrl, proposal.toResolvedTimeline(), subtitleLanguage)
                 },
-                commit = { _, path, _ ->
+                commit = { proposal, path, _ ->
                     if (!isOwnerValid()) return@AutoSyncProgressiveSession false
-                    val accepted = replaceExternalSubtitle(activeExternalSubtitleSource, path)
+                    val accepted = handOver(proposal.subtitleUrl) {
+                        replaceExternalSubtitle(activeExternalSubtitleSource, path)
+                    }
                     if (accepted) activeExternalSubtitleSource = path
                     accepted
                 },
@@ -390,8 +423,12 @@ internal open class AutoSyncMpvEngineController(
     }
 
     override fun cancelForManualSubtitleDelay() {
-        // The same subtitle stays on with the user's delay, so the audio-synced copy gives way to the original.
-        coordinator.cancel(restoreAudioSyncOriginal = true)
+        coordinator.cancelForManualDelay()
         AutoSyncSyncedSubtitle.clear()
+    }
+
+    override fun setSubtitleDelayMs(delayMs: Int) {
+        coordinator.setManualDelay(delayMs)
+        base.setSubtitleDelayMs(delayMs)
     }
 }
