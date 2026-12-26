@@ -2,6 +2,23 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-25 upstream 1.1.0-beta.11 sync, 1.1.0-nuviodv.44 (COMPLETE)
+
+Merged upstream d1f88ea79 (50 commits; nightly sync run 51778970509, merge f6377fe93). Only Version.xcconfig
+conflicted; no Gradle file, manifest, AAR pin or shader changed. Main content: progress counts only where
+playback really got to, the next episode prefers the add-on in use, tracker syncs send only what changed,
+debrid keys are cleared on profile change and sign-out, files served at an HLS address play.
+Ours: e2acb52a5 (a known IMDb number survives a failed later request; a timed-out poster lookup does not wait
+again on each return; same code as NuvioDesktopDV bd58fe6b8) and 03d78d9f5 (#32 test waits for the scroll).
+Version 1.1.0-nuviodv.44 / 12313. Host tests 3472, 0 failed, 16 skipped; 33 contract tests OK.
+Audited together with 1.1.0-nuviodv.45 (range a7ee0b4b5..2179e9bfc). Points for that audit: failover or an
+engine switch must keep the position under the new progress logic; next episode and tracker syncs lose nothing;
+debrid credentials do not cross profiles; the fork's identity, AAR pins and Animation toggle are intact.
+Release run 51792690572 (attempt 1) published normal Latest v1.1.0-nuviodv.44: arm64
+eab7914cb0abcee08b44309f409d0181dddc70ab6d31970b7facf389ded082de, armv7
+0d852eca587fc81f46f25c441a04b7872698344d005dc4a59baabb97c4518748; signer 1fb94424...57d571.
+No device test.
+
 ### 2026-12-22 RPDB posters by IMDb number, 1.1.0-nuviodv.43 (COMPLETE)
 
 RPDB matches some new TMDB titles to another show (the anime Red River got a Greek series' poster and

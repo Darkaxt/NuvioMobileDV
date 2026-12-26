@@ -4,21 +4,22 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
-### 2026-12-25 upstream 1.1.0-beta.11 sync, 1.1.0-nuviodv.44 (COMPLETE)
+### 2026-12-26 audit fixes: accounts, lists and playback position, 1.1.0-nuviodv.45 (COMPLETE)
 
-Merged upstream d1f88ea79 (50 commits; nightly sync run 51778970509, merge f6377fe93). Only Version.xcconfig
-conflicted; no Gradle file, manifest, AAR pin or shader changed. Main content: progress counts only where
-playback really got to, the next episode prefers the add-on in use, tracker syncs send only what changed,
-debrid keys are cleared on profile change and sign-out, files served at an HLS address play.
-Ours: e2acb52a5 (a known IMDb number survives a failed later request; a timed-out poster lookup does not wait
-again on each return; same code as NuvioDesktopDV bd58fe6b8) and 03d78d9f5 (#32 test waits for the scroll).
-Version 1.1.0-nuviodv.44 / 12313. Host tests 3472, 0 failed, 16 skipped; 33 contract tests OK.
-Audit deferred to 20261226T225125Z: quota (range a7ee0b4b5..e2acb52a5). Points for that audit: failover or an
-engine switch must keep the position under the new progress logic; next episode and tracker syncs lose nothing;
-debrid credentials do not cross profiles; the fork's identity, AAR pins and Animation toggle are intact.
-Release run 51792690572 (attempt 1) published normal Latest v1.1.0-nuviodv.44: arm64
-eab7914cb0abcee08b44309f409d0181dddc70ab6d31970b7facf389ded082de, armv7
-0d852eca587fc81f46f25c441a04b7872698344d005dc4a59baabb97c4518748; signer 1fb94424...57d571.
+No upstream change (behind 0). Fixes from the audit of .44 (#51 to #59, #61, #62) and the findings shared with
+NuvioDesktopDV (#83 to #94 there): accounts, Trakt, library, add-on and plugin syncs stay with the profile they
+started on; deleting a profile removes its stored accounts; TraktLibraryLedger.kt holds what Trakt confirmed and
+an unread list is never taken for an empty one; list pickers send only what was changed; a seek or an engine
+switch keeps both the target and the position that really played.
+The release workflow now runs the unit tests with -Pnuvio.android.distribution=full, the variant that ships.
+Local runs need the same property, otherwise androidFullHostTest is left out.
+Version 1.1.0-nuviodv.45 / 12314. Host tests (full variant) 3533, 0 failed, 0 skipped; 33 contract tests OK.
+Audited by Astra at 2179e9bfc: BLOCK only on #58; released with deferred #58, #60 declined.
+#58: a slot that another device deleted and reused before this one pulled can still show the old accounts. It is
+older than this release and needs the profile identity redesign (with NuvioDesktopDV #25), which starts 2027-01-02.
+Release run 51877931951 (attempt 1) published normal Latest v1.1.0-nuviodv.45 from 0935c7fd0: arm64
+fda8a9c91f485c181315123d13a1bbf4f0c96468464b7febb916d18fdfb688f1, armv7
+0d4be6405762ea2e920ab415865887994cfd200302932c4b9f4ad34da0cdce7a; signer 1fb94424...57d571.
 No device test.
 
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
