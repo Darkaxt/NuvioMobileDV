@@ -2,6 +2,26 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-26 upstream sync: rotation, skip times and audio track fixes, 1.1.0-nuviodv.48 (COMPLETE)
+
+Merged upstream 5822b3fd7: rotation unlocked after Android restarted the app, skip times looked up again after a failed
+request, the audio track kept when an ASS subtitle rebuilds the player, null or list behaviorHints accepted, failed
+collection and comment pages no longer requested without end, the reason for a failed PIN check shown, and only answers
+that start like a playlist read whole.
+The fork's keepPositionForReload stays in place of upstream's continueFrom, because it also carries seeks on their way;
+it now covers a torrent that fails during playback too.
+Audit fixes (#81 to #90, all older than this merge except #90): folder tabs written by a cancelled load, by choosing a
+tab or left loading without add-ons; a remembered video type for an address that changed; tracks with one label told
+apart by mix and place; failover carries the audio track just chosen; the same torrent restarts after an error and keeps
+its watched share; one lookup for credits and skip buttons.
+Version 1.1.0-nuviodv.48 / 12317. Host tests (full variant) on 2f67ca748: 3672, 0 failed, 0 skipped; 33 contract tests
+OK on cb589ee68. The release run passed the suite on the final commit.
+Audited by Astra at 9fbaf242a: AUTHORIZE (10 findings fixed, 1 nit declined: two player locks never overlap).
+Release run 51968413170 (attempt 1) published normal Latest v1.1.0-nuviodv.48 from 9fbaf242a: arm64
+5d11de9a64f5388f4e7398f2816c8cb1c022aba2818f7e6aa07f15208e17a760, armv7
+51e34f8e313a31c8599bb056048bdc125e4ab2735fe31fd0702dc55f168c89ce; signer 1fb94424...57d571.
+No device test. Upstream was 3 commits ahead again at release (subtitle cue alignment); they go into the next one.
+
 ### 2026-12-26 upstream sync: add-on edits merged with the server, 1.1.0-nuviodv.47 (COMPLETE)
 
 Merged upstream b44e8039a (behind 0 at release): add-on edits are queued per profile and account, merged with the
