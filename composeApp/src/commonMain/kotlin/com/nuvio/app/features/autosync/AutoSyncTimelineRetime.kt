@@ -2135,7 +2135,7 @@ internal object AutoSyncTimelineRetimer {
         )
     }
 
-    private fun lowerBoundLong(values: LongArray, target: Long): Int {
+    internal fun lowerBoundLong(values: LongArray, target: Long): Int {
         var low = 0
         var high = values.size
         while (low < high) {
