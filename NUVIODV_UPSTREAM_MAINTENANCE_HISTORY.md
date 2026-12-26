@@ -2,6 +2,25 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-26 upstream sync: add-on edits merged with the server, 1.1.0-nuviodv.47 (COMPLETE)
+
+Merged upstream b44e8039a (behind 0 at release): add-on edits are queued per profile and account, merged with the
+server's current list and then uploaded, instead of uploading the whole local list. Upstream's AddonRepository
+replaces the fork's .45 profile guards.
+Fork changes on top: no add-on sync until the signed-in account is confirmed; a server reply without a total fails the
+read; the add-on consent dialog belongs to one profile and closes on a switch; a change to "use primary add-ons" shows
+at once; a deleted profile's queued edits are dropped (#74 to #77, #79, #80). A synced subtitle keeps its own name when
+the delay is changed while mpv takes the new copy (#73).
+Declined: #78. sync_push_addons takes the whole list without a revision, so two devices uploading at the same moment
+can still overwrite each other; only the server can prevent that.
+Version 1.1.0-nuviodv.47 / 12316. Host tests (full variant) on cbafc1de8: 3642, 0 failed, 0 skipped; 33 contract tests
+OK. On 9db3c12d8: 3646, 0 failed, 0 skipped. The release run passed the suite on the final commit.
+Audited by Astra at a5a189a91: AUTHORIZE (6 findings fixed, 1 declined).
+Release run 51950662194 (attempt 1) published normal Latest v1.1.0-nuviodv.47 from a5a189a91: arm64
+4b26284288233b74b750c3e629bfdd930677da7e82287ec0d6f5d832e4100cff, armv7
+4c092b76aae55a0736332d993987c0498f6bdd79778d56ddd0581e5650c3d48a; signer 1fb94424...57d571.
+No device test.
+
 ### 2026-12-26 upstream sync: Usenet search and subtitle sync, 1.1.0-nuviodv.46 (COMPLETE)
 
 Merged upstream cbebf1c15 (behind 0 at release): per-indexer search modes and title filters, filters and sort

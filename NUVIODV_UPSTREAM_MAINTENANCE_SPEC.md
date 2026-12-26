@@ -4,24 +4,25 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
-### 2026-12-26 upstream sync: add-on edits merged with the server, 1.1.0-nuviodv.47 (COMPLETE)
+### 2026-12-26 upstream sync: rotation, skip times and audio track fixes, 1.1.0-nuviodv.48 (COMPLETE)
 
-Merged upstream b44e8039a (behind 0 at release): add-on edits are queued per profile and account, merged with the
-server's current list and then uploaded, instead of uploading the whole local list. Upstream's AddonRepository
-replaces the fork's .45 profile guards.
-Fork changes on top: no add-on sync until the signed-in account is confirmed; a server reply without a total fails the
-read; the add-on consent dialog belongs to one profile and closes on a switch; a change to "use primary add-ons" shows
-at once; a deleted profile's queued edits are dropped (#74 to #77, #79, #80). A synced subtitle keeps its own name when
-the delay is changed while mpv takes the new copy (#73).
-Declined: #78. sync_push_addons takes the whole list without a revision, so two devices uploading at the same moment
-can still overwrite each other; only the server can prevent that.
-Version 1.1.0-nuviodv.47 / 12316. Host tests (full variant) on cbafc1de8: 3642, 0 failed, 0 skipped; 33 contract tests
-OK. On 9db3c12d8: 3646, 0 failed, 0 skipped. The release run passed the suite on the final commit.
-Audited by Astra at a5a189a91: AUTHORIZE (6 findings fixed, 1 declined).
-Release run 51950662194 (attempt 1) published normal Latest v1.1.0-nuviodv.47 from a5a189a91: arm64
-4b26284288233b74b750c3e629bfdd930677da7e82287ec0d6f5d832e4100cff, armv7
-4c092b76aae55a0736332d993987c0498f6bdd79778d56ddd0581e5650c3d48a; signer 1fb94424...57d571.
-No device test.
+Merged upstream 5822b3fd7: rotation unlocked after Android restarted the app, skip times looked up again after a failed
+request, the audio track kept when an ASS subtitle rebuilds the player, null or list behaviorHints accepted, failed
+collection and comment pages no longer requested without end, the reason for a failed PIN check shown, and only answers
+that start like a playlist read whole.
+The fork's keepPositionForReload stays in place of upstream's continueFrom, because it also carries seeks on their way;
+it now covers a torrent that fails during playback too.
+Audit fixes (#81 to #90, all older than this merge except #90): folder tabs written by a cancelled load, by choosing a
+tab or left loading without add-ons; a remembered video type for an address that changed; tracks with one label told
+apart by mix and place; failover carries the audio track just chosen; the same torrent restarts after an error and keeps
+its watched share; one lookup for credits and skip buttons.
+Version 1.1.0-nuviodv.48 / 12317. Host tests (full variant) on 2f67ca748: 3672, 0 failed, 0 skipped; 33 contract tests
+OK on cb589ee68. The release run passed the suite on the final commit.
+Audited by Astra at 9fbaf242a: AUTHORIZE (10 findings fixed, 1 nit declined: two player locks never overlap).
+Release run 51968413170 (attempt 1) published normal Latest v1.1.0-nuviodv.48 from 9fbaf242a: arm64
+5d11de9a64f5388f4e7398f2816c8cb1c022aba2818f7e6aa07f15208e17a760, armv7
+51e34f8e313a31c8599bb056048bdc125e4ab2735fe31fd0702dc55f168c89ce; signer 1fb94424...57d571.
+No device test. Upstream was 3 commits ahead again at release (subtitle cue alignment); they go into the next one.
 
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
 
