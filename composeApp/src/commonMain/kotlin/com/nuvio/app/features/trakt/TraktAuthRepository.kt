@@ -10,6 +10,7 @@ import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
 import com.nuvio.app.features.tracking.TrackingProviderId
 import com.nuvio.app.features.tracking.TrackingProviderRegistry
+import io.ktor.http.Parameters
 import io.ktor.http.Url
 import io.ktor.http.encodeURLParameter
 import kotlinx.atomicfu.locks.SynchronizedObject
@@ -189,21 +190,29 @@ object TraktAuthRepository : TrackingAuthProvider {
     }
 
     fun onAuthCallbackReceived(callbackUrl: String) {
-        val profileId = ProfileRepository.activeProfileId
+        val profileId = activeProfileId()
         ensureLoaded(profileId)
-        if (!callbackUrl.startsWith("${TraktConfig.REDIRECT_URI}?", ignoreCase = true) &&
-            !callbackUrl.equals(TraktConfig.REDIRECT_URI, ignoreCase = true)
-        ) {
-            return
-        }
-
-        val pending = synchronized(stateLock) {
-            if (currentProfileId != profileId) return
-            authState.pendingAuthorizationState
-        }
+        val answer = answerToPending(callbackUrl, profileId) ?: return
         scope.launch {
-            completeAuthorizationFromCallback(callbackUrl, profileId, pending)
+            completeAuthorization(answer, profileId)
         }
+    }
+
+    /**
+     * The parameters of [callbackUrl] when it answers the sign-in [profileId] is waiting for. One that
+     * was cancelled, replaced or started by another profile is ignored and leaves the state as it is.
+     */
+    internal fun answerToPending(callbackUrl: String, profileId: Int): Parameters? {
+        if (!callbackUrl.startsWith("${TraktConfig.REDIRECT_URI}?", ignoreCase = true)) return null
+        val parameters = runCatching { Url(callbackUrl).parameters }
+            .onFailure { log.w { "Invalid Trakt callback URL: ${it.message}" } }
+            .getOrNull() ?: return null
+        val attempt = parameters["state"]?.trim()?.takeIf(String::isNotEmpty)
+        val isPending = attempt != null && synchronized(stateLock) {
+            currentProfileId == profileId && authState.pendingAuthorizationState == attempt
+        }
+        if (!isPending) log.w { "Ignored a Trakt callback that answers no pending sign-in" }
+        return parameters.takeIf { isPending }
     }
 
     override fun handleAuthCallback(url: String): Boolean {
@@ -274,45 +283,28 @@ object TraktAuthRepository : TrackingAuthProvider {
         }
     }
 
-    /** [pending] is the sign-in attempt the callback answers; one cancelled or replaced meanwhile changes nothing. */
-    private suspend fun completeAuthorizationFromCallback(callbackUrl: String, profileId: Int, pending: String?) {
+    private suspend fun completeAuthorization(answer: Parameters, profileId: Int) {
+        val pending = answer["state"].orEmpty().trim()
         publishFor(profileId, isLoading = true, errorMessage = null)
 
-        val parsedUrl = runCatching { Url(callbackUrl) }
-            .onFailure {
-                log.w { "Invalid Trakt callback URL: ${it.message}" }
-            }
-            .getOrNull()
-
-        if (parsedUrl == null) {
-            failAuthorization(profileId, pending, localizedString(Res.string.trakt_invalid_callback))
-            return
-        }
-
-        val errorCode = parsedUrl.parameters["error"]
+        val errorCode = answer["error"]
         if (!errorCode.isNullOrBlank()) {
-            val errorDescription = parsedUrl.parameters["error_description"]
+            val errorDescription = answer["error_description"]
                 ?: localizedString(Res.string.trakt_authorization_denied)
             failAuthorization(profileId, pending, errorDescription)
             return
         }
 
-        val code = parsedUrl.parameters["code"].orEmpty().trim()
+        val code = answer["code"].orEmpty().trim()
         if (code.isBlank()) {
             failAuthorization(profileId, pending, localizedString(Res.string.trakt_missing_auth_code))
-            return
-        }
-
-        val callbackState = parsedUrl.parameters["state"].orEmpty().trim()
-        if (!pending.isNullOrBlank() && callbackState != pending) {
-            failAuthorization(profileId, pending, localizedString(Res.string.trakt_invalid_callback_state))
             return
         }
 
         exchangeAuthorizationCode(code, profileId, pending)
     }
 
-    private fun failAuthorization(profileId: Int, pending: String?, message: String) {
+    private fun failAuthorization(profileId: Int, pending: String, message: String) {
         val updated = updateState(profileId, belongs = { it.pendingAuthorizationState == pending }) {
             it.withoutPendingAuthorization()
         }
@@ -323,7 +315,7 @@ object TraktAuthRepository : TrackingAuthProvider {
         }
     }
 
-    internal suspend fun exchangeAuthorizationCode(code: String, profileId: Int, pending: String?) {
+    internal suspend fun exchangeAuthorizationCode(code: String, profileId: Int, pending: String) {
         val body = json.encodeToString(
             TraktAuthorizationCodeRequest(
                 code = code,

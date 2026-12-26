@@ -24,6 +24,7 @@ import com.nuvio.app.features.autosync.AutoSyncSegment
 import com.nuvio.app.features.autosync.AutoSyncSyncedSubtitle
 import com.nuvio.app.features.autosync.AutoSyncVia
 import com.nuvio.app.features.autosync.AutomaticSubtitleSync
+import com.nuvio.app.features.autosync.LIBMPV_AUTOSYNC_FILE_MAX_AGE_MS
 import com.nuvio.app.features.player.PlayerPlaybackNetworking
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.player.PlayerSubtitleUtils
@@ -41,6 +42,8 @@ import java.io.File
 import java.util.Locale
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
+
+private const val MPV_AUDIO_SYNC_FILE_PREFIX = "mpv_audiosync_"
 
 /** Android libmpv operations that [AudioSyncFallback] uses in spot-only mode. */
 internal interface MpvAudioSyncHost {
@@ -496,7 +499,7 @@ internal class AudioSyncFallback private constructor(
         }
         if (trackId == null) {
             SyncLog.w("mpv did not accept the synced subtitle copy")
-            return stop(restoreOriginalOnMpv = false)
+            return stop(restoreOriginalOnMpv = true)
         }
         current.mpvTrackId = trackId
         current.mpvReplacedUrl = null
@@ -529,10 +532,13 @@ internal class AudioSyncFallback private constructor(
     private fun writeMpvCopy(url: String, cues: List<CuesWithTiming>): String? = runCatching {
         val text = toSrt(cues)
         val cacheDir = File(appContext.cacheDir, "subtitles").also { it.mkdirs() }
-        val prefix = "mpv_audiosync_${Integer.toHexString(url.hashCode())}_"
+        val prefix = "$MPV_AUDIO_SYNC_FILE_PREFIX${Integer.toHexString(url.hashCode())}_"
+        val oldest = System.currentTimeMillis() - LIBMPV_AUTOSYNC_FILE_MAX_AGE_MS
         val file = File(cacheDir, "$prefix${Integer.toHexString(text.hashCode())}.srt")
-        cacheDir.listFiles { candidate -> candidate.name.startsWith(prefix) && candidate != file }
-            ?.forEach { it.delete() }
+        // mpv may still use an earlier copy.
+        cacheDir.listFiles { candidate ->
+            candidate.name.startsWith(MPV_AUDIO_SYNC_FILE_PREFIX) && candidate != file && candidate.lastModified() < oldest
+        }?.forEach { it.delete() }
         file.writeText(text, Charsets.UTF_8)
         file.absolutePath
     }.onFailure { SyncLog.w("could not write synced subtitle copy: ${it.message}") }.getOrNull()

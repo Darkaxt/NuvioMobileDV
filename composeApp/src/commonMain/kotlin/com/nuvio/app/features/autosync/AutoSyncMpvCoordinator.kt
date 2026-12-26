@@ -71,11 +71,12 @@ internal class AutoSyncMpvCoordinator(
 
     /**
      * [replaceExternalSubtitle] loads a local file in place of the external track that was loaded
-     * from a URL, keeping that track's label.
+     * from a URL, keeping that track's label. It returns false when the player did not take the
+     * file; the track it was to replace is then still there.
      */
     fun wrap(
         controller: PlayerEngineController,
-        replaceExternalSubtitle: (replacedUrl: String, path: String) -> Unit,
+        replaceExternalSubtitle: suspend (replacedUrl: String, path: String) -> Boolean,
     ): PlayerEngineController =
         AutoSyncMpvEngineController(controller, this, replaceExternalSubtitle)
 
@@ -132,7 +133,7 @@ internal class AutoSyncMpvCoordinator(
         url: String,
         candidateScope: AutoSyncCandidateScope,
         base: PlayerEngineController,
-        replaceExternalSubtitle: (replacedUrl: String, path: String) -> Unit,
+        replaceExternalSubtitle: suspend (replacedUrl: String, path: String) -> Boolean,
     ) {
         cancel()
         val token = operationToken
@@ -194,9 +195,9 @@ internal class AutoSyncMpvCoordinator(
                 },
                 commit = { _, path, _ ->
                     if (!isOwnerValid()) return@AutoSyncProgressiveSession false
-                    replaceExternalSubtitle(activeExternalSubtitleSource, path)
-                    activeExternalSubtitleSource = path
-                    true
+                    val accepted = replaceExternalSubtitle(activeExternalSubtitleSource, path)
+                    if (accepted) activeExternalSubtitleSource = path
+                    accepted
                 },
                 onApplied = { proposal, keptOriginal ->
                     val preserveReusedDelay = proposal.reused && proposal.subtitleUrl == url
@@ -337,7 +338,7 @@ internal class AutoSyncMpvCoordinator(
 internal open class AutoSyncMpvEngineController(
     private val base: PlayerEngineController,
     private val coordinator: AutoSyncMpvCoordinator,
-    private val replaceExternalSubtitle: (replacedUrl: String, path: String) -> Unit,
+    private val replaceExternalSubtitle: suspend (replacedUrl: String, path: String) -> Boolean,
 ) : PlayerEngineController by base, AutoSyncPlayerController {
 
     override fun setAutoSyncContent(contentType: String?, videoId: String?, filename: String?) =

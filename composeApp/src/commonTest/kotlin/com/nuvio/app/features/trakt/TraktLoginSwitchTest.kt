@@ -109,6 +109,31 @@ class TraktLoginSwitchTest {
     }
 
     @Test
+    fun `a callback counts only for the sign-in the active profile waits for`() {
+        fun callback(state: String) = auth.answerToPending("${TraktConfig.REDIRECT_URI}?code=c$state", auth.activeProfileId())
+        fun waitFor(profileId: Int, attempt: String) {
+            payloads[profileId] = traktTestJson.encodeToString(TraktAuthState(pendingAuthorizationState = attempt))
+            switchTo(profileId)
+        }
+        waitFor(1, "attempt")
+        assertEquals("c", callback("&state=attempt")?.get("code"))
+        assertNull(callback(""))
+        assertNull(callback("&state="))
+
+        switchTo(2)
+        assertNull(callback("&state=attempt"))
+        assertNull(callback(""))
+        assertEquals("bob-token", stored(2).accessToken)
+
+        waitFor(1, "newer")
+        assertNull(callback("&state=attempt"))
+        assertEquals("newer", stored(1).pendingAuthorizationState)
+
+        auth.onCancelAuthorization(1)
+        assertNull(callback("&state=newer"))
+    }
+
+    @Test
     fun `a job gets no headers once another sign-in took the place of its own`() = runBlocking {
         val alice = assertNotNull(auth.currentLogin())
         assertEquals("Bearer alice-token", withContext(alice) { auth.authorizedHeaders() }?.get("Authorization"))

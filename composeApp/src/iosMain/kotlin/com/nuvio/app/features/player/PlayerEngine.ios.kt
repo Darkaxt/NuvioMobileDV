@@ -350,7 +350,10 @@ actual fun PlatformPlayerSurface(
     }
     val autoSyncController = remember(controller, autoSyncCoordinator) {
         object :
-            AutoSyncMpvEngineController(controller, autoSyncCoordinator, bridge::replaceExternalSubtitle),
+            AutoSyncMpvEngineController(controller, autoSyncCoordinator, { replacedUrl, path ->
+                bridge.replaceExternalSubtitle(replacedUrl, path)
+                true
+            }),
             PlayerSystemControlSource by controller {}
     }
 

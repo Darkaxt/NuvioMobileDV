@@ -2481,10 +2481,18 @@ private class NuvioLibmpvView(
     }
 
     /**
-     * A synced copy at [path] replaced the subtitle loaded from [replacedUrl]: a request for the
-     * original that is still queued or downloading must not select it over the copy. While the file
-     * is (re)loading, the copy is queued in the original's place and added after the startup tracks;
-     * returns true then, and the caller must not add it now.
+     * While the file is (re)loading, a synced copy at [path] waits in the place of the requested
+     * subtitle from [replacedUrl] and is added after the startup tracks; returns true then, and the
+     * caller must not add it now.
+     */
+    private fun queueReplacementNow(replacedUrl: String?, path: String): Boolean =
+        !startupSubtitlesAttached && supersedeRequestedSubtitleNow(replacedUrl, path)
+
+    /**
+     * mpv took the synced copy at [path] for the subtitle loaded from [replacedUrl]: a request for the
+     * original that is still queued or downloading must not select it over the copy, and a reload
+     * opens the copy. Not called for a copy mpv refused, so the working subtitle stays selected.
+     * False when neither subtitle was requested.
      */
     private fun supersedeRequestedSubtitleNow(replacedUrl: String?, path: String): Boolean {
         fun String.isReplacedBy(path: String) = this == replacedUrl || isEarlierCopyOf(path)
@@ -2493,7 +2501,7 @@ private class NuvioLibmpvView(
         subtitleRequest++
         selectedSubtitleUrl = path
         pendingSubtitleUrl = if (startupSubtitlesAttached) null else path
-        return !startupSubtitlesAttached
+        return true
     }
 
     /**
@@ -2978,37 +2986,44 @@ private class NuvioLibmpvView(
             }
         }
 
+    private fun externalSubtitleTracksNow() = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
+        .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
+
     /**
      * Loads the local subtitle file at [path] in place of the external track loaded from
      * [replacedUrl], under that track's label and language. Earlier AutoSync copies are dropped too.
+     * Returns false, with every track left as it was, when mpv does not take the file.
      */
-    fun replaceExternalSubtitle(replacedUrl: String, path: String) {
-        executeMpv {
-            fun externalSubtitleTracks() = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
-                .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
-
-            if (supersedeRequestedSubtitleNow(replacedUrl, path)) return@executeMpv
-            val replacedSource = subtitleSource(replacedUrl)
-            val earlierCopyPrefix = "${path.substringBeforeLast('/')}/$LIBMPV_AUTOSYNC_FILE_PREFIX"
-            val replaced = externalSubtitleTracks()
-                .lastOrNull { node -> node.nodeString("external-filename") == replacedSource }
-            val title = replaced?.let { node ->
-                node.nodeString("title") ?: node.nodeString("external-filename")?.substringAfterLast('/')
-            }
-            val language = replaced?.nodeString("lang")
-            when {
-                title != null && language != null -> mpv.command("sub-add", path, "cached", title, language)
-                title != null -> mpv.command("sub-add", path, "cached", title)
-                else -> mpv.command("sub-add", path, "cached")
-            }
-            externalSubtitleTracks()
-                .filter { node ->
-                    val filename = node.nodeString("external-filename") ?: return@filter false
-                    filename != path &&
-                        (filename == replacedSource || filename.startsWith(earlierCopyPrefix))
+    suspend fun replaceExternalSubtitle(replacedUrl: String, path: String): Boolean {
+        if (released.get()) return false
+        return withContext(mpvDispatcher) {
+            if (released.get()) return@withContext false
+            runCatching {
+                if (queueReplacementNow(replacedUrl, path)) return@runCatching true
+                val replacedSource = subtitleSource(replacedUrl)
+                val earlierCopyPrefix = "${path.substringBeforeLast('/')}/$LIBMPV_AUTOSYNC_FILE_PREFIX"
+                val replaced = externalSubtitleTracksNow()
+                    .lastOrNull { node -> node.nodeString("external-filename") == replacedSource }
+                val title = replaced?.let { node ->
+                    node.nodeString("title") ?: node.nodeString("external-filename")?.substringAfterLast('/')
                 }
-                .mapNotNull { node -> node.nodeInt("id") }
-                .forEach { id -> mpv.command("sub-remove", id.toString()) }
+                subAddNow(path, "cached", title, replaced?.nodeString("lang"))
+                val tracks = externalSubtitleTracksNow()
+                if (tracks.none { node -> node.nodeString("external-filename") == path }) return@runCatching false
+                supersedeRequestedSubtitleNow(replacedUrl, path)
+                tracks
+                    .filter { node ->
+                        val filename = node.nodeString("external-filename") ?: return@filter false
+                        filename != path &&
+                            (filename == replacedSource || filename.startsWith(earlierCopyPrefix))
+                    }
+                    .mapNotNull { node -> node.nodeInt("id") }
+                    .forEach { id -> runCatching { mpv.command("sub-remove", id.toString()) } }
+                true
+            }.getOrElse {
+                Log.w(TAG, "Failed to replace external subtitle: ${it.message}")
+                false
+            }
         }
     }
 
@@ -3042,15 +3057,12 @@ private class NuvioLibmpvView(
         return withContext(mpvDispatcher) {
             if (released.get()) return@withContext null
             runCatching {
-                fun externalSubtitleTracks() = mpv.getPropertyNode("track-list")?.asArray()?.toList().orEmpty()
-                    .filter { node -> node.nodeString("type") == "sub" && node.nodeBoolean("external") == true }
-
                 val wasPaused = mpv.getPropertyBoolean("pause") ?: false
                 // While reloading, the copy is queued and selected once the file is open.
-                if (supersedeRequestedSubtitleNow(replacedUrl, path)) return@runCatching null
+                if (queueReplacementNow(replacedUrl, path)) return@runCatching null
                 val replacedSource = replacedUrl?.let(::subtitleSource)
                 val replaced = replacedSource?.let { source ->
-                    externalSubtitleTracks()
+                    externalSubtitleTracksNow()
                         .lastOrNull { node -> node.nodeString("external-filename") == source }
                 }
                 val safeTitle = title?.takeIf { it.isNotBlank() }
@@ -3064,6 +3076,9 @@ private class NuvioLibmpvView(
                     safeTitle != null -> mpv.command("sub-add", path, "select", safeTitle)
                     else -> mpv.command("sub-add", path, "select")
                 }
+                // Not taken: the copy or original shown until now stays.
+                if (externalSubtitleTracksNow().none { it.nodeString("external-filename") == path }) return@runCatching null
+                supersedeRequestedSubtitleNow(replacedUrl, path)
                 mpv.setPropertyBoolean("sub-visibility", !styledSubtitleVisible)
                 val added = mpv.getPropertyString("sid")?.toIntOrNull()
                 if (replaceTrackId != null && replaceTrackId != added) {
@@ -3071,7 +3086,7 @@ private class NuvioLibmpvView(
                 }
                 // Drop the original URL track so libmpv's track-list doesn't show a duplicate entry.
                 if (replacedSource != null) {
-                    externalSubtitleTracks()
+                    externalSubtitleTracksNow()
                         .filter { node ->
                             val id = node.nodeInt("id") ?: return@filter false
                             val filename = node.nodeString("external-filename") ?: return@filter false
