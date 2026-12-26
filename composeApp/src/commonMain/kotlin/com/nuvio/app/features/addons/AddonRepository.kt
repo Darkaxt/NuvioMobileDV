@@ -176,9 +176,8 @@ object AddonRepository {
     }
 
     fun dismissTrackingConsent(manifest: AddonManifest): Unit = synchronized(stateLock) {
-        if (consentRequest?.first !== manifest) return
-        consentRequest = null
-        _pendingTrackingConsent.value = null
+        if (consentRequest?.first === manifest) consentRequest = null
+        if (_pendingTrackingConsent.value === manifest) _pendingTrackingConsent.value = null
     }
 
     suspend fun installWithTrackingConsent(manifest: AddonManifest): AddAddonResult {
