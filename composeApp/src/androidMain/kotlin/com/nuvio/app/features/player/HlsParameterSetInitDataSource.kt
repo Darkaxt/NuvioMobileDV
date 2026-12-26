@@ -47,12 +47,15 @@ internal class HlsParameterSetInitDataSource(
         if (dataSpec.position != 0L || !isPlaylist(dataSpec.uri, upstream.responseHeaders)) return length
 
         val head = readHead(upstream)
-        videoFileMimeType(head)?.let { mimeType ->
-            if (videoFiles.size >= MAX_VIDEO_FILES) videoFiles.clear()
-            videoFiles[dataSpec.uri.toString()] = mimeType
+        val address = dataSpec.uri.toString()
+        videoFiles.remove(address)
+        if (!startsPlaylist(head)) {
+            videoFileMimeType(head)?.let { mimeType ->
+                if (videoFiles.size >= MAX_VIDEO_FILES) videoFiles.clear()
+                videoFiles[address] = mimeType
+            }
             return passThrough(head, length)
         }
-        if (!isPlaylistText(head)) return passThrough(head, length)
         val body = head + readUpTo(MAX_PLAYLIST_BYTES - head.size, upstream)
         if (body.size >= MAX_PLAYLIST_BYTES) return passThrough(body, length)
         val baseUri = (upstream.uri ?: dataSpec.uri).toString()
@@ -135,10 +138,6 @@ internal class HlsParameterSetInitDataSource(
         private const val MAX_VIDEO_FILES = 64
         private const val MAX_PLAYLIST_BYTES = 16 * 1024 * 1024
 
-        /** The player refuses a playlist that does not start like this, so anything else need not be read. */
-        private fun isPlaylistText(head: ByteArray): Boolean =
-            head.toString(Charsets.UTF_8).removePrefix("\uFEFF").trimStart().startsWith("#EXTM3U")
-
         private fun isPlaylist(uri: Uri, headers: Map<String, List<String>>): Boolean {
             val path = uri.path.orEmpty().lowercase()
             if (path.endsWith(".m3u8") || path.endsWith(".m3u")) return true
@@ -195,6 +194,10 @@ internal fun <T : Any> resultWithin(timeoutMs: Long, block: () -> T?): T? {
         throw InterruptedIOException()
     }
 }
+
+/** The player refuses a playlist that does not start like this, so anything else need not be read. */
+internal fun startsPlaylist(head: ByteArray): Boolean =
+    head.toString(Charsets.UTF_8).removePrefix("\uFEFF").trimStart().startsWith("#EXTM3U")
 
 /** The container the first bytes of a video file name; null for a playlist or anything else. */
 internal fun videoFileMimeType(head: ByteArray): String? {
