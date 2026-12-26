@@ -21,6 +21,7 @@ class TraktLoginSwitchTest {
     private val defaultPost = auth.postJson
     private val defaultCredentials = auth.credentialsConfigured
     private val defaultText = auth.localizedString
+    private val defaultLibraryHeaders = TraktLibraryRepository.headers
 
     private val payloads = mutableMapOf<Int, String>()
     private lateinit var syncStore: MemoryTraktSyncStore
@@ -32,6 +33,8 @@ class TraktLoginSwitchTest {
         auth.savePayload = { profileId, payload -> payloads[profileId] = payload }
         auth.credentialsConfigured = { true }
         auth.localizedString = { "text" }
+        // A sign-in makes the library refresh itself in the background; without headers it asks nothing.
+        TraktLibraryRepository.headers = { null }
         payloads[1] = login("alice")
         payloads[2] = login("bob")
         switchTo(1)
@@ -49,6 +52,7 @@ class TraktLoginSwitchTest {
         auth.postJson = defaultPost
         auth.credentialsConfigured = defaultCredentials
         auth.localizedString = defaultText
+        TraktLibraryRepository.headers = defaultLibraryHeaders
     }
 
     @Test
