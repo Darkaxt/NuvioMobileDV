@@ -67,6 +67,17 @@ from `app/build.gradle.kts`, verifies the APK, and publishes a normal (non-draft
 non-prerelease) `tv-v<version>` release with `make_latest=false`; it refuses an
 existing tag, so every release needs a new bump.
 
+### Test and release traps
+
+- Tests: `:app:testFullDebugUnitTest`. They need `TRAKT_CLIENT_ID` and `TRAKT_CLIENT_SECRET` in the
+  gitignored `local.properties` and `local.dev.properties`; any placeholder value works.
+- Robolectric tests need `@ConscryptMode(ConscryptMode.Mode.OFF)` on Windows.
+- Do not pass the version between jobs as a job output: GitHub drops an output that looks like a
+  masked secret. The publish job reads it from `app/build.gradle.kts`.
+- "Fixes #n" in a commit on `tv` does not close the issue, because `tv` is not the default branch.
+  Close it by hand with the commit.
+- Cloud settings and keys reach the app only on restart or when a profile is selected.
+
 ## Full list page with filters (from 1.1.1-nuviodv.3)
 
 `ui/screens/catalog` shows one list as a grid with a filter and sort bar: genre, minimum score by
