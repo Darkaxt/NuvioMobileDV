@@ -29,7 +29,7 @@ class UsenetChipGroupsTest {
         assertEquals(listOf("1", "2"), state.filteredGroups.single().streams.map { it.title })
     }
 
-    @Test fun `with its own name, or before results, Usenet is one chip under its shown name`() {
+    @Test fun `Usenet shows one chip while loading or using a custom name`() {
         val named = AddonStreamGroup(BUILT_IN_USENET_GROUP_NAME, BUILT_IN_USENET_GROUP_ID,
             listOf(result("1", "Mine"), result("2", "Mine")), displayName = "Mine")
         assertEquals(listOf("Mine"), listOf(named).chipGroups().map { it.addonName })
