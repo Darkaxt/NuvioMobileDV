@@ -231,10 +231,13 @@ internal class SidecarSubtitleController(
             view.setTag(R.id.player_view_sidecar_generation_tag, generation)
             view.setCues(presentCues(emptyList()))
         }
-        fun isCurrent() =
-            activeSidecarSubtitleKey == subtitleKey && activeSidecarGeneration == generation
-
-        sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
+        val loadJob = scope.launch(Dispatchers.Main.immediate, start = CoroutineStart.LAZY) {
+            val thisJob = coroutineContext[Job]
+            fun isCurrent() =
+                isActive &&
+                    sidecarSubtitleJob === thisJob &&
+                    activeSidecarSubtitleKey == subtitleKey &&
+                    activeSidecarGeneration == generation
             try {
                 val rawBody = rawBodyLoader?.invoke() ?: withContext(Dispatchers.IO) {
                     val download = httpGetSubtitleBytes(url = url, headers = headers)
@@ -291,6 +294,8 @@ internal class SidecarSubtitleController(
                 }
             }
         }
+        sidecarSubtitleJob = loadJob
+        loadJob.start()
         return true
     }
 
@@ -404,6 +409,7 @@ internal class SidecarSubtitleController(
         newUrl: String,
         cues: List<CuesWithTiming>,
         expectedGeneration: Long? = null,
+        replaceActiveJobOnSameUrl: Boolean = false,
     ): Boolean {
         if (cues.isEmpty() || activeSidecarSubtitleKey != expectedCurrentUrl) return false
         if (expectedGeneration != null && activeSidecarGeneration != expectedGeneration) return false
@@ -412,7 +418,12 @@ internal class SidecarSubtitleController(
         if (urlChanged) {
             sidecarSubtitleJob?.cancel()
             activeSidecarSubtitleKey = newUrl
+            subtitleMimeType = PlayerSubtitleUtils.mimeTypeFromUrl(newUrl)
             activeSidecarGeneration = ++sidecarGenerationCounter
+        } else if (replaceActiveJobOnSameUrl) {
+            // Stop any in-flight original download/parse job so it cannot overwrite synced cues,
+            // while keeping activeSidecarGeneration unchanged for audio sync compatibility.
+            sidecarSubtitleJob?.cancel()
         }
 
         val committedGeneration = activeSidecarGeneration
@@ -423,7 +434,7 @@ internal class SidecarSubtitleController(
         }
         renderSidecarCuesAtCurrentPosition()
 
-        if (urlChanged) {
+        if (urlChanged || replaceActiveJobOnSameUrl) {
             sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
                 while (
                     isActive &&
@@ -433,6 +444,38 @@ internal class SidecarSubtitleController(
                     renderSidecarCuesAtCurrentPosition()
                     delay(SIDECAR_RENDER_INTERVAL_MS)
                 }
+            }
+        }
+        return true
+    }
+
+    internal fun startPreparedSidecarSubtitle(
+        newUrl: String,
+        cues: List<CuesWithTiming>,
+    ): Boolean {
+        if (cues.isEmpty()) return false
+        // The sidecar takes over the add-on subtitle: an external libass track would stay on
+        // screen next to it (libass ignores disabled text tracks while one is set).
+        stopLibassAddonSubtitle()
+        sidecarSubtitleJob?.cancel()
+        val generation = ++sidecarGenerationCounter
+        activeSidecarGeneration = generation
+        activeSidecarSubtitleKey = newUrl
+        subtitleMimeType = PlayerSubtitleUtils.mimeTypeFromUrl(newUrl)
+        sidecarTimedCues = cues
+        resetSidecarCursor()
+        postToSubtitleView { view ->
+            view.setTag(R.id.player_view_sidecar_generation_tag, generation)
+        }
+        renderSidecarCuesAtCurrentPosition()
+        sidecarSubtitleJob = scope.launch(Dispatchers.Main.immediate) {
+            while (
+                isActive &&
+                activeSidecarSubtitleKey == newUrl &&
+                activeSidecarGeneration == generation
+            ) {
+                renderSidecarCuesAtCurrentPosition()
+                delay(SIDECAR_RENDER_INTERVAL_MS)
             }
         }
         return true

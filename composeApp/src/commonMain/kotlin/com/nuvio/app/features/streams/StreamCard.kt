@@ -362,7 +362,7 @@ private fun SourceColumn(stream: StreamItem, model: StreamCardModel, showAddonLo
             )
         }
         Text(
-            text = stream.addonName,
+            text = stream.usenetLabel ?: stream.addonName,
             style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp),
             color = tokens.colors.textSecondary,
             maxLines = 1,
@@ -406,7 +406,7 @@ private fun NarrowStatsRow(stream: StreamItem, model: StreamCardModel, showAddon
                 contentScale = ContentScale.Fit,
             )
         }
-        StatText(stream.addonName)
+        StatText(stream.usenetLabel ?: stream.addonName)
         SourceItems(model)
     }
 }
