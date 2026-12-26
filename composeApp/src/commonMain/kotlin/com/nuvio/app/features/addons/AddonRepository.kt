@@ -62,6 +62,13 @@ object AddonRepository {
         selectSync(resolveEffectiveProfileId(profileId))
     }
 
+    /** The shown profile may have started or stopped using the primary profile's add-ons. */
+    internal fun onProfilesRefreshed(): Unit = synchronized(stateLock) {
+        if (!initialized || sync.profileId == resolveEffectiveProfileId(ProfileRepository.activeProfileId)) return
+        loadLocalAddons()
+        scheduleSync(sync, delayMs = 0L, pendingOnly = false)
+    }
+
     fun clearLocalState() = synchronized(stateLock) {
         reset(AddonSync(1, null))
     }
@@ -73,18 +80,19 @@ object AddonRepository {
         sync = target
         initialized = false
         _uiState.value = AddonsUiState()
+        consentRequest = null
         _pendingTrackingConsent.value = null
     }
 
     private fun selectSync(profileId: Int) {
-        val account = currentAddonAccount()
+        val account = addonOwner()
         if (sync.profileId != profileId || sync.account != account) {
             reset(AddonSync(profileId, account))
         }
     }
 
     private fun isCurrent(target: AddonSync): Boolean =
-        target === sync && target.account == currentAddonAccount() &&
+        target === sync && target.account == addonOwner() &&
             target.profileId == resolveEffectiveProfileId(ProfileRepository.activeProfileId)
 
     suspend fun pullFromServer(profileId: Int) {
@@ -99,6 +107,8 @@ object AddonRepository {
     private suspend fun syncAddons(target: AddonSync, pendingOnly: Boolean): Unit = syncMutex.withLock {
         synchronized(stateLock) {
             if (!isCurrent(target) || (pendingOnly && target.pending.isEmpty())) return
+            // Cached profiles are open before the sign-in is confirmed; their edits wait until then.
+            if (target.account != currentAddonAccount()) return
         }
         val remote = target.pull()
         currentCoroutineContext().ensureActive()
@@ -157,19 +167,29 @@ object AddonRepository {
     private val _pendingTrackingConsent = MutableStateFlow<AddonManifest?>(null)
     val pendingTrackingConsent: StateFlow<AddonManifest?> = _pendingTrackingConsent.asStateFlow()
 
-    fun requestTrackingConsent(manifest: AddonManifest) {
-        _pendingTrackingConsent.value = manifest
+    /** The add-on last found to need consent, with the profile it was opened for. */
+    private var consentRequest: Pair<AddonManifest, AddonSync>? = null
+
+    /** Shows the consent dialog, unless another profile or a newer request took its place. */
+    fun requestTrackingConsent(manifest: AddonManifest): Unit = synchronized(stateLock) {
+        if (consentTarget(manifest) != null) _pendingTrackingConsent.value = manifest
     }
 
-    fun dismissTrackingConsent() {
+    fun dismissTrackingConsent(manifest: AddonManifest): Unit = synchronized(stateLock) {
+        if (consentRequest?.first !== manifest) return
+        consentRequest = null
         _pendingTrackingConsent.value = null
     }
 
     suspend fun installWithTrackingConsent(manifest: AddonManifest): AddAddonResult {
-        _pendingTrackingConsent.value = null
-        val target = synchronized(stateLock) { sync }
+        val target = synchronized(stateLock) {
+            consentTarget(manifest).also { dismissTrackingConsent(manifest) }
+        } ?: return AddAddonResult.Error(getString(Res.string.addon_load_manifest_failed))
         return installManifest(target, manifest)
     }
+
+    private fun consentTarget(manifest: AddonManifest): AddonSync? =
+        consentRequest?.takeIf { (requested, target) -> requested === manifest && isCurrent(target) }?.second
 
     suspend fun addAddon(rawUrl: String): AddAddonResult {
         if (isUsingPrimaryAddonsFromSecondaryProfile()) {
@@ -201,6 +221,10 @@ object AddonRepository {
         }
 
         if (manifest.isTrackingAddon) {
+            val belongs = synchronized(stateLock) {
+                isCurrent(target).also { if (it) consentRequest = manifest to target }
+            }
+            if (!belongs) return AddAddonResult.Error(getString(Res.string.addon_load_manifest_failed))
             return AddAddonResult.TrackingConsentRequired(manifest)
         }
         return installManifest(target, manifest)
@@ -324,26 +348,30 @@ object AddonRepository {
         persist()
         if (sync.account == null) return
         sync.enqueue(edit)
-        schedulePush(sync)
+        scheduleSync(sync)
     }
 
     internal fun retryPendingEdits(profileId: Int) = synchronized(stateLock) {
         if (profileId == sync.profileId && canEdit() && sync.pending.isNotEmpty() && pushJob == null) {
-            schedulePush(sync)
+            scheduleSync(sync)
         }
     }
 
-    private fun schedulePush(target: AddonSync) {
+    private fun scheduleSync(
+        target: AddonSync,
+        delayMs: Long = ADDON_PUSH_DEBOUNCE_MS,
+        pendingOnly: Boolean = true,
+    ) {
         pushJob?.cancel()
         pushJob = scope.launch {
-            delay(ADDON_PUSH_DEBOUNCE_MS)
+            delay(delayMs)
             val job = currentCoroutineContext().job
             synchronized(stateLock) {
                 if (pushJob !== job) return@launch
                 pushJob = null
             }
             try {
-                syncAddons(target, pendingOnly = true)
+                syncAddons(target, pendingOnly)
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Throwable) {

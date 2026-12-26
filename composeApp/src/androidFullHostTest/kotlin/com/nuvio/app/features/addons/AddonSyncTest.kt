@@ -11,6 +11,7 @@ import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.ServerConfigurationStorage
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.ProfileStorage
 import com.russhwolf.settings.SettingsInitializer
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -56,6 +57,9 @@ class AddonSyncTest {
     @Volatile private var failRead = false
     @Volatile private var failWrite = false
     @Volatile private var total: Int? = null
+    @Volatile private var omitTotal = false
+    @Volatile private var holdUser = CountDownLatch(0)
+    @Volatile private var profiles = "[]"
 
     private fun url(index: Int) = server.url("/$index/manifest.json").toString()
 
@@ -66,6 +70,8 @@ class AddonSyncTest {
         AuthStorage.initialize(context)
         AddonStorage.initialize(context)
         ServerConfigurationStorage.initialize(context)
+        ProfileStorage.initialize(context)
+        ProfileStorage.savePayload("")
         ProfileRepository.clearInMemory()
         AddonRepository.clearLocalState()
         server.dispatcher = object : Dispatcher() {
@@ -73,7 +79,13 @@ class AddonSyncTest {
                 "/auth/v1/token" -> response(
                     """{"access_token":"test-access","refresh_token":"test-refresh","expires_in":3600,"token_type":"bearer","user":$user}""",
                 )
-                "/auth/v1/user" -> response(user)
+                "/auth/v1/user" -> {
+                    check(holdUser.await(10, TimeUnit.SECONDS))
+                    response(user)
+                }
+                "/rest/v1/rpc/sync_pull_profiles" -> response(profiles)
+                "/tracking/manifest.json" ->
+                    response("""{"id":"tracking","name":"Tracking","version":"1.0","resources":["player"]}""")
                 "/rest/v1/addons" -> {
                     val rows = remote
                     val profile = request.requestUrl!!.queryParameter("profile_id")!!.removePrefix("eq.").toInt()
@@ -83,7 +95,9 @@ class AddonSyncTest {
                         response("""{"message":"Read failed"}""").setResponseCode(403)
                     } else {
                         val range = if (rows.isEmpty()) "*" else "0-${rows.lastIndex}"
-                        response(json.encodeToString(rows)).setHeader("Content-Range", "$range/${total ?: rows.size}")
+                        response(json.encodeToString(rows)).apply {
+                            if (!omitTotal) setHeader("Content-Range", "$range/${total ?: rows.size}")
+                        }
                     }
                 }
                 "/rest/v1/rpc/sync_push_addons" -> {
@@ -122,7 +136,9 @@ class AddonSyncTest {
     fun tearDown(): Unit = runBlocking {
         holdRead.countDown()
         holdWrite.countDown()
+        holdUser.countDown()
         AddonRepository.clearLocalState()
+        ProfileRepository.clearInMemory()
         AuthRepository.prepareForServerSwitch().getOrThrow()
         SupabaseProvider.reset()
         ServerConfigurationRepository.useOfficial()
@@ -272,6 +288,89 @@ class AddonSyncTest {
         ProfileRepository.selectProfile(1)
         AddonRepository.pullFromServer(1)
         assertEquals((2..74).map(::url), nextWrite().map { it.url })
+    }
+
+    @Test
+    fun aListWithoutATotalIsNotTakenForTheWholeOne(): Unit = runBlocking {
+        initialize(url(1))
+        val all = remote
+        remote = all.take(1)
+        omitTotal = true
+        AddonRepository.setAddonEnabled(url(1), true)
+        assertEquals(1, reads.poll(5, TimeUnit.SECONDS))
+        assertNull(writes.poll(800, TimeUnit.MILLISECONDS))
+        assertNotNull(AddonStorage.loadPendingEdits(1))
+        remote = all
+        omitTotal = false
+        AddonRepository.pullFromServer(1)
+        assertEquals(74, nextWrite().size)
+    }
+
+    @Test
+    fun consentAskedForOneProfileIsNotGivenByAnother(): Unit = runBlocking {
+        initialize()
+        val tracking = server.url("/tracking/manifest.json").toString()
+        val asked = assertIs<AddAddonResult.TrackingConsentRequired>(AddonRepository.addAddon(tracking)).manifest
+        ProfileRepository.selectProfile(2)
+        AddonRepository.initialize()
+
+        AddonRepository.requestTrackingConsent(asked)
+        assertNull(AddonRepository.pendingTrackingConsent.value)
+        assertIs<AddAddonResult.Error>(AddonRepository.installWithTrackingConsent(asked))
+        assertTrue(AddonStorage.loadInstalledAddonUrls(2).isEmpty())
+
+        val own = assertIs<AddAddonResult.TrackingConsentRequired>(AddonRepository.addAddon(tracking)).manifest
+        AddonRepository.requestTrackingConsent(own)
+        AddonRepository.dismissTrackingConsent(asked)
+        assertEquals(own, AddonRepository.pendingTrackingConsent.value)
+        assertIs<AddAddonResult.Success>(AddonRepository.installWithTrackingConsent(own))
+        assertNull(AddonRepository.pendingTrackingConsent.value)
+        assertEquals(listOf(tracking), AddonStorage.loadInstalledAddonUrls(2))
+    }
+
+    @Test
+    fun anEditWhileTheSignInIsCheckedReachesTheServerAfterwards(): Unit = runBlocking {
+        profiles = """[{"profile_index":1,"name":"Viewer"}]"""
+        ProfileRepository.pullProfiles()
+        remote = remote.take(2)
+        holdUser = CountDownLatch(1)
+        AuthRepository.reinitialize()
+        ProfileRepository.clearInMemory()
+        assertTrue(ProfileRepository.loadCachedProfiles())
+        initialize(url(1), url(2))
+        AddonRepository.setAddonEnabled(url(1), true)
+        assertNull(reads.poll(800, TimeUnit.MILLISECONDS))
+        assertEquals(AuthState.Loading, AuthRepository.state.value)
+
+        holdUser.countDown()
+        withTimeout(5000) { AuthRepository.state.first { it is AuthState.Authenticated } }
+        AddonRepository.pullFromServer(1)
+
+        assertEquals(listOf(true, false), nextWrite().map { it.enabled })
+        assertEquals(listOf(true, false), AddonRepository.uiState.value.addons.map { it.enabled })
+        assertNull(AddonStorage.loadPendingEdits(1))
+    }
+
+    @Test
+    fun aProfileThatStopsSharingShowsItsOwnAddons(): Unit = runBlocking {
+        fun sharing(on: Boolean) =
+            """[{"profile_index":1,"name":"Main"},{"profile_index":2,"name":"Second","uses_primary_addons":$on}]"""
+        profiles = sharing(true)
+        ProfileRepository.pullProfiles()
+        ProfileRepository.selectProfile(2)
+        AddonRepository.initialize()
+        AddonRepository.pullFromServer(2)
+        assertEquals(1, reads.poll(5, TimeUnit.SECONDS))
+        assertEquals(74, AddonRepository.uiState.value.addons.size)
+
+        for ((on, owner, own) in listOf(Triple(false, 2, 3), Triple(true, 1, 5))) {
+            remote = (1..own).map { AddonRow(url(it), enabled = false) }
+            profiles = sharing(on)
+            ProfileRepository.pullProfiles()
+            assertEquals(owner, reads.poll(5, TimeUnit.SECONDS))
+            withTimeout(5000) { AddonRepository.uiState.first { it.addons.size == own } }
+        }
+        assertTrue(writes.isEmpty())
     }
 
     private fun initialize(vararg urls: String) {

@@ -169,7 +169,8 @@ class PluginSyncTest {
                 // The profile was deleted meanwhile, so the first one is shown again.
                 AddonRepository.clearLocalState()
                 PluginRepository.clearLocalState()
-                return MockResponse().setHeader("Content-Type", "application/json").setBody("""[{"url":"$url"}]""")
+                return MockResponse().setHeader("Content-Type", "application/json").setHeader("Content-Range", "0-0/1")
+                    .setBody("""[{"url":"$url"}]""")
             }
         }
 
@@ -251,7 +252,8 @@ class PluginSyncTest {
     }
 
     private fun respond(body: String) {
-        server.enqueue(MockResponse().setHeader("Content-Type", "application/json").setBody(body))
+        val response = MockResponse().setHeader("Content-Type", "application/json").setBody(body)
+        server.enqueue(if (body == "[]") response.setHeader("Content-Range", "*/0") else response)
     }
 
     private fun assertPullsOnly(table: String, count: Int = 1) {

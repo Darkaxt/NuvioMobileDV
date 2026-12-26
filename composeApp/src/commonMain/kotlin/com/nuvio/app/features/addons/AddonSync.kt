@@ -81,6 +81,16 @@ internal fun currentAddonAccount(): AddonAccount? {
     return AddonAccount(userId, ServerConfigurationRepository.active.value.backendUrl)
 }
 
+/**
+ * Whose add-ons are shown. While the stored sign-in is still being checked, or cannot be, that is the
+ * account whose cached profiles are open: edits wait for it instead of being lost.
+ */
+internal fun addonOwner(): AddonAccount? {
+    if (AuthRepository.state.value is AuthState.Authenticated) return currentAddonAccount()
+    val userId = ProfileRepository.cachedProfilesUserId?.takeIf(String::isNotBlank) ?: return null
+    return AddonAccount(userId, ServerConfigurationRepository.active.value.backendUrl)
+}
+
 @Serializable
 private data class PendingEdits(val account: AddonAccount, val edits: List<AddonEdit>)
 
@@ -118,9 +128,8 @@ internal class AddonSync(val profileId: Int, val account: AddonAccount?) {
             count(Count.EXACT)
         }
         val rows = response.decodeList<AddonRow>()
-        response.countOrNull()?.let { total ->
-            check(total == rows.size.toLong()) { "Incomplete add-on list for profile $profileId" }
-        }
+        // The list replaces the server's when it is sent back, so it must be known to be complete.
+        check(response.countOrNull() == rows.size.toLong()) { "Incomplete add-on list for profile $profileId" }
         return rows
     }
 

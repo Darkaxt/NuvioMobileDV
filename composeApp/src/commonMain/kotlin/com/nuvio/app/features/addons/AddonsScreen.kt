@@ -188,7 +188,7 @@ private fun AddonsPageHeader(
                     }
                 }
             },
-            onDismiss = AddonRepository::dismissTrackingConsent,
+            onDismiss = { AddonRepository.dismissTrackingConsent(trackingConsentManifest) },
         )
     }
 

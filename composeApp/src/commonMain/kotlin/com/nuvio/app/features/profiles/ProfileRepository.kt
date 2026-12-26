@@ -99,6 +99,9 @@ object ProfileRepository {
 
     val activeProfileId: Int get() = activeProfileIndex
 
+    /** The account the cached profiles belong to; null when none are loaded. */
+    internal val cachedProfilesUserId: String? get() = loadedCacheForUserId
+
     fun setRememberLastProfileEnabled(enabled: Boolean) {
         if (_state.value.rememberLastProfileEnabled == enabled) return
 
@@ -185,6 +188,8 @@ object ProfileRepository {
         if (active != null && active.profileIndex != activeProfileIndex) {
             selectProfile(active.profileIndex)
             _state.value = _state.value.copy(hasEverSelectedProfile = hasEverSelectedProfile)
+        } else {
+            AddonRepository.onProfilesRefreshed()
         }
         deleted.forEach(::removeStoredAccounts)
         persist()
