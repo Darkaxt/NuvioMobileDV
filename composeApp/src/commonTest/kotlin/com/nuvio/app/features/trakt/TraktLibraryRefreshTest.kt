@@ -2,6 +2,8 @@ package com.nuvio.app.features.trakt
 
 import com.nuvio.app.features.addons.RawHttpResponse
 import com.nuvio.app.features.library.LibraryItem
+import com.nuvio.app.features.library.LibraryProfileToken
+import com.nuvio.app.features.library.LibraryRepository
 import com.nuvio.app.features.tracking.TrackingRefreshIntent
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -390,6 +392,53 @@ class TraktLibraryRefreshTest {
         watchlistUpdatedAt = watchlist,
         listsUpdatedAt = lists,
     )
+
+    @Test
+    fun aListNotReadYetIsNotTakenForAnEmptyOne() = runBlocking {
+        val release = CompletableDeferred<Unit>()
+        beforeResponse = { path -> if (path == "/users/me/lists/7/items/movie") release.await() }
+        store.payload = null
+        TraktLibraryRepository.onProfileChanged()
+        TraktLibraryRepository.isAuthenticated = { false }
+        val refresh = async(Dispatchers.Default) { TraktLibraryRepository.refreshNow() }
+        waitUntil { lists("tt0000001").isNotEmpty() }
+
+        // Trakt says it deleted nothing, so the list is read to be sure.
+        val removal = async(Dispatchers.Default) {
+            runCatching {
+                TraktLibraryRepository.applyMembershipChanges(movie("tt0000007"), TraktMembershipChanges(mapOf("trakt:list:7" to false)))
+            }
+        }
+        waitUntil { synchronized(lock) { "POST /users/me/lists/7/items/remove" in requests } }
+        assertEquals(null, store.payload)
+        release.complete(Unit)
+        assertTrue(removal.await().isFailure)
+        withTimeout(5_000L) { refresh.await() }
+        assertEquals(setOf("trakt:list:7"), lists("tt0000007"))
+    }
+
+    @Test
+    fun aRefreshThatFailsHalfwayKeepsTheOtherLists() = runBlocking {
+        failedPath = "/users/me/lists/7/items/movie"
+        clock += 6 * 60_000L
+
+        TraktLibraryRepository.refreshNow()
+        assertEquals(setOf("trakt:list:7"), lists("tt0000007"))
+        TraktLibraryRepository.isAuthenticated = { false }
+        save("tt0000009", "trakt:watchlist")
+
+        TraktLibraryRepository.onProfileChanged()
+        assertEquals(setOf("trakt:list:7"), lists("tt0000007"))
+        assertEquals(setOf("trakt:watchlist"), lists("tt0000009"))
+    }
+
+    @Test
+    fun aChangeForAnotherProfileIsNotSent() = runBlocking {
+        TraktTrackingLibraryProvider.applyMembership(99, movie("tt0000009"), mapOf("trakt:watchlist" to true), false)
+
+        assertEquals(emptyList(), takeRequests())
+        assertTrue(runCatching { LibraryRepository.toggleSaved(movie("tt0000009"), token = LibraryProfileToken(99, 0L)) }.isFailure)
+    }
 
     private fun bodyFor(path: String): String = when (path) {
         "/users/me/watchlist/movies/rank" -> watchlist.joinToString(",", "[", "]", transform = ::movieJson)

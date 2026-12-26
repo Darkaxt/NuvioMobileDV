@@ -94,7 +94,7 @@ jobs:
 
       - name: Verify complete Android host suite on Linux
         run: |
-          ./gradlew :composeApp:testAndroidHostTest --no-daemon --max-workers=2 --no-parallel \
+          ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full --no-daemon --max-workers=2 --no-parallel \
             '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m' \
             -Pkotlin.compiler.execution.strategy=in-process --stacktrace
 
