@@ -59,6 +59,8 @@ object AddonRepository {
     }
 
     fun onProfileChanged(profileId: Int) = synchronized(stateLock) {
+        // The next profile may use the same list, but consent was asked of the one before.
+        clearConsent()
         selectSync(resolveEffectiveProfileId(profileId))
     }
 
@@ -80,6 +82,10 @@ object AddonRepository {
         sync = target
         initialized = false
         _uiState.value = AddonsUiState()
+        clearConsent()
+    }
+
+    private fun clearConsent() {
         consentRequest = null
         _pendingTrackingConsent.value = null
     }
@@ -220,11 +226,15 @@ object AddonRepository {
         }
 
         if (manifest.isTrackingAddon) {
-            val belongs = synchronized(stateLock) {
-                isCurrent(target).also { if (it) consentRequest = manifest to target }
-            }
-            if (!belongs) return AddAddonResult.Error(getString(Res.string.addon_load_manifest_failed))
-            return AddAddonResult.TrackingConsentRequired(manifest)
+            val request = synchronized(stateLock) {
+                when {
+                    !canEdit() || !isCurrent(target) -> null
+                    // The same link again: the dialog already shows this request.
+                    else -> consentRequest?.takeIf { it.first == manifest }
+                        ?: (manifest to target).also { consentRequest = it }
+                }
+            } ?: return AddAddonResult.Error(getString(Res.string.addon_load_manifest_failed))
+            return AddAddonResult.TrackingConsentRequired(request.first)
         }
         return installManifest(target, manifest)
     }

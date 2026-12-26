@@ -329,6 +329,22 @@ class AddonSyncTest {
     }
 
     @Test
+    fun theSameLinkTwiceKeepsTheOpenDialogAndAProfileSwitchClosesIt(): Unit = runBlocking {
+        initialize()
+        suspend fun open() = AddonRepository.addAddon(server.url("/tracking/manifest.json").toString()).let {
+            AddonRepository.requestTrackingConsent(assertIs<AddAddonResult.TrackingConsentRequired>(it).manifest)
+            assertNotNull(AddonRepository.pendingTrackingConsent.value)
+        }
+        open()
+        AddonRepository.onProfileChanged(1)
+        assertNull(AddonRepository.pendingTrackingConsent.value)
+
+        open()
+        assertIs<AddAddonResult.Success>(AddonRepository.installWithTrackingConsent(open()))
+        assertNull(AddonRepository.pendingTrackingConsent.value)
+    }
+
+    @Test
     fun anEditWhileTheSignInIsCheckedReachesTheServerAfterwards(): Unit = runBlocking {
         profiles = """[{"profile_index":1,"name":"Viewer"}]"""
         ProfileRepository.pullProfiles()
