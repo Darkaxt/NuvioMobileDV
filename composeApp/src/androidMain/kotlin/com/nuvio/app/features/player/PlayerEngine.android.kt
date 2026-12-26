@@ -782,7 +782,7 @@ private fun ExoPlayerSurface(
         val selection = exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO) ?: return
         pendingAudioTrackSelection.clear()
         pendingAudioTrackSelection.add(selection)
-        Log.d(TAG, "$reason: preserving audio track index=${selection.index} id=${selection.id}")
+        Log.d(TAG, "$reason: preserving audio track index=${selection.index} id=${selection.format.id}")
     }
 
     DisposableEffect(exoPlayer) {
@@ -1202,6 +1202,13 @@ private fun ExoPlayerSurface(
 
                 override fun getAudioTracks(): List<AudioTrack> =
                     audioTrackCache.tracks(exoPlayer, context)
+
+                override fun getChosenAudioTrack(): AudioTrack? {
+                    val chosen = pendingAudioTrackSelection.firstOrNull()
+                        ?: exoPlayer.captureSelectedTrack(C.TRACK_TYPE_AUDIO)
+                        ?: return null
+                    return chosen.format.toAudioTrack(chosen.index, CustomDefaultTrackNameProvider(context.resources), true)
+                }
 
                 override suspend fun getMediaInfo(): PlayerMediaInfo {
                     val video = exoPlayer.videoFormat
@@ -3347,13 +3354,7 @@ private fun ExoPlayer.shouldKeepPlayerScreenOn(): Boolean =
 private data class TrackSelectionSnapshot(
     val trackType: Int,
     val index: Int,
-    val id: String?,
-    val language: String?,
-    val label: String?,
-    val sampleMimeType: String?,
-    val codecs: String?,
-    val channelCount: Int,
-    val roleFlags: Int,
+    val format: Format,
 )
 
 private fun ExoPlayer.captureSelectedTrack(trackType: Int): TrackSelectionSnapshot? {
@@ -3365,18 +3366,7 @@ private fun ExoPlayer.captureSelectedTrack(trackType: Int): TrackSelectionSnapsh
     for (group in currentTracks.groups) {
         if (group.type != trackType) continue
         if (group == requested || requested == null && group.isSelected) {
-            val format = group.mediaTrackGroup.getFormat(0)
-            return TrackSelectionSnapshot(
-                trackType = trackType,
-                index = idx,
-                id = format.id,
-                language = format.language,
-                label = format.label,
-                sampleMimeType = format.sampleMimeType,
-                codecs = format.codecs,
-                channelCount = format.channelCount,
-                roleFlags = format.roleFlags,
-            )
+            return TrackSelectionSnapshot(trackType, idx, group.mediaTrackGroup.getFormat(0))
         }
         idx++
     }
@@ -3384,48 +3374,8 @@ private fun ExoPlayer.captureSelectedTrack(trackType: Int): TrackSelectionSnapsh
 }
 
 private fun ExoPlayer.restoreTrackSelection(selection: TrackSelectionSnapshot): Boolean {
-    selection.id?.takeIf { it.isNotBlank() }?.let { id ->
-        val restored = selectTrackByPredicate(selection.trackType, "id=$id") { _, format ->
-            format.id == id
-        }
-        if (restored) {
-            return true
-        }
-    }
-
-    selection.label?.takeIf { it.isNotBlank() }?.let { label ->
-        val restored = selectTrackByPredicate(selection.trackType, "label=$label") { _, format ->
-            format.label.equals(label, ignoreCase = true) &&
-                (selection.language.isNullOrBlank() ||
-                    format.language.equals(selection.language, ignoreCase = true))
-        }
-        if (restored) {
-            return true
-        }
-    }
-
-    val technicalMatchIndexes = mutableListOf<Int>()
-    var idx = 0
-    for (group in currentTracks.groups) {
-        if (group.type != selection.trackType) continue
-        val format = group.mediaTrackGroup.getFormat(0)
-        if (
-            !selection.language.isNullOrBlank() &&
-            format.language.equals(selection.language, ignoreCase = true) &&
-            format.sampleMimeType == selection.sampleMimeType &&
-            format.codecs == selection.codecs &&
-            format.channelCount == selection.channelCount &&
-            format.roleFlags == selection.roleFlags
-        ) {
-            technicalMatchIndexes.add(idx)
-        }
-        idx++
-    }
-    if (technicalMatchIndexes.size == 1) {
-        return selectTrackByIndex(selection.trackType, technicalMatchIndexes.first())
-    }
-
-    return selectTrackByIndex(selection.trackType, selection.index)
+    val formats = currentTracks.groups.filter { it.type == selection.trackType }.map { it.mediaTrackGroup.getFormat(0) }
+    return selectTrackByIndex(selection.trackType, indexOfSameTrack(formats, selection.format, selection.index))
 }
 
 private fun PlaybackException.isDecoderFailure(): Boolean =
@@ -3714,22 +3664,21 @@ private fun ExoPlayer.extractAudioTracks(context: Context): List<AudioTrack> {
     var idx = 0
     for (group in currentTracks.groups) {
         if (group.type != C.TRACK_TYPE_AUDIO) continue
-        val format = group.mediaTrackGroup.getFormat(0)
-        val label = trackNameProvider.getTrackName(format).takeIf { it.isNotBlank() }
-            ?: runBlocking { getString(Res.string.compose_player_track_number, idx + 1) }
-        tracks.add(
-            AudioTrack(
-                index = idx,
-                id = format.id ?: idx.toString(),
-                label = label,
-                language = format.language,
-                isSelected = group.isSelected,
-            )
-        )
+        tracks.add(group.mediaTrackGroup.getFormat(0).toAudioTrack(idx, trackNameProvider, group.isSelected))
         idx++
     }
     return tracks
 }
+
+private fun Format.toAudioTrack(index: Int, names: CustomDefaultTrackNameProvider, isSelected: Boolean): AudioTrack =
+    AudioTrack(
+        index = index,
+        id = id ?: index.toString(),
+        label = names.getTrackName(this).takeIf { it.isNotBlank() }
+            ?: runBlocking { getString(Res.string.compose_player_track_number, index + 1) },
+        language = language,
+        isSelected = isSelected,
+    )
 
 private fun ExoPlayer.applySubtitleTrackPreferences(
     preferredLanguage: String,

@@ -50,6 +50,7 @@ import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.buildPlaybackVideoId
 import com.nuvio.app.features.watching.application.WatchingState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -180,6 +181,7 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
         activeTorrentFileIdx,
         activeTorrentFilename,
         activeTorrentTrackers,
+        p2pStartAttempt,
         p2pSettingsUiState.p2pEnabled,
     ) {
         val infoHash = activeTorrentInfoHash
@@ -239,7 +241,8 @@ internal fun PlayerScreenRuntime.BindPlayerRuntimeEffects() {
             p2pResolvedSourceUrl = null
             playerController = null
             playerControllerSourceUrl = null
-            playbackSnapshot = PlayerPlaybackSnapshot()
+            // Progress is still saved after this, and is a share of the duration.
+            playbackSnapshot = PlayerPlaybackSnapshot(durationMs = playbackSnapshot.durationMs)
             initialLoadCompleted = true
             errorMessage = getString(Res.string.player_error_torrent, state.message)
             controlsVisible = !playerControlsLocked
@@ -692,16 +695,13 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
         val isMovie = (contentType ?: parentMetaType).equals("movie", ignoreCase = true)
 
         // The credits marker is resolved whether or not the skip buttons are on, because it also tells
-        // the tracker where the content ends. The repository caches the answer, so with skipping on
-        // this is the request the skip button makes anyway, not a second one.
-        launch {
-            contentEndIntervals = resolveCreditsMarkerIntervals(isMovie = isMovie, vid = vid)
-        }
+        // the tracker where the content ends. The buttons wait for the same lookup.
+        val lookup = async { lookUpSkipIntervals(isMovie = isMovie, vid = vid) }
+        launch { contentEndIntervals = lookup.await() }
 
         if (!playerSettingsUiState.skipIntroEnabled) return@LaunchedEffect
         if (isMovie) {
-            val api = SkipIntroRepository.getMovieSkipIntervals(parentMetaId, vid)
-            apiSkipIntervals = api
+            apiSkipIntervals = lookup.await()
             recomputeMergedSkipIntervals()
             return@LaunchedEffect
         }
@@ -711,28 +711,7 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
 
         launch {
             // Bounded so a slow provider never stalls the player.
-            val intervals = withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) {
-                val imdbFromContent = parentMetaId.takeIf { it.startsWith("tt") }
-                    ?: (metaUiState.meta ?: playerMeta)
-                        ?.takeIf { it.id == parentMetaId }
-                        ?.imdbId
-                        ?.takeIf { it.startsWith("tt") }
-                when {
-                    vid.startsWith("mal:") -> {
-                        val malId = vid.removePrefix("mal:").substringBefore(':')
-                        SkipIntroRepository.getSkipIntervalsForMal(malId = malId, episode = episode, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
-                    }
-                    vid.startsWith("kitsu:") -> {
-                        val kitsuId = vid.removePrefix("kitsu:").substringBefore(':')
-                        SkipIntroRepository.getSkipIntervalsForKitsu(kitsuId = kitsuId, episode = episode, imdbId = imdbFromContent, imdbSeason = season, imdbEpisode = episode)
-                    }
-                    else -> SkipIntroRepository.getSkipIntervals(
-                        imdbId = vid.substringBefore(':').takeIf { it.startsWith("tt") },
-                        season = season,
-                        episode = episode,
-                    )
-                }
-            }
+            val intervals = withTimeoutOrNull(SKIP_INTERVAL_RESOLVE_TIMEOUT_MS) { lookup.await() }
             apiSkipIntervals = intervals ?: return@launch
             recomputeMergedSkipIntervals()
         }
@@ -928,12 +907,10 @@ private fun PlayerScreenRuntime.BindPlayerMetadataAndSkipEffects() {
 }
 
 /**
- * Resolves the credits marker of the current item for the tracker, without regard for the skip
- * buttons: a playback that reached the credits is over, whatever the skip settings say. The repository
- * caches the answer, so with skipping on this is the same request the skip button makes, not a second
- * one.
+ * Looks up the segments of the current item, without regard for the skip buttons: a playback that reached
+ * the credits is over, whatever the skip settings say.
  */
-private suspend fun PlayerScreenRuntime.resolveCreditsMarkerIntervals(
+private suspend fun PlayerScreenRuntime.lookUpSkipIntervals(
     isMovie: Boolean,
     vid: String?,
 ): List<SkipInterval> {

@@ -13,6 +13,8 @@ interface PlayerEngineController {
     fun setPlaybackSpeed(speed: Float)
     fun setMuted(muted: Boolean) {}
     fun getAudioTracks(): List<AudioTrack>
+    /** The audio track asked for, also while [getAudioTracks] still reports the previous one; null if unknown. */
+    fun getChosenAudioTrack(): AudioTrack? = null
     fun getSubtitleTracks(): List<SubtitleTrack>
     fun applyAudioLanguagePreferences(languages: List<String>)
     fun selectAudioTrack(index: Int)

@@ -109,6 +109,20 @@ class PlaylistAnsweredByFileTest {
         assertNull(HlsParameterSetInitDataSource.videoFiles[changing])
     }
 
+    @Test
+    fun anAddressThatStopsBeingAPlaylistForgetsItsVideoType() {
+        val address = "https://example.test/stream/5"
+        fun open(type: String) {
+            val film = Upstream(9_340_000_000L, type) { if (it < 4) MKV[it.toInt()] else 1 }
+            HlsParameterSetInitDataSource(film) { film }.open(DataSpec(Uri.parse(address)))
+        }
+        open("application/vnd.apple.mpegurl")
+        assertEquals(MimeTypes.VIDEO_MATROSKA, HlsParameterSetInitDataSource.videoFiles[address])
+
+        open("video/mp4")
+        assertNull(HlsParameterSetInitDataSource.videoFiles[address])
+    }
+
     private fun DataSource.readBytes(count: Int): ByteArray {
         val out = ByteArray(count)
         var filled = 0
@@ -120,7 +134,8 @@ class PlaylistAnsweredByFileTest {
         return out.copyOf(filled)
     }
 
-    private class Upstream(val size: Long, val at: (Long) -> Byte) : DataSource {
+    private class Upstream(val size: Long, val type: String? = null, val at: (Long) -> Byte) : DataSource {
+        override fun getResponseHeaders() = type?.let { mapOf("Content-Type" to listOf(it)) }.orEmpty()
         var served = 0L
         private var uri: Uri? = null
         override fun open(dataSpec: DataSpec): Long { uri = dataSpec.uri; served = 0; return size }

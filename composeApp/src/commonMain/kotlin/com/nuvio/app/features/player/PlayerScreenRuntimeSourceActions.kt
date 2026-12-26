@@ -190,6 +190,8 @@ internal fun StreamItem.playerSourceIdentityKey(): String? {
 internal fun PlayerScreenRuntime.stopActiveP2pStream() {
     if (activeTorrentInfoHash != null || p2pResolvedSourceUrl != null) {
         P2pStreamingEngine.stopStream()
+        // The same torrent can follow, and has to start again too.
+        p2pStartAttempt++
     }
     activeTorrentInfoHash = null
     activeTorrentFileIdx = null
@@ -252,6 +254,14 @@ internal fun PlayerScreenRuntime.switchToP2pSourceStream(stream: StreamItem) {
     if (!P2pSettingsRepository.isVisible) return
     if (!P2pSettingsRepository.uiState.value.p2pEnabled) {
         pendingP2pSwitch = PendingPlayerP2pSwitch(stream = stream, episode = null, isAutoPlay = false)
+        return
+    }
+    // Already playing or starting. After an error, choosing it again is a new try.
+    if (
+        errorMessage == null && activeTorrentInfoHash == infoHash && activeTorrentFileIdx == stream.p2pFileIdx &&
+        activeTorrentFilename == stream.behaviorHints.filename
+    ) {
+        activeSourceIdentityKey = stream.playerSourceIdentityKey() ?: activeSourceIdentityKey
         return
     }
     keepPositionForReload()

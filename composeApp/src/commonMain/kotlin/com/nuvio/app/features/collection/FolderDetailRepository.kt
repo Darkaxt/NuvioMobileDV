@@ -22,11 +22,11 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import nuvio.composeapp.generated.resources.Res
@@ -253,6 +253,8 @@ object FolderDetailRepository {
 
             loadTabPage(tabIndex, reset = true)
         }
+        // Sources without their add-on fail right here, and no load follows that would show it in All.
+        rebuildAllTab()
 
         // If no sources, mark as done
         if (sources.isEmpty()) {
@@ -261,7 +263,7 @@ object FolderDetailRepository {
     }
 
     fun selectTab(index: Int) {
-        _uiState.value = _uiState.value.copy(selectedTabIndex = index)
+        _uiState.update { it.copy(selectedTabIndex = index) }
     }
 
     fun clear() {
@@ -290,8 +292,11 @@ object FolderDetailRepository {
         }
     }
 
-    private fun updateTab(index: Int, transform: (FolderTab) -> FolderTab) {
+    /** With an [owner], nothing changes once it is cancelled: the tabs can belong to another folder by then. */
+    private fun updateTab(index: Int, owner: Job? = null, transform: (FolderTab) -> FolderTab) {
         _uiState.update { current ->
+            // Checked on every attempt, because a new folder makes a running update start over.
+            if (owner?.isActive == false) return@update current
             val updatedTabs = current.tabs.toMutableList()
             if (index !in updatedTabs.indices) return@update current
             updatedTabs[index] = transform(updatedTabs[index])
@@ -334,6 +339,7 @@ object FolderDetailRepository {
 
         loadJobs.remove(index)?.cancel()
         val job = scope.launch {
+            val owner = coroutineContext.job
             runCatching {
                 val source = currentTab.source
                 when {
@@ -360,9 +366,7 @@ object FolderDetailRepository {
                     repo.ensureLoaded()
                     repo.patternForScreen(com.nuvio.app.core.poster.CustomPosterScreen.COLLECTIONS)
                 }
-                // A cancelled load must not touch the tabs, which can belong to another folder by now.
-                ensureActive()
-                updateTab(index) { tab ->
+                updateTab(index, owner) { tab ->
                     val mergedItems = if (reset) {
                         page.items
                     } else {
@@ -389,9 +393,9 @@ object FolderDetailRepository {
                 }
                 rebuildAllTab()
             }.onFailure { error ->
-                ensureActive()
+                if (!owner.isActive) return@launch
                 log.e(error) { "Failed to load source ${currentTab.catalogId}" }
-                updateTab(index) { tab ->
+                updateTab(index, owner) { tab ->
                     tab.copy(
                         isLoading = false,
                         isLoadingMore = false,

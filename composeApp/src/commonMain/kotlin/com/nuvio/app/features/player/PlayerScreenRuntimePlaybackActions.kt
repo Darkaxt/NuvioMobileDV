@@ -74,6 +74,7 @@ internal val PlayerScreenRuntime.activePlaybackKey: PlaybackKey
         seasonNumber = activeSeasonNumber,
         episodeNumber = activeEpisodeNumber,
         playbackEngine = playbackEngineOverride,
+        p2pStartAttempt = p2pStartAttempt.takeIf { activeTorrentInfoHash != null } ?: 0,
     )
 
 internal val PlayerScreenRuntime.sourcePlaybackKey: PlaybackKey

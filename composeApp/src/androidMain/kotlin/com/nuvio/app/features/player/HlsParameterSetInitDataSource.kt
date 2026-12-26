@@ -44,11 +44,12 @@ internal class HlsParameterSetInitDataSource(
         playlistReadPosition = 0
         followedByUpstream = false
         val length = upstream.open(dataSpec)
-        if (dataSpec.position != 0L || !isPlaylist(dataSpec.uri, upstream.responseHeaders)) return length
-
-        val head = readHead(upstream)
+        if (dataSpec.position != 0L) return length
         val address = dataSpec.uri.toString()
         videoFiles.remove(address)
+        if (!isPlaylist(dataSpec.uri, upstream.responseHeaders)) return length
+
+        val head = readHead(upstream)
         if (!startsPlaylist(head)) {
             videoFileMimeType(head)?.let { mimeType ->
                 if (videoFiles.size >= MAX_VIDEO_FILES) videoFiles.clear()

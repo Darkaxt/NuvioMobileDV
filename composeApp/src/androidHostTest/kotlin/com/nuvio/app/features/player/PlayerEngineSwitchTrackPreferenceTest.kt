@@ -16,6 +16,7 @@ import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -418,6 +419,36 @@ class PlayerEngineSwitchTrackPreferenceTest {
         assertEquals(600_000L, runtime.startedPositionMs?.takeIf { runtime.initialSeekApplied })
     }
 
+    @Test
+    fun failoverCarriesTheAudioTrackThatWasJustChosen() {
+        val runtime = failoverRuntime()
+        val english = AudioTrack(index = 0, id = "1", label = "English", language = "en", isSelected = true)
+        val japanese = AudioTrack(index = 1, id = "2", label = "Japanese", language = "ja")
+        runtime.playerController = FakeController(AndroidPlaybackEngine.ExoPlayer, listOf(english, japanese), chosenAudioTrack = japanese)
+
+        assertTrue(runtime.maybeFailoverPlaybackEngine(null))
+
+        assertEquals("Japanese", runtime.pendingEngineSwitchTrackPreference?.preference?.audioName)
+    }
+
+    @Test
+    fun aTorrentStoppedAndChosenAgainIsANewPlayback() {
+        val runtime = runtime()
+        runtime.activeTorrentInfoHash = "hash"
+        runtime.resetIdentityStateIfNeeded()
+        val playing = PlayerPlaybackSnapshot(isLoading = false, isPlaying = true, positionMs = 240_000L, durationMs = 1_200_000L)
+        runtime.updatePlaybackSnapshot(playing)
+        val first = runtime.activePlaybackKey
+
+        runtime.keepPositionForReload()
+        runtime.stopActiveP2pStream()
+        runtime.activeTorrentInfoHash = "hash"
+
+        assertNotEquals(first, runtime.activePlaybackKey)
+        assertFalse(runtime.updatePlaybackSnapshot(playing, first))
+        assertEquals(240_000L, runtime.activeInitialPositionMs)
+    }
+
     private fun failoverRuntime(): PlayerScreenRuntime = runtime().apply {
         playerController = FakeController(playbackEngine = AndroidPlaybackEngine.ExoPlayer)
         playerSettingsUiState = playerSettingsUiState.copy(autoSwitchPlaybackEngineOnError = true)
@@ -468,7 +499,9 @@ class PlayerEngineSwitchTrackPreferenceTest {
         override val playbackEngine: AndroidPlaybackEngine?,
         var exposedAudioTracks: List<AudioTrack> = emptyList(),
         var exposedSubtitleTracks: List<SubtitleTrack> = emptyList(),
+        private val chosenAudioTrack: AudioTrack? = null,
     ) : PlayerEngineController {
+        override fun getChosenAudioTrack() = chosenAudioTrack
         val audioSelections = mutableListOf<Int>()
         val subtitleSelections = mutableListOf<Int>()
 

@@ -57,6 +57,7 @@ internal fun PlayerScreenRuntime.clearPendingEngineSwitchTrackPreference() {
 }
 
 private fun PlayerScreenRuntime.captureCurrentAudioSelectionForEngineSwitch(): AudioTrack? {
+    playerController?.getChosenAudioTrack()?.let { return it }
     val controllerTracks = playerController?.getAudioTracks().orEmpty()
     return controllerTracks.firstOrNull { it.isSelected }
         ?: controllerTracks.getOrNull(selectedAudioIndex)
