@@ -660,6 +660,7 @@ private fun BoxScope.RenderPlaybackOverlays(
         onContinueStillWatching = { if (!partyBlocksControl()) onStillWatchingContinue() },
         onExitStillWatching = { exitFromStillWatching() },
         errorMessage = errorMessage,
+            onRetry = if (activeTorrentInfoHash != null) ({ retryActiveTorrent() }) else null,
             onDismissError = {
                 flushWatchProgress()
                 args.onBack()

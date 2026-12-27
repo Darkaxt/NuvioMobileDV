@@ -148,6 +148,37 @@ class TraktLoginSwitchTest {
         assertEquals("Bearer bob-token", auth.authorizedHeaders()?.get("Authorization"))
     }
 
+    @Test
+    fun `a late read for the profile that was left does not bring it back`() = runBlocking {
+        switchTo(2)
+
+        assertNull(auth.authorizedHeaders(1))
+        assertNull(auth.refreshUserSettings(1))
+
+        assertEquals("bob", auth.uiState.value.username)
+        assertEquals("Bearer bob-token", auth.authorizedHeaders()?.get("Authorization"))
+    }
+
+    @Test
+    fun `an accepted sign-in is busy and cannot be cancelled while its account is asked for`() = runBlocking {
+        payloads[1] = traktTestJson.encodeToString(TraktAuthState(pendingAuthorizationState = "attempt"))
+        switchTo(1)
+        auth.postJson = { _, _ ->
+            """{"access_token":"carol-token","refresh_token":"r","token_type":"bearer","expires_in":86400,"created_at":4000000000}"""
+        }
+        auth.getText = { _, _ ->
+            assertTrue(auth.uiState.value.isLoading)
+            auth.onCancelAuthorization(1)
+            assertTrue(auth.uiState.value.isLoading)
+            "{}"
+        }
+
+        auth.exchangeAuthorizationCode("code", 1, "attempt")
+
+        assertEquals("carol-token", stored(1).accessToken)
+        assertFalse(auth.uiState.value.isLoading)
+    }
+
     private fun switchTo(profileId: Int) {
         auth.activeProfileId = { profileId }
         auth.onProfileChanged(profileId)
