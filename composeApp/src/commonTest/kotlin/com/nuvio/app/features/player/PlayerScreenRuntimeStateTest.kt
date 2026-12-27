@@ -61,26 +61,6 @@ class PlayerScreenRuntimeStateTest {
     }
 
     @Test
-    fun retryingATorrentThatNeverStartedKeepsTheRequestedStart() = runTest {
-        val runtime = PlayerScreenRuntime(testPlayerScreenArgs()).apply {
-            scope = backgroundScope
-            activeTorrentInfoHash = TORRENT_HASH
-            activeInitialPositionMs = 120_000L
-            initialSeekApplied = false
-            initialLoadCompleted = true
-            p2pResolvedSourceUrl = "http://127.0.0.1:1/stopped"
-        }
-        val failed = runtime.activePlaybackKey
-
-        runtime.retryActiveTorrent()
-
-        assertFalse(failed == runtime.activePlaybackKey)
-        assertNull(runtime.p2pResolvedSourceUrl)
-        assertEquals(TORRENT_HASH, runtime.activeTorrentInfoHash)
-        assertEquals(120_000L, runtime.activeInitialPositionMs)
-    }
-
-    @Test
     fun endedSnapshotRetainsDurationOnlyForTheSamePlayback() {
         val runtime = PlayerScreenRuntime(testPlayerScreenArgs())
         runtime.updatePlaybackSnapshot(PlayerPlaybackSnapshot(durationMs = 30_000L))

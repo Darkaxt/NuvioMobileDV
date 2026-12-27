@@ -449,6 +449,25 @@ class PlayerEngineSwitchTrackPreferenceTest {
         assertEquals(240_000L, runtime.activeInitialPositionMs)
     }
 
+    @Test
+    fun retryingATorrentThatNeverStartedKeepsTheRequestedStart() {
+        val runtime = runtime().apply {
+            activeTorrentInfoHash = "hash"
+            activeInitialPositionMs = 120_000L
+            initialSeekApplied = false
+            initialLoadCompleted = true
+            p2pResolvedSourceUrl = "http://127.0.0.1:1/stopped"
+        }
+        val failed = runtime.activePlaybackKey
+
+        runtime.retryActiveTorrent()
+
+        assertNotEquals(failed, runtime.activePlaybackKey)
+        assertNull(runtime.p2pResolvedSourceUrl)
+        assertEquals("hash", runtime.activeTorrentInfoHash)
+        assertEquals(120_000L, runtime.activeInitialPositionMs)
+    }
+
     private fun failoverRuntime(): PlayerScreenRuntime = runtime().apply {
         playerController = FakeController(playbackEngine = AndroidPlaybackEngine.ExoPlayer)
         playerSettingsUiState = playerSettingsUiState.copy(autoSwitchPlaybackEngineOnError = true)
