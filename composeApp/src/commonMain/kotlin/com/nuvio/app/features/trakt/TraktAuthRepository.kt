@@ -387,7 +387,6 @@ object TraktAuthRepository : TrackingAuthProvider {
     }
 
     private suspend fun finishSignIn(parsed: TraktTokenResponse, profileId: Int, loginId: String) {
-        val connected = localizedString(Res.string.trakt_connected_status)
         try {
             TraktSyncRepository.clearProfile(profileId)
             TraktLibraryRepository.clearProfile(profileId)
@@ -398,7 +397,7 @@ object TraktAuthRepository : TrackingAuthProvider {
                 publishFor(
                     profileId,
                     isLoading = false,
-                    statusMessage = connected,
+                    statusMessage = null,
                     errorMessage = null,
                     belongs = { it.loginId == loginId },
                 )
@@ -416,7 +415,8 @@ object TraktAuthRepository : TrackingAuthProvider {
         if (updated == StateUpdate.NONE) return
         TraktSyncRepository.clearProfile(profileId)
         TraktLibraryRepository.clearProfile(profileId)
-        val disconnected = localizedString(Res.string.trakt_disconnected_status)
+        // Without its text the sign-out still ends here and is still sent to Trakt.
+        val disconnected = runCatching { localizedString(Res.string.trakt_disconnected_status) }.getOrNull()
         publishFor(profileId, isLoading = false, statusMessage = disconnected, errorMessage = null, belongs = ::isSignedOut)
 
         val revoked = token
