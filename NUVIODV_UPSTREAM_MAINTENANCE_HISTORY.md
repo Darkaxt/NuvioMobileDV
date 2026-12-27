@@ -2,6 +2,18 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-26 upstream sync: exact cue starts for sparse subtitles, 1.1.0-nuviodv.49 (COMPLETE)
+
+Merged upstream a0c3c417f: subtitles with few lines (forced or signs) that need only a delay now start exactly on the
+matching embedded cues, and cue searches with equal start times take the first one. No fork change besides the version.
+Version 1.1.0-nuviodv.49 / 12318. Host tests (full variant) on ac2dfde21: 3672, 0 failed, 0 skipped; 33 contract tests
+OK. The release run passed the suite on the same commit.
+Audited by Astra at ac2dfde21: AUTHORIZE (0 findings fixed, 1 nit declined: an assertion in upstream's own test).
+Release run 51973165410 (attempt 1) published normal Latest v1.1.0-nuviodv.49 from ac2dfde21: arm64
+c3ff247367821bd27d0544e214b61a67eeae5d884115f8685b43eaddff44b8b7, armv7
+c280997a8ca8f6d58a9edb87666e9b24264f6950bca109d0ecdbba5ba218b75d; signer 1fb94424...57d571.
+No device test. Upstream was 0 commits ahead at release.
+
 ### 2026-12-26 upstream sync: rotation, skip times and audio track fixes, 1.1.0-nuviodv.48 (COMPLETE)
 
 Merged upstream 5822b3fd7: rotation unlocked after Android restarted the app, skip times looked up again after a failed
