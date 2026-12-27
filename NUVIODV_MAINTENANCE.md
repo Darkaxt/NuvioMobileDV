@@ -19,6 +19,15 @@ How to test, release and merge upstream in this fork, and the traps found so far
 5. Verify: the release is normal and Latest and targets the bump commit; both APKs (arm64-v8a and armeabi-v7a) match their digests; the log's "V2 Signer: certificate SHA-256" is `1fb94424753a90f993c678b6fa4322579253bb303f22c335db395a9e2557d571`.
 6. Record it below "## Requirements" in the maintenance spec and move the entry before it to the history file.
 
+## Where our code goes
+
+Files that upstream also edits stay as close to upstream's text as possible: every line of ours in them costs a merge conflict sooner or later, and makes a large file larger. New work goes into our own files, and upstream's file gets only the call. Don't split or reorder upstream's own code: it would conflict with almost every merge.
+
+- Texts: `values/strings_nuviodv.xml` (new keys only; changing an upstream text stays in `strings.xml`).
+- Main screen: `MainAppNuvioDv.kt`, called from `MainAppContent.kt`.
+- libmpv: `LibmpvAddonSubtitles`, `LibmpvAnime4k` and `VideoFormatDetails.android.kt`, called from `PlayerEngine.android.kt`.
+- Keep upstream's line endings (LF) in upstream's files. `git diff --numstat upstream HEAD -- <file>` showing the whole file means they were changed.
+
 ## Merging upstream
 
 Keep these:

@@ -7,6 +7,7 @@ ROOT = Path(__file__).resolve().parents[2]
 CONTINUE_ROW = ROOT / "composeApp/src/commonMain/kotlin/com/nuvio/app/features/home/components/HomeContinueWatchingSection.kt"
 CONTINUE_SHEET = ROOT / "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/ContinueWatchingActionSheet.kt"
 MAIN_APP = ROOT / "composeApp/src/commonMain/kotlin/com/nuvio/app/MainAppContent.kt"
+MAIN_APP_NUVIODV = ROOT / "composeApp/src/commonMain/kotlin/com/nuvio/app/MainAppNuvioDv.kt"
 FLOATING_PROMPT = ROOT / "composeApp/src/commonMain/kotlin/com/nuvio/app/core/ui/FloatingPrompt.kt"
 
 
@@ -41,7 +42,8 @@ class RpdbPortraitCoverageTest(unittest.TestCase):
         main_source = MAIN_APP.read_text(encoding="utf-8")
         prompt_source = FLOATING_PROMPT.read_text(encoding="utf-8")
         self.assertIn("resumePromptPoster", main_source)
-        self.assertIn("rpdbPortraitSelection", main_source)
+        self.assertIn("resumePromptItem?.resumePromptPoster()", main_source)
+        self.assertIn("rpdbPortraitSelection", MAIN_APP_NUVIODV.read_text(encoding="utf-8"))
         self.assertIn("fallbackImageUrl = resumePromptPoster", main_source)
         self.assertIn("fallbackImageUrl: String?", prompt_source)
         self.assertIn("onError =", prompt_source)
