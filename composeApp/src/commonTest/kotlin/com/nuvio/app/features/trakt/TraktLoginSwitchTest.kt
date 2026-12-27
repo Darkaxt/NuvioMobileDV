@@ -121,6 +121,8 @@ class TraktLoginSwitchTest {
         }
         waitFor(1, "attempt")
         assertEquals("c", callback("&state=attempt")?.get("code"))
+        // The same link delivered again, as when Android rebuilds the screen.
+        assertNull(callback("&state=attempt"))
         assertNull(callback(""))
         assertNull(callback("&state="))
 
@@ -149,6 +151,34 @@ class TraktLoginSwitchTest {
     }
 
     @Test
+    fun `the answer to a sign-out does not cover what was shown after it`() = runBlocking {
+        auth.postJson = { _, _ ->
+            assertFalse(auth.uiState.value.isLoading)
+            auth.onAuthLaunchFailed("newer")
+            "{}"
+        }
+
+        auth.disconnect(1)
+
+        assertFalse(stored(1).isAuthenticated)
+        assertEquals("newer", auth.uiState.value.errorMessage)
+    }
+
+    @Test
+    fun `a failed sign-in takes its browser instruction away`() = runBlocking {
+        payloads[1] = traktTestJson.encodeToString(TraktAuthState())
+        switchTo(1)
+        assertNotNull(auth.onConnectRequested(1))
+        assertEquals("text", auth.uiState.value.statusMessage)
+        auth.postJson = { _, _ -> error("offline") }
+
+        auth.exchangeAuthorizationCode("code", 1, assertNotNull(stored(1).pendingAuthorizationState))
+
+        assertNull(auth.uiState.value.statusMessage)
+        assertEquals("text", auth.uiState.value.errorMessage)
+    }
+
+    @Test
     fun `a late read for the profile that was left does not bring it back`() = runBlocking {
         switchTo(2)
 
@@ -166,15 +196,22 @@ class TraktLoginSwitchTest {
         auth.postJson = { _, _ ->
             """{"access_token":"carol-token","refresh_token":"r","token_type":"bearer","expires_in":86400,"created_at":4000000000}"""
         }
+        // The repository catches what this throws, so it only records.
+        val busy = mutableListOf<Boolean>()
         auth.getText = { _, _ ->
-            assertTrue(auth.uiState.value.isLoading)
+            busy += auth.uiState.value.isLoading
             auth.onCancelAuthorization(1)
-            assertTrue(auth.uiState.value.isLoading)
+            busy += auth.uiState.value.isLoading
+            switchTo(2)
+            busy += auth.uiState.value.isLoading
+            switchTo(1)
+            busy += auth.uiState.value.isLoading
             "{}"
         }
 
         auth.exchangeAuthorizationCode("code", 1, "attempt")
 
+        assertEquals(listOf(true, true, false, true), busy)
         assertEquals("carol-token", stored(1).accessToken)
         assertFalse(auth.uiState.value.isLoading)
     }

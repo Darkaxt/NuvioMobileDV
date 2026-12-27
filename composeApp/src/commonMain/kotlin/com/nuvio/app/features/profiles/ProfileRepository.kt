@@ -117,6 +117,11 @@ object ProfileRepository {
         return _state.value.profiles.isNotEmpty()
     }
 
+    /** Loads the cached profiles and the selected one, unless some account's are loaded already. */
+    internal fun restoreCachedProfiles() {
+        if (loadedCacheForUserId == null) loadCachedProfiles()
+    }
+
     fun ensureLoaded(userId: String) {
         if (loadedCacheForUserId == userId && _state.value.isLoaded) return
 
