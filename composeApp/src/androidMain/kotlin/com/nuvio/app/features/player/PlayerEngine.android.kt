@@ -36,7 +36,6 @@ import androidx.media3.exoplayer.analytics.AnalyticsListener
 import com.nuvio.app.features.streams.redactedForLogs
 import com.nuvio.app.features.usenet.UsenetPlayback
 import kotlinx.coroutines.runBlocking
-import com.nuvio.app.features.addons.httpGetSubtitleBytes
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.getString
 import androidx.lifecycle.LifecycleEventObserver
@@ -96,23 +95,15 @@ import `is`.xyz.mpv.Utils
 import com.nuvio.tv.libass.media.widget.AssSubtitleSurfaceView
 import kotlinx.coroutines.delay
 import com.nuvio.app.features.playback.upscale.ActivePlaybackUpscale
-import com.nuvio.app.features.playback.upscale.UpscaleStatus
-import com.nuvio.app.features.playback.upscale.decideAnime4k
 import kotlinx.coroutines.Dispatchers
 import kotlin.math.roundToInt
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Deferred
-import kotlinx.coroutines.async
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.net.URI
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
@@ -120,7 +111,6 @@ import java.util.concurrent.atomic.AtomicReference
 
 private const val TAG = "NuvioPlayer"
 internal const val PLAYER_DIAGNOSTIC_TAG = "NuvioPlayerDiag"
-private const val ANIME4K_STATS_INTERVAL_MS = 10_000L
 
 private class PlaybackDiagnostics {
     var prepareStartedAtMs: Long = 0L
@@ -184,14 +174,7 @@ actual fun PlatformPlayerSurface(
     when (activeEngine) {
         ResolvedAndroidPlaybackEngine.ExoPlayer -> {
             // ExoPlayer has no shader stage: tell the panel why an Animation title is not upscaled.
-            val statusOwner = remember { Any() }
-            LaunchedEffect(animationUpscale) {
-                ActivePlaybackUpscale.publish(
-                    statusOwner,
-                    decideAnime4k(animationUpscale, playerSettings.androidLibmpvAnime4kEnabled, libmpv = false, null, null, false),
-                )
-            }
-            DisposableEffect(statusOwner) { onDispose { ActivePlaybackUpscale.clear(statusOwner) } }
+            PublishExoPlayerUpscaleStatus(animationUpscale, playerSettings.androidLibmpvAnime4kEnabled)
             ExoPlayerSurface(
             sourceUrl = sourceUrl,
             sourceAudioUrl = sourceAudioUrl,
@@ -1656,11 +1639,11 @@ private fun LibmpvPlayerSurface(
         val observer = object : MPV.EventObserver {
             override fun eventProperty(property: String) {
                 if (property == "sub-text" || property == "sid") view.updateStyledSubtitle()
-                if (property == "video-params/h") view.reevaluateUpscale()
+                if (property == "video-params/h") view.upscale.reevaluate()
             }
             override fun eventProperty(property: String, value: Long) {
                 if (property == "sid") view.updateStyledSubtitle()
-                if (property == "video-params/h") view.reevaluateUpscale()
+                if (property == "video-params/h") view.upscale.reevaluate()
                 if (property == "cache-buffering-state") {
                     dispatchSnapshot(updateKeepScreenOn = true)
                 }
@@ -1810,7 +1793,7 @@ private fun LibmpvPlayerSurface(
                         "message=${diagnosticPlayerMessage(text)}",
                 )
                 errorLog.onLog(prefix, level, text)
-                if (text.contains("Failed executing hook")) view.onUserShaderDisabled()
+                if (text.contains("Failed executing hook")) view.upscale.onUserShaderDisabled()
             }
         }
         view.mpv.addObserver(observer)
@@ -1818,7 +1801,7 @@ private fun LibmpvPlayerSurface(
         onDispose {
             view.mpv.removeObserver(observer)
             view.mpv.removeLogObserver(logObserver)
-            view.releaseSubtitleFiles()
+            view.addonSubtitles.release()
         }
     }
 
@@ -1885,20 +1868,6 @@ private fun LibmpvPlayerSurface(
         playerViewRef?.applyResizeMode(resizeMode)
     }
 
-    // A changed Animation choice applies to the playing stream without reloading it.
-    LaunchedEffect(playerViewRef, animationUpscale) {
-        playerViewRef?.setUpscaleRequested(animationUpscale)
-    }
-
-    // Measured in-app cost while Anime4K runs (logcat only; nothing is sent anywhere).
-    LaunchedEffect(playerViewRef) {
-        val view = playerViewRef ?: return@LaunchedEffect
-        while (isActive) {
-            delay(ANIME4K_STATS_INTERVAL_MS)
-            view.logUpscaleStats()
-        }
-    }
-
     LaunchedEffect(playerViewRef, sourceUrl, sourceAudioUrl, sanitizedSourceHeaders, externalSubtitles) {
         val view = playerViewRef ?: return@LaunchedEffect
         onControllerReady(
@@ -1910,6 +1879,8 @@ private fun LibmpvPlayerSurface(
             ),
         )
     }
+
+    LibmpvAnime4kEffects(playerViewRef?.upscale, animationUpscale)
 
     LaunchedEffect(playerViewRef) {
         val view = playerViewRef ?: return@LaunchedEffect
@@ -2080,95 +2051,6 @@ private class NuvioLibmpvView(
     private val yuv420pEnabled: Boolean,
     private val anime4kEnabled: Boolean,
 ) : MpvSurfaceView(context, videoOutput.mpvValue), MpvAudioSyncHost {
-    private val videoOutputName = videoOutput.mpvValue
-
-    // Anime4K state, touched only on the mpv thread.
-    private var upscaleRequested = false
-    private var appliedShader: String? = null
-    private var lastUpscaleStatus: UpscaleStatus? = null
-    // Shader the renderer disabled at runtime (compile/dispatch failure); never re-reported as Active.
-    private var rejectedShader: String? = null
-
-    /** mpv logged that the renderer disabled a user shader hook; report Failed instead of Active. */
-    fun onUserShaderDisabled() {
-        executeMpv {
-            val shader = appliedShader ?: return@executeMpv
-            if (rejectedShader == shader) return@executeMpv
-            rejectedShader = shader
-            reevaluateUpscaleNow()
-        }
-    }
-
-    fun setUpscaleRequested(requested: Boolean) {
-        executeMpv {
-            upscaleRequested = requested
-            reevaluateUpscaleNow()
-        }
-    }
-
-    fun reevaluateUpscale() {
-        executeMpv { reevaluateUpscaleNow() }
-    }
-
-    /** Picks the profile for the decoded source size and swaps `glsl-shaders` live when it changes. */
-    private fun reevaluateUpscaleNow() {
-        val width = mpv.getPropertyInt("video-params/w")
-        val height = mpv.getPropertyInt("video-params/h")
-        val range = mpv.videoDynamicRange()
-        val highDynamicRange = range != null && range != VideoDynamicRange.Sdr
-        var status = decideAnime4k(upscaleRequested, anime4kEnabled, libmpv = true, width, height, highDynamicRange)
-        val shader = status.profile?.let { profile ->
-            runCatching { Anime4kShaderFiles.pathFor(context, profile) }
-                .onFailure { error ->
-                    Log.w(TAG, "Anime4K shader install failed", error)
-                    status = UpscaleStatus(
-                        UpscaleStatus.Kind.Failed,
-                        profile,
-                        sourceWidth = width,
-                        sourceHeight = height,
-                        error = error.message ?: error.javaClass.simpleName,
-                    )
-                }
-                .getOrNull()
-        }
-        if (shader != appliedShader) {
-            // An empty list clears the shaders; mpv rebuilds the render chain without reloading the file.
-            mpv.setPropertyString("glsl-shaders", shader.orEmpty())
-            appliedShader = shader
-        }
-        if (shader != null && shader == rejectedShader && status.kind == UpscaleStatus.Kind.Active) {
-            status = status.copy(kind = UpscaleStatus.Kind.Failed, error = "Renderer disabled the shader")
-        }
-        if (status != lastUpscaleStatus) {
-            lastUpscaleStatus = status
-            logAnime4k(
-                "anime4k_status kind=${status.kind} profile=${status.profile} reason=${status.skipReason} " +
-                    "src=${width}x$height vo=$videoOutputName",
-            )
-        }
-        if (!released.get()) ActivePlaybackUpscale.publish(this, status)
-    }
-
-    /** One logcat line with mpv's measured render cost while Anime4K is applied. */
-    fun logUpscaleStats() {
-        executeMpv {
-            val status = lastUpscaleStatus ?: return@executeMpv
-            if (appliedShader == null) return@executeMpv
-            val passes = voPassTotalsMs(mpv.getPropertyNode("vo-passes"))
-            logAnime4k(
-                "anime4k_stats profile=${status.profile} src=${status.sourceWidth}x${status.sourceHeight} " +
-                    "vo=$videoOutputName hwdec=${mpv.getPropertyString("hwdec-current")} " +
-                    "renderAvgMs=${passes?.first?.let { "%.2f".format(it) }} " +
-                    "renderPeakMs=${passes?.second?.let { "%.2f".format(it) }} " +
-                    "voDrops=${mpv.getPropertyInt("frame-drop-count")} " +
-                    "decoderDrops=${mpv.getPropertyInt("decoder-frame-drop-count")} " +
-                    "delayed=${mpv.getPropertyInt("vo-delayed-frame-count")} " +
-                    "mistimed=${mpv.getPropertyInt("mistimed-frame-count")} " +
-                    "vfFps=${mpv.getPropertyDouble("estimated-vf-fps")?.let { "%.2f".format(it) }} " +
-                    "containerFps=${mpv.getPropertyDouble("container-fps")?.let { "%.3f".format(it) }}",
-            )
-        }
-    }
     private var currentSourceUrl: String? = null
     private var currentSourceAudioUrl: String? = null
     private var originalRequestHeaders: Map<String, String> = emptyMap()
@@ -2177,6 +2059,15 @@ private class NuvioLibmpvView(
     private var startedWithCachedFallbackUa: Boolean = false
     private var currentClearKeys: String? = null
     private var currentExternalSubtitles: List<com.nuvio.app.features.streams.StreamSubtitle> = emptyList()
+    val upscale = LibmpvAnime4k(context, this, mpv, anime4kEnabled, videoOutput.mpvValue, released) { executeMpv(it) }
+    val addonSubtitles = LibmpvAddonSubtitles(
+        context = context,
+        mpv = mpv,
+        released = released,
+        subtitles = { currentExternalSubtitles },
+        toMpvSource = { it.toMpvSource() },
+        onMpvThread = { executeMpv(it) },
+    )
     @Volatile
     private var latestSnapshot = PlayerPlaybackSnapshot()
     /** mpv has opened the current file and read its tracks. */
@@ -2321,7 +2212,7 @@ private class NuvioLibmpvView(
                 if (!sameSource) {
                     // A selection made for this view before its first file waits for it; one made
                     // for a different file does not carry over.
-                    if (previousSourceUrl != null) forgetSubtitlesNow()
+                    if (previousSourceUrl != null) addonSubtitles.forgetNow()
                     val effectiveHeaders = PlayerPlaybackNetworking.resolvePlaybackHeadersForUrl(sourceUrl, requestHeaders)
                     currentRequestHeaders = effectiveHeaders
                     startedWithCachedFallbackUa = effectiveHeaders != requestHeaders
@@ -2387,9 +2278,7 @@ private class NuvioLibmpvView(
         setPausedNow(!playWhenReady)
         mpv.setPropertyString("aid", "auto")
         fileLoaded = false
-        startupSubtitlesAttached = false
-        // loadfile drops external tracks; the selected add-on subtitle is added again after it.
-        if (pendingSubtitleUrl == null) pendingSubtitleUrl = selectedSubtitleUrl
+        addonSubtitles.onReloadNow()
         val useInitial = useInitialStart && resumePositionMs <= 0L
         val startPositionMs = if (useInitial) initialStartPositionMs else resumePositionMs
         val startFraction = initialStartFraction.takeIf { useInitial }
@@ -2448,206 +2337,8 @@ private class NuvioLibmpvView(
     fun attachStartupSubtitles() {
         executeMpv {
             val attempt = startupAttemptId.get()
-            currentExternalSubtitles.forEachIndexed { index, subtitle ->
-                val flag = if (index == 0) "auto" else "cached"
-                addSubtitleNow(subtitle.url, flag, subtitle.name ?: subtitle.language, subtitle.language) {
-                    attempt == startupAttemptId.get()
-                }
-            }
-            startupSubtitlesAttached = true
-            pendingSubtitleUrl?.let { url ->
-                pendingSubtitleUrl = null
-                addRequestedSubtitleNow(url, subtitleRequest)
-            }
+            addonSubtitles.attachStartupNow { attempt == startupAttemptId.get() }
         }
-    }
-
-    // Add-on subtitle selection and header-bound subtitle files; the vars are touched on the mpv thread.
-    private var startupSubtitlesAttached = false
-    /** Selected before mpv opened the file (or reopened it); added after the file's startup tracks. */
-    private var pendingSubtitleUrl: String? = null
-    private var selectedSubtitleUrl: String? = null
-    private var subtitleRequest = 0L
-    private val subtitleDownloads = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val subtitleDir by lazy { File(context.cacheDir, "mpv-subtitles/${System.identityHashCode(this)}") }
-    /** Bumped when the files of the previous source are dropped; older downloads are discarded. */
-    @Volatile
-    private var subtitleGeneration = 0L
-    /** One download per subtitle URL, shared by startup and explicit selection. */
-    private val subtitleFetches = ConcurrentHashMap<String, Deferred<String?>>()
-    /** Finished local copies of subtitles that need their own request headers, by original URL. */
-    private val fetchedSubtitlePaths = ConcurrentHashMap<String, String>()
-
-    /** Selects the subtitle at [url] now, or once mpv has opened the file and added its own tracks. */
-    fun requestSubtitle(url: String) {
-        executeMpv {
-            val request = ++subtitleRequest
-            selectedSubtitleUrl = url
-            if (startupSubtitlesAttached) addRequestedSubtitleNow(url, request) else pendingSubtitleUrl = url
-        }
-    }
-
-    /** Drops a requested subtitle: another track (or none) was chosen. */
-    fun cancelRequestedSubtitle() {
-        executeMpv {
-            subtitleRequest++
-            pendingSubtitleUrl = null
-            selectedSubtitleUrl = null
-        }
-    }
-
-    /**
-     * While the file is (re)loading, a synced copy at [path] waits in the place of the requested
-     * subtitle from [replacedUrl] and is added after the startup tracks; returns true then, and the
-     * caller must not add it now.
-     */
-    private fun queueReplacementNow(replacedUrl: String?, path: String): Boolean =
-        !startupSubtitlesAttached && supersedeRequestedSubtitleNow(replacedUrl, path)
-
-    /**
-     * mpv took the synced copy at [path] for the subtitle loaded from [replacedUrl]: a request for the
-     * original that is still queued or downloading must not select it over the copy, and a reload
-     * opens the copy. Not called for a copy mpv refused, so the working subtitle stays selected.
-     * False when neither subtitle was requested.
-     */
-    private fun supersedeRequestedSubtitleNow(replacedUrl: String?, path: String): Boolean {
-        fun String.isReplacedBy(path: String) = this == replacedUrl || isEarlierCopyOf(path)
-        val selected = selectedSubtitleUrl?.isReplacedBy(path) == true
-        if (!selected && pendingSubtitleUrl?.isReplacedBy(path) != true) return false
-        subtitleRequest++
-        selectedSubtitleUrl = path
-        pendingSubtitleUrl = if (startupSubtitlesAttached) null else path
-        return true
-    }
-
-    /**
-     * True when this local file is an earlier synced copy of the same subtitle as [path]: copies are
-     * named `<per-subtitle prefix>_<content hash>.<ext>` in one directory, and a selection still
-     * naming an earlier one must follow the new copy.
-     */
-    private fun String.isEarlierCopyOf(path: String): Boolean =
-        this != path && startsWith('/') &&
-            substringBeforeLast('_', missingDelimiterValue = "").let { prefix ->
-                prefix.isNotEmpty() && prefix == path.substringBeforeLast('_', missingDelimiterValue = "")
-            }
-
-    private fun addRequestedSubtitleNow(url: String, request: Long) {
-        val subtitle = currentExternalSubtitles.firstOrNull { it.url == url }
-        addSubtitleNow(url, "select", subtitle?.let { it.name ?: it.language }, subtitle?.language) {
-            request == subtitleRequest
-        }
-    }
-
-    /**
-     * Adds [url] as an mpv subtitle. One that needs its own request headers (mpv sends only the
-     * video's) is downloaded with them to a local file first, then added if [isCurrent] still holds.
-     */
-    private fun addSubtitleNow(
-        url: String,
-        flag: String,
-        title: String?,
-        language: String?,
-        isCurrent: () -> Boolean,
-    ) {
-        val headers = currentExternalSubtitles.firstOrNull { it.url == url }?.headers.orEmpty()
-        val fetched = fetchedSubtitlePaths[url]
-        if (headers.isEmpty() || fetched != null) {
-            subAddNow(fetched ?: url.toMpvSource(), flag, title, language)
-            return
-        }
-        val generation = subtitleGeneration
-        val fetch = subtitleFetches.getOrPut(url) {
-            subtitleDownloads.async { downloadSubtitle(url, headers, generation) }
-        }
-        subtitleDownloads.launch {
-            val path = fetch.await()
-            executeMpv {
-                if (path == null) {
-                    subtitleFetches.remove(url, fetch)
-                    return@executeMpv
-                }
-                if (generation != subtitleGeneration) return@executeMpv
-                fetchedSubtitlePaths[url] = path
-                if (released.get() || !isCurrent()) return@executeMpv
-                if (flag == "select") {
-                    subAddNow(path, flag, title, language)
-                } else {
-                    // A startup track that arrives late must not take over the selection made since.
-                    val selected = mpv.getPropertyString("sid")
-                    subAddNow(path, "auto", title, language)
-                    if (selected != null) mpv.setPropertyString("sid", selected)
-                }
-            }
-        }
-    }
-
-    private fun subAddNow(source: String, flag: String, title: String?, language: String?) {
-        when {
-            title != null && language != null -> mpv.command("sub-add", source, flag, title, language)
-            title != null -> mpv.command("sub-add", source, flag, title)
-            else -> mpv.command("sub-add", source, flag)
-        }
-    }
-
-    /**
-     * Downloads [url] with [headers] to a uniquely named file: raw bytes (mpv detects the encoding
-     * itself) unless the server declared a legacy charset, which is converted to UTF-8.
-     * Null when the download failed or the files of [generation] were dropped meanwhile.
-     */
-    private suspend fun downloadSubtitle(url: String, headers: Map<String, String>, generation: Long): String? {
-        val bytes = try {
-            httpGetSubtitleBytes(url = url, headers = headers).let { download ->
-                download.declaredText()?.encodeToByteArray() ?: download.bytes
-            }
-        } catch (error: kotlinx.coroutines.CancellationException) {
-            throw error
-        } catch (error: Exception) {
-            Log.w(TAG, "mpv subtitle download failed: ${error.message}")
-            return null
-        }
-        val extension = url.substringBefore('?').substringAfterLast('/').substringAfterLast('.', "")
-            .lowercase(Locale.ROOT).takeIf { it.matches(Regex("[a-z0-9]{1,5}")) } ?: "sub"
-        var file: File? = null
-        return runCatching {
-            subtitleDir.mkdirs()
-            // Published only after this returns, so the file is complete before mpv sees it.
-            createSubtitleFile(subtitleDir, generation, extension).also { file = it }.writeBytes(bytes)
-        }.fold(
-            onSuccess = {
-                if (generation == subtitleGeneration) {
-                    file?.absolutePath
-                } else {
-                    file?.delete()
-                    null
-                }
-            },
-            onFailure = { error ->
-                Log.w(TAG, "mpv subtitle file write failed: ${error.message}")
-                file?.delete()
-                null
-            },
-        )
-    }
-
-    /** The source mpv loaded [url] from: its local copy when it needed its own headers. */
-    private fun subtitleSource(url: String): String = fetchedSubtitlePaths[url] ?: url.toMpvSource()
-
-    private fun forgetSubtitlesNow() {
-        subtitleRequest++
-        pendingSubtitleUrl = null
-        selectedSubtitleUrl = null
-        dropSubtitleFiles()
-    }
-
-    /** Cancels subtitle downloads and deletes their files when the player goes away. */
-    fun releaseSubtitleFiles() = dropSubtitleFiles()
-
-    private fun dropSubtitleFiles() {
-        subtitleGeneration++
-        subtitleDownloads.coroutineContext.cancelChildren()
-        subtitleFetches.clear()
-        fetchedSubtitlePaths.clear()
-        runCatching { subtitleDir.deleteRecursively() }
     }
 
     private fun String.toMpvSource(): String =
@@ -2758,19 +2449,6 @@ private class NuvioLibmpvView(
             videoDynamicRange = videoDynamicRange,
             videoFrameRate = videoFrameRate,
         )
-    }
-
-    private fun MPV.videoDynamicRange(): VideoDynamicRange? {
-        val dolbyVisionProfile = getPropertyInt("current-tracks/video/dolby-vision-profile")
-        val colorMatrix = getPropertyString("video-params/colormatrix")?.lowercase()
-        val gamma = getPropertyString("video-params/gamma")?.lowercase()
-        return when {
-            dolbyVisionProfile != null || colorMatrix == "dolbyvision" -> VideoDynamicRange.DolbyVision
-            gamma == "hlg" -> VideoDynamicRange.Hlg
-            gamma == "pq" -> VideoDynamicRange.Hdr
-            !gamma.isNullOrBlank() && gamma != "auto" -> VideoDynamicRange.Sdr
-            else -> null
-        }
     }
 
     fun applyResizeMode(resizeMode: PlayerResizeMode) {
@@ -2898,7 +2576,7 @@ private class NuvioLibmpvView(
             }
 
             override fun selectSubtitleTrack(index: Int) {
-                cancelRequestedSubtitle()
+                addonSubtitles.cancelRequested()
                 if (index < 0) {
                     executeMpv { mpv.setPropertyString("sid", "no") }
                 } else {
@@ -2908,10 +2586,10 @@ private class NuvioLibmpvView(
                 }
             }
 
-            override fun setSubtitleUri(url: String) = requestSubtitle(url)
+            override fun setSubtitleUri(url: String) = addonSubtitles.request(url)
 
             override fun clearExternalSubtitle() {
-                cancelRequestedSubtitle()
+                addonSubtitles.cancelRequested()
                 executeMpv { mpv.setPropertyString("sid", "no") }
             }
 
@@ -3015,18 +2693,18 @@ private class NuvioLibmpvView(
         return withContext(mpvDispatcher) {
             if (released.get()) return@withContext false
             runCatching {
-                if (queueReplacementNow(replacedUrl, path)) return@runCatching true
-                val replacedSource = subtitleSource(replacedUrl)
+                if (addonSubtitles.queueReplacementNow(replacedUrl, path)) return@runCatching true
+                val replacedSource = addonSubtitles.sourceOf(replacedUrl)
                 val earlierCopyPrefix = "${path.substringBeforeLast('/')}/$LIBMPV_AUTOSYNC_FILE_PREFIX"
                 val replaced = externalSubtitleTracksNow()
                     .lastOrNull { node -> node.nodeString("external-filename") == replacedSource }
                 val title = replaced?.let { node ->
                     node.nodeString("title") ?: node.nodeString("external-filename")?.substringAfterLast('/')
                 }
-                subAddNow(path, "cached", title, replaced?.nodeString("lang"))
+                addonSubtitles.addTrackNow(path, "cached", title, replaced?.nodeString("lang"))
                 val tracks = externalSubtitleTracksNow()
                 if (tracks.none { node -> node.nodeString("external-filename") == path }) return@runCatching false
-                supersedeRequestedSubtitleNow(replacedUrl, path)
+                addonSubtitles.supersedeNow(replacedUrl, path)
                 tracks
                     .filter { node ->
                         val filename = node.nodeString("external-filename") ?: return@filter false
@@ -3075,8 +2753,8 @@ private class NuvioLibmpvView(
             runCatching {
                 val wasPaused = mpv.getPropertyBoolean("pause") ?: false
                 // While reloading, the copy is queued and selected once the file is open.
-                if (queueReplacementNow(replacedUrl, path)) return@runCatching null
-                val replacedSource = replacedUrl?.let(::subtitleSource)
+                if (addonSubtitles.queueReplacementNow(replacedUrl, path)) return@runCatching null
+                val replacedSource = replacedUrl?.let(addonSubtitles::sourceOf)
                 val replaced = replacedSource?.let { source ->
                     externalSubtitleTracksNow()
                         .lastOrNull { node -> node.nodeString("external-filename") == source }
@@ -3094,7 +2772,7 @@ private class NuvioLibmpvView(
                 }
                 // Not taken: the copy or original shown until now stays.
                 if (externalSubtitleTracksNow().none { it.nodeString("external-filename") == path }) return@runCatching null
-                supersedeRequestedSubtitleNow(replacedUrl, path)
+                addonSubtitles.supersedeNow(replacedUrl, path)
                 mpv.setPropertyBoolean("sub-visibility", !styledSubtitleVisible)
                 val added = mpv.getPropertyString("sid")?.toIntOrNull()
                 if (replaceTrackId != null && replaceTrackId != added) {
@@ -3136,8 +2814,8 @@ private class NuvioLibmpvView(
                 if (originalUrl != null && mpv.getPropertyString("sid")?.toIntOrNull() == trackId) {
                     val safeTitle = title?.takeIf { it.isNotBlank() }
                     val safeLanguage = language?.takeIf { it.isNotBlank() }
-                    val source = subtitleSource(originalUrl)
-                    if (selectedSubtitleUrl != null) selectedSubtitleUrl = originalUrl
+                    val source = addonSubtitles.sourceOf(originalUrl)
+                    addonSubtitles.onOriginalRestoredNow(originalUrl)
                     when {
                         safeTitle != null && safeLanguage != null ->
                             mpv.command("sub-add", source, "select", safeTitle, safeLanguage)
@@ -3325,14 +3003,6 @@ private fun ExoPlayer.snapshot(): PlayerPlaybackSnapshot {
         videoDynamicRange = format?.videoDynamicRange(),
         videoFrameRate = format?.frameRate?.takeIf { it.isFinite() && it > 0f },
     )
-}
-
-private fun Format.videoDynamicRange(): VideoDynamicRange? = when {
-    sampleMimeType == MimeTypes.VIDEO_DOLBY_VISION -> VideoDynamicRange.DolbyVision
-    colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG -> VideoDynamicRange.Hlg
-    colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> VideoDynamicRange.Hdr
-    colorInfo?.colorTransfer == C.COLOR_TRANSFER_SDR -> VideoDynamicRange.Sdr
-    else -> null
 }
 
 private fun ExoPlayer.videoDimensions(): Pair<Int, Int> {
@@ -3669,16 +3339,6 @@ private fun ExoPlayer.extractAudioTracks(context: Context): List<AudioTrack> {
     }
     return tracks
 }
-
-private fun Format.toAudioTrack(index: Int, names: CustomDefaultTrackNameProvider, isSelected: Boolean): AudioTrack =
-    AudioTrack(
-        index = index,
-        id = id ?: index.toString(),
-        label = names.getTrackName(this).takeIf { it.isNotBlank() }
-            ?: runBlocking { getString(Res.string.compose_player_track_number, index + 1) },
-        language = language,
-        isSelected = isSelected,
-    )
 
 private fun ExoPlayer.applySubtitleTrackPreferences(
     preferredLanguage: String,
@@ -4233,10 +3893,3 @@ private fun Format.exoBitDepth(): Int? {
         else -> null
     }
 }
-
-/**
- * A new, uniquely named file in [dir] for a downloaded subtitle of [generation]; the prefix keeps
- * the three characters File.createTempFile requires even for generation 0.
- */
-internal fun createSubtitleFile(dir: File, generation: Long, extension: String): File =
-    File.createTempFile("sub-$generation-", ".$extension", dir)

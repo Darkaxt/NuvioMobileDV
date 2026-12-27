@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- NuvioDV's own texts. strings.xml belongs to upstream: add new fork texts here. -->
+<resources>
+    <string name="settings_playback_show_details">Mostrar detalles de reproducción</string>
+    <string name="settings_playback_show_details_description">Muestra la resolución, el códec, el rango dinámico y la tasa de fotogramas en el reproductor.</string>
+</resources>
