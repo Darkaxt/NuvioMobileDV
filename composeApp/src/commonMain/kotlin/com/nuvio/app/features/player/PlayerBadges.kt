@@ -1,15 +1,17 @@
 package com.nuvio.app.features.player
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.constrainHeight
+import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.nuvio.app.features.streams.CompiledStreamBadgeFilter
@@ -69,18 +71,45 @@ internal fun PlayerScreenRuntime.rememberPlayerBadges(): List<StreamBadge> {
     }
 }
 
-/** The media labels, as large as the stream cards' (Settings > Streams > Badge size); wraps where the row is full. */
+/**
+ * The media labels, as large as the stream cards' (Settings > Streams > Badge size); wraps where the row is full, and
+ * leaves out the rows that do not fit in full.
+ */
 @Composable
 internal fun PlayerBadges(
     badges: List<StreamBadge>,
     modifier: Modifier = Modifier,
 ) {
-    FlowRow(
-        modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-        itemVerticalAlignment = Alignment.CenterVertically,
-    ) {
-        badges.forEach { StreamBadgeImage(badge = it) }
+    Layout(content = { badges.forEach { StreamBadgeImage(badge = it) } }, modifier = modifier) { measurables, constraints ->
+        val gap = 4.dp.roundToPx()
+        val rows = mutableListOf<MutableList<Placeable>>()
+        var width = 0
+        measurables.forEach { measurable ->
+            val label = measurable.measure(Constraints(maxWidth = constraints.maxWidth))
+            if (rows.isEmpty() || width + gap + label.width > constraints.maxWidth) {
+                rows += mutableListOf(label)
+                width = label.width
+            } else {
+                rows.last() += label
+                width += gap + label.width
+            }
+        }
+        var height = 0
+        val shown = rows.map { row -> row to row.maxOf { it.height } }.takeWhile { (_, rowHeight) ->
+            val bottom = height + (if (height > 0) gap else 0) + rowHeight
+            (bottom <= constraints.maxHeight).also { fits -> if (fits) height = bottom }
+        }
+        val rowWidth = shown.maxOfOrNull { (row, _) -> row.sumOf { it.width } + gap * (row.size - 1) } ?: 0
+        layout(constraints.constrainWidth(rowWidth), constraints.constrainHeight(height)) {
+            var y = 0
+            shown.forEach { (row, rowHeight) ->
+                var x = 0
+                row.forEach { label ->
+                    label.place(x, y + (rowHeight - label.height) / 2)
+                    x += label.width + gap
+                }
+                y += rowHeight + gap
+            }
+        }
     }
 }

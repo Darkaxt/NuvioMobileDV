@@ -41,6 +41,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,10 +72,11 @@ internal fun PlayerToolbar(
     onSwitchEngineClick: (() -> Unit)? = null,
     leading: @Composable () -> Unit = {},
 ) {
-    Column(modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.Top) {
-            Box(Modifier.weight(1f).heightIn(min = 48.dp), contentAlignment = Alignment.CenterStart) {
-                // In a party, its pill is in the middle of this row: the labels go below.
+    // Like the playback controls, each on the same side in every language.
+    Column(modifier.fillMaxWidth(), horizontalAlignment = AbsoluteAlignment.Left) {
+        Row(horizontalArrangement = Arrangement.Absolute.Left, verticalAlignment = Alignment.Top) {
+            Box(Modifier.weight(1f).heightIn(min = PlayerToolbarHeight), contentAlignment = AbsoluteAlignment.CenterLeft) {
+                // In a party, its pill takes this row or the next: the labels go below.
                 if (!partyActive) leading()
             }
             if (onSwitchEngineClick != null) {

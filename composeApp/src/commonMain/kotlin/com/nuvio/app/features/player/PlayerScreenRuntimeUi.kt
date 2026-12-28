@@ -359,6 +359,7 @@ internal fun PlayerScreenRuntime.RenderPlayerRuntimeUi(
             panelWidth = partyPanelWidth,
             modal = !dockPartyPanel,
             panelVisible = showPartyPanel && !isInPip,
+            folded = fold != null,
         )
         RenderPlayerModals(displayedPositionMs = displayedPositionMs)
     }

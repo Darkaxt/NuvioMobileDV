@@ -17,12 +17,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeContent
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -506,6 +501,7 @@ internal fun BoxScope.RenderParty(
     panelWidth: Dp,
     modal: Boolean,
     panelVisible: Boolean,
+    folded: Boolean,
 ) {
     val partyState by PartyRepository.state.collectAsStateWithLifecycle()
     val playback by PartyRepository.playback.collectAsStateWithLifecycle()
@@ -542,10 +538,11 @@ internal fun BoxScope.RenderParty(
                     else -> null
                 },
                 onClick = { openPartyPanel() },
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
-                    .padding(top = metrics.verticalPadding / 4 + 8.dp),
+                modifier = partyPillModifier(
+                    metrics = metrics,
+                    horizontalSafePadding = horizontalSafePadding,
+                    hasToolbar = !folded && !playerSettingsUiState.useLegacyPlayerLayout,
+                ),
             )
         }
         PartyPanel(
@@ -605,7 +602,7 @@ private fun ActiveParty.waitingNames(): List<String> =
         .mapNotNull { id -> member(id)?.displayName }
 
 @Composable
-private fun PartyStatusPill(
+internal fun PartyStatusPill(
     visible: Boolean,
     members: List<PartyMember>,
     unread: Int,
@@ -630,7 +627,7 @@ private fun PartyStatusPill(
         ) {
             AvatarStack(
                 members = members,
-                size = 28.dp,
+                size = PartyAvatarSize,
                 ringColor = Color.Black.copy(alpha = 0.5f),
             )
             UnreadBadge(count = unread, icon = true)

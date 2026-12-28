@@ -40,7 +40,6 @@ class TraktLibraryRefreshTest {
     private val defaultIsAuthenticated = TraktLibraryRepository.isAuthenticated
     private val defaultNow = TraktLibraryRepository.now
     private val defaultWatchlistTitle = TraktLibraryRepository.watchlistTitle
-    private val defaultLoadFailedMessage = TraktLibraryRepository.loadFailedMessage
 
     private val lock = SynchronizedObject()
     private val requests = mutableListOf<String>()
@@ -85,7 +84,7 @@ class TraktLibraryRefreshTest {
         TraktLibraryRepository.isAuthenticated = defaultIsAuthenticated
         TraktLibraryRepository.now = defaultNow
         TraktLibraryRepository.watchlistTitle = defaultWatchlistTitle
-        TraktLibraryRepository.loadFailedMessage = defaultLoadFailedMessage
+        // loadFailedMessage stays: a refresh can still end after this, and the real text needs Android resources.
     }
 
     @Test

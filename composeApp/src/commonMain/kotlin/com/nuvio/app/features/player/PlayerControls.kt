@@ -15,11 +15,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
@@ -51,6 +49,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.AbsoluteAlignment
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -195,6 +194,8 @@ internal fun PlayerControlsShell(
             timelineHeight * 2 + centerControlHeight + 16.dp - maxHeight,
         )
         val centerTop = (maxHeight - centerBottomPadding - centerControlHeight) / 2
+        val playerWidth = maxWidth
+        val playerHeight = maxHeight
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -278,14 +279,14 @@ internal fun PlayerControlsShell(
                     ) {
                         // The parental guide shows in the same corner for a few seconds when a video starts.
                         if (badges.isNotEmpty() && (!showParentalGuide || parentalWarnings.isEmpty())) {
-                            // Rows that would reach the centre controls are left out.
-                            val top = WindowInsets.safeContent.asPaddingValues().calculateTopPadding() + metrics.verticalPadding / 4
-                            val room = centerTop - top - 8.dp
-                            PlayerBadges(
+                            PlayerToolbarBadges(
                                 badges = badges,
-                                modifier = Modifier
-                                    .padding(end = 8.dp)
-                                    .heightIn(max = if (partyActive) maxOf(room - 48.dp, 0.dp) else maxOf(room, 48.dp)),
+                                metrics = metrics,
+                                partyActive = partyActive,
+                                playerWidth = playerWidth,
+                                playerHeight = playerHeight,
+                                horizontalSafePadding = horizontalSafePadding,
+                                centerTop = centerTop,
                             )
                         }
                     }
@@ -294,8 +295,13 @@ internal fun PlayerControlsShell(
                     warnings = parentalWarnings,
                     isVisible = showParentalGuide,
                     onAnimationComplete = onParentalGuideAnimationComplete,
-                    contentPadding = PaddingValues(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding),
-                    modifier = Modifier.align(Alignment.TopStart),
+                    contentPadding = PaddingValues(
+                        start = metrics.horizontalPadding,
+                        end = metrics.horizontalPadding,
+                        top = parentalGuideTop(metrics, partyActive, playerWidth, playerHeight, horizontalSafePadding),
+                        bottom = metrics.verticalPadding,
+                    ),
+                    modifier = Modifier.align(AbsoluteAlignment.TopLeft),
                 )
             }
 
