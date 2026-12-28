@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
 import coil3.disk.DiskCache
@@ -173,7 +174,11 @@ private fun StreamFileSizeBadge(bytes: Long) {
 }
 
 @Composable
-internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = false) {
+internal fun StreamImportedBadgeChip(
+    badge: StreamBadge,
+    crossfade: Boolean = false,
+    imageHeight: Dp = NuvioTheme.spacing.lg
+) {
     val context = LocalContext.current
     val density = LocalDensity.current
     val backgroundColor = remember(badge.tagColor, badge.tagStyle) {
@@ -185,12 +190,13 @@ internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = fa
     }
     // Pre-upscale: decode at 2× target pixels so the hardware compositor
     // has enough pixel data for smooth edges inside Card RenderNodes.
-    val decodeHeight = remember(density) {
-        with(density) { NuvioTheme.spacing.lg.roundToPx() } * 2
+    val decodeHeight = remember(density, imageHeight) {
+        with(density) { imageHeight.roundToPx() } * 2
     }
     // Use a wide max-width to let Coil decode at aspect ratio constrained by height.
-    val decodeWidth = remember(density) {
-        with(density) { 92.dp.roundToPx() } * 2
+    val maxImageWidth = imageHeight * (92f / 16f)
+    val decodeWidth = remember(density, imageHeight) {
+        with(density) { maxImageWidth.roundToPx() } * 2
     }
     // Reuse ImageRequest instances across composables via a shared HashMap.
     // This avoids creating a new Builder + intermediate strings per badge per
@@ -211,7 +217,7 @@ internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = fa
         }
     }
     val chipModifier = Modifier
-        .height(20.dp)
+        .height(imageHeight + 4.dp)
         .then(if (backgroundColor != null) Modifier.background(backgroundColor, BadgeChipShape) else Modifier)
         .then(if (outlineColor != null) Modifier.border(NuvioTheme.spacing.hairline, outlineColor, BadgeChipShape) else Modifier)
 
@@ -225,8 +231,8 @@ internal fun StreamImportedBadgeChip(badge: StreamBadge, crossfade: Boolean = fa
             imageLoader = getBadgeImageLoader(context),
             contentDescription = badge.name,
             modifier = Modifier
-                .height(NuvioTheme.spacing.lg)
-                .widthIn(min = 34.dp, max = 92.dp)
+                .height(imageHeight)
+                .widthIn(min = imageHeight * (34f / 16f), max = maxImageWidth)
                 .clip(BadgeChipShape),
             contentScale = ContentScale.Fit
         )

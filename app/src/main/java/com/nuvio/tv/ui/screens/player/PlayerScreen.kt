@@ -2854,6 +2854,18 @@ private fun PlayerControlsOverlay(
                 )
         )
 
+        // The parental guide and the statistics show in the same corner; the clock is at the other end.
+        val cornerTaken = (uiState.showParentalGuide && uiState.parentalWarnings.isNotEmpty()) ||
+            (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable)
+        if (playerBadges.isNotEmpty() && !cornerTaken) {
+            PlayerBadges(
+                badges = playerBadges,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(start = NuvioTheme.spacing.xxl, top = NuvioTheme.spacing.xl, end = 160.dp)
+            )
+        }
+
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2912,15 +2924,6 @@ private fun PlayerControlsOverlay(
                             color = Color.White.copy(alpha = 0.9f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    if (playerBadges.isNotEmpty()) {
-                        PlayerBadges(
-                            badges = playerBadges,
-                            modifier = Modifier
-                                .padding(vertical = NuvioTheme.spacing.xs)
-                                .reportRightEdge("badges", titleRights)
                         )
                     }
 
