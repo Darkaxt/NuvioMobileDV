@@ -14,7 +14,7 @@ How to test, release and merge upstream in this fork, and the traps found so far
 
 1. The daily workflow "Sync NuvioDV with upstream" may already have merged and bumped the version. Fetch origin first and fast-forward. Never force-push.
 2. Get the audit's AUTHORIZE for the commit.
-3. Raise version and code in `iosApp/Configuration/Version.xcconfig`, commit and push. Before each commit, check that the staged diff adds no key.
+3. Raise version and code in `iosApp/Configuration/Version.xcconfig`, commit and push. The version is `<upstream version>-nuviodv.<n>`; `<n>` restarts at 1 with every new upstream version, the code never does. Before each commit, check that the staged diff adds no key.
 4. `gh workflow run nuviodv-android-release.yml -R Darkaxt/NuvioMobileDV --ref cmp-rewrite -f source_sha=<sha>` (15 to 25 minutes). It runs the full test suite too.
 5. Verify: the release is normal and Latest and targets the bump commit; both APKs (arm64-v8a and armeabi-v7a) match their digests; the log's "V2 Signer: certificate SHA-256" is `1fb94424753a90f993c678b6fa4322579253bb303f22c335db395a9e2557d571`.
 6. Record it below "## Requirements" in the maintenance spec and move the entry before it to the history file.

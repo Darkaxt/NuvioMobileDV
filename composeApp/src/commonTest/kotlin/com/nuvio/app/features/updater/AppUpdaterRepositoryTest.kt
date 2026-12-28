@@ -3,6 +3,7 @@ package com.nuvio.app.features.updater
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class AppUpdaterRepositoryTest {
     @Test
@@ -29,6 +30,20 @@ class AppUpdaterRepositoryTest {
             "assets": [{"name": "app.apk", "browser_download_url": "https://example.com/app.apk"}]
         }"""
         assertNull(select(response, UpdateChannel.STABLE))
+    }
+
+    @Test
+    fun everyChannelOffersOurReleasesPastTwoAndThreeDigits() {
+        fun release(n: Int) = """{"tag_name": "v1.1.0-nuviodv.$n", "assets": [
+            {"name": "app.apk", "browser_download_url": "https://example.com/$n.apk"}]}"""
+        listOf(99 to 100, 255 to 256, 999 to 1000).forEach { (installed, next) ->
+            val stable = select(release(next), UpdateChannel.STABLE)
+            val beta = select("[${release(installed)}, ${release(next)}]", UpdateChannel.BETA)
+            listOf(stable, beta).forEach { update ->
+                assertEquals("v1.1.0-nuviodv.$next", update?.tag)
+                assertTrue(VersionUtils.isRemoteNewer(update?.tag, "1.1.0-nuviodv.$installed"))
+            }
+        }
     }
 
     @Test

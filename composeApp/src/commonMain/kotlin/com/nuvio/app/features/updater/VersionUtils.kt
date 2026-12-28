@@ -6,6 +6,10 @@ internal data class SemanticVersion(
     val patch: Long,
     val prerelease: List<String>
 ) : Comparable<SemanticVersion> {
+    // NuvioDV publishes full releases as `<upstream>-nuviodv.N`: N counts our releases, it does not mark a beta.
+    val isPrerelease: Boolean
+        get() = prerelease.isNotEmpty() && prerelease.first() != "nuviodv"
+
     override fun compareTo(other: SemanticVersion): Int {
         compareValues(major, other.major).takeIf { it != 0 }?.let { return it }
         compareValues(minor, other.minor).takeIf { it != 0 }?.let { return it }
@@ -68,7 +72,7 @@ internal object VersionUtils {
         )
     }
 
-    fun isPrerelease(raw: String?): Boolean = parse(raw)?.prerelease?.isNotEmpty() == true
+    fun isPrerelease(raw: String?): Boolean = parse(raw)?.isPrerelease == true
 
     fun isRemoteNewer(remote: String?, local: String?): Boolean {
         val remoteVersion = parse(remote) ?: return false
