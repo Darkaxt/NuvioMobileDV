@@ -41,6 +41,8 @@ class TraktLibraryRefreshTest {
     private val defaultNow = TraktLibraryRepository.now
     private val defaultWatchlistTitle = TraktLibraryRepository.watchlistTitle
 
+    private val defaultLoadFailedMessage = TraktLibraryRepository.loadFailedMessage
+
     private val lock = SynchronizedObject()
     private val requests = mutableListOf<String>()
     private val store = MemoryLibraryStore()
@@ -78,13 +80,17 @@ class TraktLibraryRefreshTest {
     @AfterTest
     fun tearDown() {
         store.payload = null
+        // The real error text needs Android resources, so no refresh may still end after it is back.
+        TraktLibraryRepository.headers = { null }
+        val running = TraktLibraryRepository.refreshJob
         TraktLibraryRepository.onProfileChanged()
+        runBlocking { running?.join() }
         TraktLibraryRepository.http = defaultHttp
         TraktLibraryRepository.headers = defaultHeaders
         TraktLibraryRepository.isAuthenticated = defaultIsAuthenticated
         TraktLibraryRepository.now = defaultNow
         TraktLibraryRepository.watchlistTitle = defaultWatchlistTitle
-        // loadFailedMessage stays: a refresh can still end after this, and the real text needs Android resources.
+        TraktLibraryRepository.loadFailedMessage = defaultLoadFailedMessage
     }
 
     @Test

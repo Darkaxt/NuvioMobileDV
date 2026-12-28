@@ -63,9 +63,17 @@ private fun partyPillHeight(): Dp {
 private fun toolbarTop(metrics: PlayerLayoutMetrics): Dp =
     WindowInsets.safeContent.asPaddingValues().calculateTopPadding() + metrics.verticalPadding / 4
 
-/** Puts the party's pill in its place; the modifier takes the whole player, the pill inside it only its own size. */
+/**
+ * Puts the party's pill in its place; the modifier takes the whole player, the pill inside it only its own size.
+ * Where it would reach the centre controls it is left out: the toolbar has a party button too.
+ */
 @Composable
-internal fun partyPillModifier(metrics: PlayerLayoutMetrics, horizontalSafePadding: Dp, hasToolbar: Boolean): Modifier {
+internal fun partyPillModifier(
+    metrics: PlayerLayoutMetrics,
+    horizontalSafePadding: Dp,
+    hasToolbar: Boolean,
+    centerTop: Dp,
+): Modifier {
     val pillHeight = partyPillHeight()
     val toolbarTop = toolbarTop(metrics)
     val sidePadding = horizontalSafePadding + metrics.horizontalPadding
@@ -76,7 +84,8 @@ internal fun partyPillModifier(metrics: PlayerLayoutMetrics, horizontalSafePaddi
         val pill = measurable.measure(Constraints(maxWidth = maxWidth, maxHeight = constraints.maxHeight))
         layout(width, constraints.maxHeight) {
             val x = if (place?.centred == false) sidePadding.roundToPx() else (width - pill.width) / 2
-            pill.place(x, (toolbarTop + PillTop + (place?.top ?: 0.dp)).roundToPx())
+            val y = (toolbarTop + PillTop + (place?.top ?: 0.dp)).roundToPx()
+            if (place == null || (y + pill.height).toDp() <= centerTop) pill.place(x, y)
         }
     }
 }

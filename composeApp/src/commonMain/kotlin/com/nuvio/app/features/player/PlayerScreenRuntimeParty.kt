@@ -542,6 +542,7 @@ internal fun BoxScope.RenderParty(
                     metrics = metrics,
                     horizontalSafePadding = horizontalSafePadding,
                     hasToolbar = !folded && !playerSettingsUiState.useLegacyPlayerLayout,
+                    centerTop = if (controlsVisible) centerControlsTop else Dp.Infinity,
                 ),
             )
         }

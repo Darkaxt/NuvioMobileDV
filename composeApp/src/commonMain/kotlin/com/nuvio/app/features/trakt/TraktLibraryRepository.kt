@@ -78,7 +78,8 @@ object TraktLibraryRepository {
     private val stateLock = SynchronizedObject()
     private val refreshMutex = Mutex()
     private val membershipMutex = Mutex()
-    private var refreshJob: Job? = null
+    internal var refreshJob: Job? = null
+        private set
     private var lastRefreshAtMs: Long = 0L
     private var refreshJobMode = RefreshMode.AUTOMATIC
     /** The UI shows what it holds: what Trakt has confirmed, with the changes on their way. */

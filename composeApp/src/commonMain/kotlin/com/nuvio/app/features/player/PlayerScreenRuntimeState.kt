@@ -99,6 +99,8 @@ internal class PlayerScreenRuntime(
     var isLoadingAddonSubtitles by mutableStateOf(false)
 
     var horizontalSafePadding: Dp = 0.dp
+    /** Where the centre controls begin while the controls are shown. */
+    var centerControlsTop by mutableStateOf(0.dp)
     var metrics: PlayerLayoutMetrics = PlayerLayoutMetrics.fromWidth(0.dp)
     var sliderEdgePadding: Dp = 0.dp
     var overlayBottomPadding: Dp = 0.dp

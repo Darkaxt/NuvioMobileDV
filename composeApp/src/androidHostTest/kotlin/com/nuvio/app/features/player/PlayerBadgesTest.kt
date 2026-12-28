@@ -6,7 +6,10 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsDisplayed
@@ -28,6 +31,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
 @RunWith(RobolectricTestRunner::class)
@@ -93,6 +97,14 @@ class PlayerBadgesTest {
             .forEach { assertTrue(bounds(it).top >= pill.bottom, it) }
     }
 
+    @Test fun aPartysPillLeavesSeekingBackFreeInATinyWindow() {
+        var seeks = 0
+        window(width = 360, height = 246, partyActive = true, onSeekBack = { seeks++ })
+        compose.onNodeWithContentDescription("Seek backward 10 seconds").performClick()
+        assertEquals(1, seeks)
+        assertFalse(compose.onNodeWithText("Waiting for everyone").isDisplayed())
+    }
+
     @Test fun thePillsPlaceNeverReachesTheButtons() {
         for (width in 280..1600 step 8) for (height in listOf(240, 360, 480, 800)) {
             val place = partyPillPlace(width.dp, height.dp, sidePadding = 20.dp, pillHeight = 40.dp)
@@ -119,12 +131,13 @@ class PlayerBadgesTest {
     private var started = false
 
     /** The player's own controls with the party's pill over them, as the player draws them. */
-    private fun window(width: Int, height: Int, partyActive: Boolean, onSwitchEngine: () -> Unit = {}) {
+    private fun window(width: Int, height: Int, partyActive: Boolean, onSeekBack: () -> Unit = {}, onSwitchEngine: () -> Unit = {}) {
         started = true
         windowSize.value = Triple(width, height, partyActive)
         compose.setContent {
             val (w, h, party) = windowSize.value
             val metrics = PlayerLayoutMetrics.fromWidth(w.dp)
+            var centerTop by remember { mutableStateOf(0.dp) }
             NuvioTheme {
                 Box(Modifier.size(w.dp, h.dp)) {
                     PlayerControlsShell(
@@ -132,7 +145,7 @@ class PlayerBadgesTest {
                         seasonNumber = 1, episodeNumber = 2, episodeTitle = "Episode", playbackSnapshot = PlayerPlaybackSnapshot(isLoading = false),
                         displayedPositionMs = 0L, metrics = metrics, resizeMode = PlayerResizeMode.Fit, isLocked = false,
                         releaseInfo = "2026", badges = labels, onLockToggle = {}, onBack = {}, onPartyClick = {}, partyActive = party,
-                        onTogglePlayback = {}, onSeekBack = {}, onSeekForward = {}, onResizeModeClick = {}, onSpeedClick = {},
+                        onTogglePlayback = {}, onSeekBack = onSeekBack, onCenterTop = { centerTop = it }, onSeekForward = {}, onResizeModeClick = {}, onSpeedClick = {},
                         onSubtitleClick = {}, onAudioClick = {}, onSwitchEngineClick = onSwitchEngine, onScrubChange = {}, onScrubFinished = {},
                         horizontalSafePadding = 0.dp,
                     )
@@ -140,7 +153,7 @@ class PlayerBadgesTest {
                         PartyStatusPill(
                             visible = true, members = listOf(PartyMember("a", "Ana"), PartyMember("b", "Ben")), unread = 0,
                             message = "Waiting for everyone", onClick = {},
-                            modifier = partyPillModifier(metrics, horizontalSafePadding = 0.dp, hasToolbar = true),
+                            modifier = partyPillModifier(metrics, horizontalSafePadding = 0.dp, hasToolbar = true, centerTop = centerTop),
                         )
                     }
                 }

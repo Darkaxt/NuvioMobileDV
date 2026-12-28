@@ -44,6 +44,7 @@ import androidx.compose.material3.SliderState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +71,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.unit.LayoutDirection
@@ -139,6 +141,7 @@ internal fun PlayerControlsShell(
     foldLayout: Boolean = false,
     gestureController: PlayerGestureController? = null,
     onWake: () -> Unit = {},
+    onCenterTop: (Dp) -> Unit = {},
 ) {
     if (foldLayout) {
         FoldControls(
@@ -194,6 +197,7 @@ internal fun PlayerControlsShell(
             timelineHeight * 2 + centerControlHeight + 16.dp - maxHeight,
         )
         val centerTop = (maxHeight - centerBottomPadding - centerControlHeight) / 2
+        SideEffect { onCenterTop(centerTop) }
         val playerWidth = maxWidth
         val playerHeight = maxHeight
         Box(
