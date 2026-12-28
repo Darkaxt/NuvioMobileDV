@@ -9,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
@@ -18,7 +19,6 @@ import com.nuvio.app.ContentPlayAction
 import com.nuvio.app.DetailsDestination
 import com.nuvio.app.core.ui.NuvioContinueWatchingActionSheet
 import com.nuvio.app.core.ui.NuvioTheme
-import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.components.HomeContinueWatchingSection
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbSettingsRepository
@@ -126,22 +126,23 @@ class NextUpEpisodeFocusTest {
         compose.onNodeWithText(tappedTitle, substring = true).assertIsDisplayed()
     }
 
+    // Short, so the page can scroll the episode to the top without a row that TMDB fills and drops again (#32).
     @Test
-    @Config(qualifiers = "en-rUS-w393dp-h640dp-port-mdpi")
+    @Config(qualifiers = "en-rUS-w393dp-h480dp-port-mdpi")
     fun lateCastMetadataDoesNotDisplaceTheFocusedEpisode() {
-        val initialMeta = meta.copy(
-            moreLikeThis = listOf(MetaPreview(id = "tt1001673", type = "series", name = "Related series")),
-        )
-        cacheMeta(initialMeta)
         openDetails()
+        // A load of the page that is still running would drop the next one, and the cast with it.
+        compose.waitUntil(5_000) { compose.runOnIdle { !MetaDetailsRepository.uiState.value.isLoading } }
+        compose.waitForIdle()
         val episode = compose.onNodeWithText(tappedTitle, substring = true)
         val initialTop = episode.fetchSemanticsNode().boundsInRoot.top
 
         compose.runOnIdle {
-            cacheMeta(initialMeta.copy(cast = listOf(MetaPerson("Fixture Actor"))))
+            cacheMeta(meta.copy(cast = listOf(MetaPerson("Fixture Actor"))))
             MetaDetailsRepository.load(meta.type, meta.id)
         }
 
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Fixture Actor").fetchSemanticsNodes().isNotEmpty() }
         // The new section can move the episode before the page puts it back (#32).
         compose.waitUntil(5_000) { abs(episode.fetchSemanticsNode().boundsInRoot.top - initialTop) <= 1f }
         episode.assertIsDisplayed()
