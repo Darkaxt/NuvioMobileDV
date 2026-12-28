@@ -2,6 +2,18 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-28 Stable update channel offers our releases, 1.1.0-nuviodv.52 (COMPLETE)
+
+0633e9135: the updater took the nuviodv.N ending for a beta, so the Stable channel never offered a release; new installs now
+start on Stable, a saved choice is kept. .51 and older on Stable must switch to Beta once to get this version.
+Release counts 100, 256 and 1000 are tested as updates. The count restarts at 1 with every new upstream version.
+Version 1.1.0-nuviodv.52 / 12321. 33 contract tests OK; the complete host suite passed in the release run.
+Audited by Astra at 0633e9135: AUTHORIZE (0 findings in this change; one maintenance note, #99, closed as not worth it).
+Release run 52204665463 published normal Latest v1.1.0-nuviodv.52 from 721cc36a6: arm64
+148590cff22750775c71593b247c0c16db067bb31002c0188a3a0ef8bbeaeb83, armv7
+956cfc321f34771aa0c5a4ea91fd9bbb02066114530d9fbe09b29b9bcf7df565; signer 1fb94424...57d571.
+No device test. Upstream was 0 commits ahead at release.
+
 ### 2026-12-28 our code out of upstream's files, 1.1.0-nuviodv.51 (COMPLETE)
 
 No change in behaviour. The fork's texts moved to strings_nuviodv.xml, its app-shell parts to MainAppNuvioDv.kt, and the
