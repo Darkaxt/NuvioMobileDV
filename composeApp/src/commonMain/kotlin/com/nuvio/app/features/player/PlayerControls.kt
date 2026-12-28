@@ -272,7 +272,12 @@ internal fun PlayerControlsShell(
                             .align(Alignment.TopEnd)
                             .windowInsetsPadding(WindowInsets.safeContent.only(WindowInsetsSides.Top))
                             .padding(horizontal = metrics.horizontalPadding, vertical = metrics.verticalPadding / 4),
-                    )
+                    ) {
+                        // The parental guide shows in the same corner for a few seconds when a video starts.
+                        if (badges.isNotEmpty() && (!showParentalGuide || parentalWarnings.isEmpty())) {
+                            PlayerBadges(badges = badges, modifier = Modifier.padding(end = 8.dp))
+                        }
+                    }
                 }
                 ParentalGuideOverlay(
                     warnings = parentalWarnings,
@@ -351,7 +356,6 @@ internal fun PlayerControlsShell(
                             releaseInfo = releaseInfo,
                             technicalDetails = if (showTechnicalDetails) playbackSnapshot.technicalDetailsLine() else null,
                             metrics = metrics,
-                            badges = badges,
                         )
                     }
                     PlayerChapterTitle(chapters = chapters, positionMs = displayedPositionMs)

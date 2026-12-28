@@ -62,15 +62,6 @@ internal data class StreamBadgeChipSize(
         }
 
         val STREAM = stream(StreamBadgeSize.WEBSITE)
-
-        val PLAYER = StreamBadgeChipSize(
-            containerHeight = 17.dp,
-            imageHeight = 13.dp,
-            minImageWidth = 28.dp,
-            maxImageWidth = 78.dp,
-            horizontalPadding = 3.dp,
-            verticalPadding = 2.dp,
-        )
     }
 }
 
