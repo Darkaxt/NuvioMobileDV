@@ -2862,7 +2862,12 @@ private fun PlayerControlsOverlay(
                 badges = playerBadges,
                 modifier = Modifier
                     .align(Alignment.TopStart)
-                    .padding(start = NuvioTheme.spacing.xxl, top = NuvioTheme.spacing.xl, end = 160.dp)
+                    .padding(
+                        start = NuvioTheme.spacing.xxl,
+                        // In a party, its pill is in the middle of the top edge: the labels go below.
+                        top = if (partyActive) 76.dp else NuvioTheme.spacing.xl,
+                        end = 160.dp
+                    )
             )
         }
 
