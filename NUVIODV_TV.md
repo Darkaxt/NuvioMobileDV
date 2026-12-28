@@ -60,7 +60,7 @@ Darkaxt/NuvioMobileDV is the maintained line (it starts at the earlier
 `nuviodv-tv-armv7-20261128` work branch, which is kept unchanged as history).
 Upstream is NuvioMedia/NuvioTV `main` (stable releases); `dev` betas are not
 merged. A Reframe watch on `main` drives each sync: make a minimal fork-preserving
-merge, bump `versionName` to `<upstream version>-nuviodv.<n>` and `versionCode`,
+merge, bump `versionName` to `<upstream version>-nuviodv.<n>` (`<n>` restarts at 1 with every new upstream version) and `versionCode`,
 with the bump as the last application commit, then dispatch "Build authenticated
 NuvioDV TV release" on `tv` with `publish=true`. The workflow derives the version
 from `app/build.gradle.kts`, verifies the APK, and publishes a normal (non-draft,
