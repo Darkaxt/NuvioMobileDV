@@ -1,0 +1,66 @@
+name: Test NuvioDV Android
+
+# The Android module does not compile within the owner's 3 GB local build limit, so the host suite runs
+# here before a release. The Gradle settings mirror nuviodv-android-release.yml.
+on:
+  workflow_dispatch:
+    inputs:
+      tests:
+        description: Optional test filter, for example com.nuvio.app.features.player.*
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v6
+
+      - name: Configure runtime properties
+        shell: bash
+        env:
+          RUNTIME_PROPERTIES_BASE64: ${{ secrets.NUVIODV_RUNTIME_PROPERTIES_BASE64 }}
+          MDBLIST_CLIENT_ID: ${{ secrets.NUVIODV_MDBLIST_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          printf '%s' "${RUNTIME_PROPERTIES_BASE64}" | base64 --decode \
+            | sed -E '/^[[:space:]]*(sdk\.dir|MDBLIST_CLIENT_ID|NUVIO_RELEASE_)/d' > local.properties
+          printf '\nMDBLIST_CLIENT_ID=%s\n' "${MDBLIST_CLIENT_ID}" >> local.properties
+
+      - name: Run the Android host suite
+        shell: bash
+        env:
+          TEST_FILTER: ${{ inputs.tests }}
+        run: |
+          set -euo pipefail
+          arguments=(:composeApp:testAndroidHostTest -Pnuvio.android.distribution=full --no-daemon --max-workers=2 --no-parallel
+            '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m'
+            -Pkotlin.compiler.execution.strategy=in-process --stacktrace)
+          if [[ -n "${TEST_FILTER}" ]]; then arguments+=(--tests "${TEST_FILTER}"); fi
+          ./gradlew "${arguments[@]}"
+
+      - name: Keep the test results
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-host-test-results
+          path: composeApp/build/test-results/testAndroidHostTest/*.xml
+          retention-days: 7
+          if-no-files-found: ignore

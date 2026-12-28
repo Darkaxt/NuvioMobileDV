@@ -4,7 +4,7 @@ How to test, release and merge upstream in this fork, and the traps found so far
 
 ## Test
 
-- `:composeApp:testAndroidHostTest -Pnuvio.android.distribution=full` (about 10 minutes). Without the property the `androidFullHostTest` sources, for the variant that ships, do not run. Expect 0 failed and 0 skipped.
+- `gh workflow run nuviodv-android-tests.yml -R Darkaxt/NuvioMobileDV --ref <branch>` (optional `-f tests='<filter>'`). It runs `:composeApp:testAndroidHostTest -Pnuvio.android.distribution=full` on GitHub, because the module does not compile within the local 3 GB build limit. The release workflow runs the same suite before it publishes. Without the property the `androidFullHostTest` sources, for the variant that ships, do not run. Expect 0 failed and 0 skipped.
 - Contracts: `python -m unittest discover -s .github/scripts -p "test_*.py"`.
 - A host test has no Android resources. A failure text built with `getString` in a background job shows up as `UncaughtExceptionsBeforeTest` in the next test class; make the text replaceable, as in `TraktLibraryRepository.loadFailedMessage`.
 - An expected failure inside `async` cancels `runBlocking`: wrap it in `runCatching` inside the `async`.
