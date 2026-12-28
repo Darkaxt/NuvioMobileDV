@@ -15,9 +15,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeContent
@@ -192,6 +194,7 @@ internal fun PlayerControlsShell(
             metrics.centerLift,
             timelineHeight * 2 + centerControlHeight + 16.dp - maxHeight,
         )
+        val centerTop = (maxHeight - centerBottomPadding - centerControlHeight) / 2
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -275,7 +278,15 @@ internal fun PlayerControlsShell(
                     ) {
                         // The parental guide shows in the same corner for a few seconds when a video starts.
                         if (badges.isNotEmpty() && (!showParentalGuide || parentalWarnings.isEmpty())) {
-                            PlayerBadges(badges = badges, modifier = Modifier.padding(end = 8.dp))
+                            // Rows that would reach the centre controls are left out.
+                            val top = WindowInsets.safeContent.asPaddingValues().calculateTopPadding() + metrics.verticalPadding / 4
+                            val room = centerTop - top - 8.dp
+                            PlayerBadges(
+                                badges = badges,
+                                modifier = Modifier
+                                    .padding(end = 8.dp)
+                                    .heightIn(max = if (partyActive) maxOf(room - 48.dp, 0.dp) else maxOf(room, 48.dp)),
+                            )
                         }
                     }
                 }
