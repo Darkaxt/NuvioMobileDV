@@ -2,6 +2,22 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-27 Trakt sign-in and torrent retry fixes, 1.1.0-nuviodv.50 (COMPLETE)
+
+Merged upstream c60797363 (iOS store listing only). Ported from NuvioDesktopDV and extended by the audit (#91 to #97):
+late Trakt answers stay with the profile that asked; an accepted sign-in stays busy until its account is loaded, also
+after a profile switch; one browser callback is used once, also when the screen is rebuilt or the app starts cold on a
+secondary profile; a sign-out ends here before Trakt answers; Retry on a failed torrent no longer opens the stopped
+stream. aef0a159e: a missing status text cannot leave a sign-in or sign-out unfinished (NuvioDesktopDV #106).
+Version 1.1.0-nuviodv.50 / 12319. 33 contract tests OK at e88e7bbe9, no script changed since. The complete host suite
+passed in the release run at 54b5c5d6b. The first run, 52035083625 at 0aa184edd, stopped with 1 of 3679 tests failed and
+published nothing: the torrent retry test needs Robolectric because stopStream reads Android's clock (54b5c5d6b).
+Audited by Astra at 54b5c5d6b: AUTHORIZE (7 findings fixed, 0 declined).
+Release run 52036454477 published normal Latest v1.1.0-nuviodv.50 from 54b5c5d6b: arm64
+cda3db4126d14de9c903042acf1a4a6e764ed8d3599ed607f8288bcf7adcb483, armv7
+d42a8e9110a20a16e9061a78700ba7575833639fd65a16b575faf579be07a9f4; signer 1fb94424...57d571.
+No device test. Upstream was 0 commits ahead at release.
+
 ### 2026-12-26 upstream sync: exact cue starts for sparse subtitles, 1.1.0-nuviodv.49 (COMPLETE)
 
 Merged upstream a0c3c417f: subtitles with few lines (forced or signs) that need only a delay now start exactly on the
