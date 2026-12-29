@@ -59,6 +59,13 @@ class NuvioDvUpstreamSyncWorkflowTest(unittest.TestCase):
         self.assertLess(self.release_workflow.index(command),
                         self.release_workflow.index('- name: Build signed release APKs'))
 
+    def test_gradle_asks_the_maven_central_mirror_first(self) -> None:
+        # Maven Central sometimes refuses GitHub's runners.
+        for path in (WORKFLOW, RELEASE_WORKFLOW, WORKFLOW.with_name("nuviodv-android-tests.yml")):
+            text = path.read_text(encoding="utf-8")
+            self.assertEqual(text.count("./gradlew "), text.count("--init-script .github/maven-mirror.init.gradle"), path.name)
+            self.assertEqual(":composeApp:testAndroidHostTest" in text, "-Drobolectric.dependency.repo.url=" in text, path.name)
+
     @classmethod
     def setUpClass(cls) -> None:
         cls.workflow = WORKFLOW.read_text(encoding="utf-8")

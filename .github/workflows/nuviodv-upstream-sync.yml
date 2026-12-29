@@ -152,7 +152,7 @@ jobs:
         run: |
           set -euo pipefail
           : > local.properties
-          ./gradlew :androidApp:assembleFullDebug --stacktrace
+          ./gradlew :androidApp:assembleFullDebug --stacktrace --init-script .github/maven-mirror.init.gradle
 
       - name: Verify the integrated debug APK
         if: steps.upstream.outputs.has_updates == 'true'
