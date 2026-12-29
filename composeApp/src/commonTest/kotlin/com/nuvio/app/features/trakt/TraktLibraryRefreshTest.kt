@@ -56,7 +56,6 @@ class TraktLibraryRefreshTest {
     fun setUp() {
         resetTraktSyncRepository(remote = remote, now = { clock })
         TraktLibraryRepository.storage = store
-        TraktLibraryRepository.headers = { emptyMap() }
         TraktLibraryRepository.isAuthenticated = { true }
         TraktLibraryRepository.now = { clock }
         TraktLibraryRepository.watchlistTitle = { "Watchlist" }
@@ -68,9 +67,13 @@ class TraktLibraryRefreshTest {
             val status = if (path == failedPath) 500 else 200
             RawHttpResponse(status = status, statusText = "", url = url, body = if (status == 200) bodyFor(path) else "", headers = emptyMap())
         }
-        TraktLibraryRepository.onProfileChanged()
+        // The library may still react to the dates of the previous test. Without a sign-in it then does nothing;
+        // with one it would load its lists before this test's dates are known, and later load them again.
+        stopTraktLibrary()
         runBlocking {
             TraktSyncRepository.refresh(TrackingRefreshIntent.AUTOMATIC)
+            TraktLibraryRepository.headers = { emptyMap() }
+            TraktLibraryRepository.onProfileChanged()
             TraktLibraryRepository.refreshNow()
         }
         takeRequests()
