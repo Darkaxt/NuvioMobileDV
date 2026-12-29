@@ -1,6 +1,7 @@
 package com.nuvio.app.features.home
 
 import androidx.compose.ui.text.intl.Locale
+import com.nuvio.app.core.sync.AccountWrites
 import com.nuvio.app.features.addons.ManagedAddon
 import com.nuvio.app.features.collection.Collection
 import com.nuvio.app.features.collection.CollectionRepository
@@ -151,6 +152,14 @@ object HomeCatalogSettingsRepository {
     fun syncCatalogs(
         addons: List<ManagedAddon>,
         catalogDefinitions: List<HomeCatalogDefinition>? = null,
+        account: Long = AccountWrites.ticket(),
+    ) {
+        AccountWrites.write(account) { syncCatalogsInternal(addons, catalogDefinitions) }
+    }
+
+    private fun syncCatalogsInternal(
+        addons: List<ManagedAddon>,
+        catalogDefinitions: List<HomeCatalogDefinition>?,
     ) {
         ensureLoaded()
         val collections = CollectionRepository.collections.value

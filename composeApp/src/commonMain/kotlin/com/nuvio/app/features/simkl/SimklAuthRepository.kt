@@ -1,6 +1,7 @@
 package com.nuvio.app.features.simkl
 
 import co.touchlab.kermit.Logger
+import com.nuvio.app.core.sync.AccountWrites
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
@@ -154,7 +155,8 @@ object SimklAuthRepository : TrackingAuthProvider {
                 true
             }
             is SimklAuthCallback.AuthorizationCode -> {
-                scope.launch { completeAuthorization(callback) }
+                val account = AccountWrites.ticket()
+                scope.launch { completeAuthorization(callback, account) }
                 true
             }
         }
@@ -242,7 +244,17 @@ object SimklAuthRepository : TrackingAuthProvider {
         }
     }
 
-    private suspend fun completeAuthorization(callback: SimklAuthCallback.AuthorizationCode) =
+    /** Saves what [generation] asked for, unless the profile or the account has changed since. */
+    private fun ifCurrent(generation: Long, save: () -> Unit): Boolean =
+        AccountWrites.write { if (profileGeneration == generation) save().let { true } else null } == true
+
+    private fun failAuthorization(error: SimklAuthError) {
+        clearPendingAuthorization()
+        persistMetadata()
+        publish(isLoading = false, error = error)
+    }
+
+    private suspend fun completeAuthorization(callback: SimklAuthCallback.AuthorizationCode, account: Long) =
         authorizationMutex.withLock {
             publish(isLoading = true, error = null)
             val expectedState = storedState.pendingAuthorizationState
@@ -284,31 +296,29 @@ object SimklAuthRepository : TrackingAuthProvider {
                 throw error
             } catch (error: Throwable) {
                 log.w { "Simkl token exchange failed: ${error.message}" }
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(isLoading = false, error = SimklAuthError.TOKEN_EXCHANGE_FAILED)
+                AccountWrites.write(account) { failAuthorization(SimklAuthError.TOKEN_EXCHANGE_FAILED) }
                 return@withLock
             }
             val token = runCatching { json.decodeFromString<SimklTokenResponse>(response.body) }
                 .getOrNull()
                 ?.takeIf { it.accessToken.isNotBlank() }
             if (token == null) {
-                clearPendingAuthorization()
-                persistMetadata()
-                publish(isLoading = false, error = SimklAuthError.INVALID_TOKEN_RESPONSE)
+                AccountWrites.write(account) { failAuthorization(SimklAuthError.INVALID_TOKEN_RESPONSE) }
                 return@withLock
             }
 
-            accessToken = token.accessToken
-            SimklAuthStorage.saveAccessToken(token.accessToken)
-            clearPendingAuthorization()
-            storedState = storedState.copy(
-                tokenExpiresAtEpochMs = token.expiresIn
-                    ?.takeIf { seconds -> seconds > 0L }
-                    ?.let { seconds -> SimklPlatformClock.nowEpochMs() + seconds * 1_000L },
-            )
-            persistMetadata()
-            publish(isLoading = false, error = null)
+            AccountWrites.write(account) {
+                accessToken = token.accessToken
+                SimklAuthStorage.saveAccessToken(token.accessToken)
+                clearPendingAuthorization()
+                storedState = storedState.copy(
+                    tokenExpiresAtEpochMs = token.expiresIn
+                        ?.takeIf { seconds -> seconds > 0L }
+                        ?.let { seconds -> SimklPlatformClock.nowEpochMs() + seconds * 1_000L },
+                )
+                persistMetadata()
+                publish(isLoading = false, error = null)
+            } ?: return@withLock
             fetchAndStoreUserSettings()
             SimklSyncRepository.refreshAsync(
                 intent = TrackingRefreshIntent.INVALIDATED,
@@ -317,6 +327,7 @@ object SimklAuthRepository : TrackingAuthProvider {
         }
 
     private suspend fun fetchAndStoreUserSettings(activityWatermark: String? = null): Boolean {
+        val generation = profileGeneration
         val response = try {
             SimklApi.client.execute(
                 SimklApiRequest(
@@ -332,16 +343,17 @@ object SimklAuthRepository : TrackingAuthProvider {
         }
         val settings = runCatching { json.decodeFromString<SimklUserSettingsResponse>(response.body) }
             .getOrNull() ?: return false
-        storedState = storedState.copy(
-            username = settings.user?.name,
-            accountId = settings.account?.id,
-            accountType = settings.account?.type?.takeIf(String::isNotBlank) ?: storedState.accountType,
-            hasFetchedUserSettings = true,
-            settingsActivityWatermark = activityWatermark ?: storedState.settingsActivityWatermark,
-        )
-        persistMetadata()
-        publish(error = null)
-        return true
+        return ifCurrent(generation) {
+            storedState = storedState.copy(
+                username = settings.user?.name,
+                accountId = settings.account?.id,
+                accountType = settings.account?.type?.takeIf(String::isNotBlank) ?: storedState.accountType,
+                hasFetchedUserSettings = true,
+                settingsActivityWatermark = activityWatermark ?: storedState.settingsActivityWatermark,
+            )
+            persistMetadata()
+            publish(error = null)
+        }
     }
 
     private fun loadFromDisk() {
