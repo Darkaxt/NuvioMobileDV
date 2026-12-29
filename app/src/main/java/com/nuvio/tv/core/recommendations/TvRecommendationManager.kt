@@ -29,7 +29,8 @@ import kotlin.math.abs
 class TvRecommendationManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val programBuilder: ProgramBuilder,
-    private val layoutPreferenceDataStore: LayoutPreferenceDataStore
+    private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
 ) {
 
     private val mutex = Mutex()
@@ -93,7 +94,7 @@ class TvRecommendationManager @Inject constructor(
             withContext(Dispatchers.IO) {
                 try {
                     val posterPattern = recommendationPosterPattern()
-                    val decorated = items.withCustomPosterArt(posterPattern)
+                    val decorated = items.withCustomPosterArt(posterPattern, rpdbImdbIds)
                     val currentInternalIds = decorated.map { programBuilder.watchNextId(it) }.toSet()
                     val existingInternalIds = programBuilder.getAllWatchNextInternalIds()
 
@@ -167,7 +168,7 @@ class TvRecommendationManager @Inject constructor(
                 return@withContext
             }
             try {
-                val decorated = progress.withCustomPosterArt(recommendationPosterPattern())
+                val decorated = progress.withCustomPosterArt(recommendationPosterPattern(), rpdbImdbIds)
                 val id = programBuilder.watchNextId(decorated)
                 val newFingerprint = ProgramFingerprint(
                     title = decorated.name,

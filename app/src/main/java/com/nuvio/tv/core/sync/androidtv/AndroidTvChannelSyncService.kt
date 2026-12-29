@@ -48,7 +48,8 @@ class AndroidTvChannelSyncService @Inject constructor(
     private val cwEnrichmentCache: ContinueWatchingEnrichmentCache,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
     private val traktSettingsDataStore: TraktSettingsDataStore,
-    private val tvRecommendationManager: TvRecommendationManager
+    private val tvRecommendationManager: TvRecommendationManager,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -125,7 +126,7 @@ class AndroidTvChannelSyncService @Inject constructor(
             layoutPreferenceDataStore.customPosterEnabledScreens.first()
         )
         val channelItems = buildChannelItems(inProgressItems, nextUpItems, resolvedSettings)
-            .withCustomPosterArt(posterPattern)
+            .withCustomPosterArt(posterPattern, rpdbImdbIds)
 
         Log.d(
             TAG,

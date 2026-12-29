@@ -18,12 +18,15 @@ import com.nuvio.tv.domain.model.WatchProgress
  * When the pattern contains `{shape}`, the landscape poster is also resolved.
  */
 fun MetaPreview.withCustomPosterUrl(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): MetaPreview {
     if (pattern.isBlank()) return this
 
-    val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = imdbId)
     val type = this.type.toApiString(rawType)
+    val resolvedImdbId = imdbId?.takeIf { it.isNotBlank() }
+        ?: CustomPosterUrlResolver.tmdbTitle(id, type)?.let(imdbIdForTmdb)
+    val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = resolvedImdbId)
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
 
     // If the pattern doesn't support shape, only override portrait posters
@@ -64,10 +67,11 @@ private fun PosterShape.toShapeParam(): String = when (this) {
  * Applies [withCustomPosterUrl] to every item in a list.
  */
 fun List<MetaPreview>.withCustomPosterUrls(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): List<MetaPreview> {
     if (pattern.isBlank()) return this
-    return map { it.withCustomPosterUrl(pattern) }
+    return map { it.withCustomPosterUrl(pattern, imdbIdForTmdb) }
 }
 
 /**
@@ -75,12 +79,15 @@ fun List<MetaPreview>.withCustomPosterUrls(
  * Same logic as [MetaPreview.withCustomPosterUrl].
  */
 fun Meta.withCustomPosterUrl(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): Meta {
     if (pattern.isBlank()) return this
 
-    val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = imdbId)
     val type = this.type.toApiString(rawType)
+    val resolvedImdbId = imdbId?.takeIf { it.isNotBlank() }
+        ?: CustomPosterUrlResolver.tmdbTitle(id, type)?.let(imdbIdForTmdb)
+    val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = resolvedImdbId)
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
 
     val resolvedPoster = CustomPosterUrlResolver.resolve(
@@ -112,12 +119,15 @@ fun Meta.withCustomPosterUrl(
  * Applies a custom poster URL pattern to a [LibraryEntry].
  */
 fun LibraryEntry.withCustomPosterUrl(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): LibraryEntry {
     if (pattern.isBlank()) return this
 
-    val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = imdbId)
     val type = this.type.let { if (it.equals("tv", ignoreCase = true)) "series" else it }
+    val resolvedImdbId = imdbId?.takeIf { it.isNotBlank() }
+        ?: CustomPosterUrlResolver.tmdbTitle(id, type)?.let(imdbIdForTmdb)
+    val ids = CustomPosterUrlResolver.extractIds(id, explicitImdbId = resolvedImdbId)
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
 
     val resolvedPoster = CustomPosterUrlResolver.resolve(
@@ -150,22 +160,24 @@ fun LibraryEntry.withCustomPosterUrl(
  */
 @JvmName("withCustomPosterUrlsLibrary")
 fun List<LibraryEntry>.withCustomPosterUrls(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): List<LibraryEntry> {
     if (pattern.isBlank()) return this
-    return map { it.withCustomPosterUrl(pattern) }
+    return map { it.withCustomPosterUrl(pattern, imdbIdForTmdb) }
 }
 
 /**
  * Applies custom poster URLs to all items in a [TmdbEntityBrowseData].
  */
 fun com.nuvio.tv.core.tmdb.TmdbEntityBrowseData.withCustomPosterUrls(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): com.nuvio.tv.core.tmdb.TmdbEntityBrowseData {
     if (pattern.isBlank()) return this
     return copy(
         rails = rails.map { rail ->
-            rail.copy(items = rail.items.withCustomPosterUrls(pattern))
+            rail.copy(items = rail.items.withCustomPosterUrls(pattern, imdbIdForTmdb))
         }
     )
 }
@@ -174,14 +186,16 @@ fun com.nuvio.tv.core.tmdb.TmdbEntityBrowseData.withCustomPosterUrls(
  * Applies a custom poster URL to a [ContinueWatchingItem].
  */
 fun com.nuvio.tv.ui.screens.home.ContinueWatchingItem.withCustomPosterUrl(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): com.nuvio.tv.ui.screens.home.ContinueWatchingItem {
     if (pattern.isBlank()) return this
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
     return when (this) {
         is com.nuvio.tv.ui.screens.home.ContinueWatchingItem.InProgress -> {
-            val ids = CustomPosterUrlResolver.extractIds(progress.contentId)
             val type = if (progress.contentType.equals("movie", ignoreCase = true)) "movie" else "series"
+            val resolvedImdbId = CustomPosterUrlResolver.tmdbTitle(progress.contentId, type)?.let(imdbIdForTmdb)
+            val ids = CustomPosterUrlResolver.extractIds(progress.contentId, explicitImdbId = resolvedImdbId)
             val resolvedPoster = CustomPosterUrlResolver.resolve(pattern, ids, type)
             val resolvedLandscape = if (supportsShape) {
                 CustomPosterUrlResolver.resolve(pattern, ids, type, shape = "landscape")
@@ -194,8 +208,9 @@ fun com.nuvio.tv.ui.screens.home.ContinueWatchingItem.withCustomPosterUrl(
             )
         }
         is com.nuvio.tv.ui.screens.home.ContinueWatchingItem.NextUp -> {
-            val ids = CustomPosterUrlResolver.extractIds(info.contentId)
             val type = if (info.contentType.equals("movie", ignoreCase = true)) "movie" else "series"
+            val resolvedImdbId = CustomPosterUrlResolver.tmdbTitle(info.contentId, type)?.let(imdbIdForTmdb)
+            val ids = CustomPosterUrlResolver.extractIds(info.contentId, explicitImdbId = resolvedImdbId)
             val resolvedPoster = CustomPosterUrlResolver.resolve(pattern, ids, type)
             val resolvedLandscape = if (supportsShape) {
                 CustomPosterUrlResolver.resolve(pattern, ids, type, shape = "landscape")
@@ -215,10 +230,11 @@ fun com.nuvio.tv.ui.screens.home.ContinueWatchingItem.withCustomPosterUrl(
  */
 @JvmName("withCustomPosterUrlsCw")
 fun List<com.nuvio.tv.ui.screens.home.ContinueWatchingItem>.withCustomPosterUrls(
-    pattern: String
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
 ): List<com.nuvio.tv.ui.screens.home.ContinueWatchingItem> {
     if (pattern.isBlank()) return this
-    return map { it.withCustomPosterUrl(pattern) }
+    return map { it.withCustomPosterUrl(pattern, imdbIdForTmdb) }
 }
 
 /**
@@ -227,11 +243,15 @@ fun List<com.nuvio.tv.ui.screens.home.ContinueWatchingItem>.withCustomPosterUrls
  * When the pattern includes `{shape}`, the landscape URL is written to [WatchProgress.backdrop]
  * (Watch Next / Preview Programs prefer 16:9 art via backdrop ?: poster).
  */
-fun WatchProgress.withCustomPosterArt(pattern: String): WatchProgress {
+fun WatchProgress.withCustomPosterArt(
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
+): WatchProgress {
     if (pattern.isBlank()) return this
 
-    val ids = CustomPosterUrlResolver.extractIds(contentId)
     val type = if (contentType.equals("movie", ignoreCase = true)) "movie" else "series"
+    val resolvedImdbId = CustomPosterUrlResolver.tmdbTitle(contentId, type)?.let(imdbIdForTmdb)
+    val ids = CustomPosterUrlResolver.extractIds(contentId, explicitImdbId = resolvedImdbId)
     val supportsShape = CustomPosterUrlResolver.supportsShape(pattern)
 
     val resolvedPoster = CustomPosterUrlResolver.resolve(
@@ -260,7 +280,10 @@ fun WatchProgress.withCustomPosterArt(pattern: String): WatchProgress {
 }
 
 @JvmName("withCustomPosterArtList")
-fun List<WatchProgress>.withCustomPosterArt(pattern: String): List<WatchProgress> {
+fun List<WatchProgress>.withCustomPosterArt(
+    pattern: String,
+    imdbIdForTmdb: (RpdbTmdbTitle) -> String? = { null },
+): List<WatchProgress> {
     if (pattern.isBlank()) return this
-    return map { it.withCustomPosterArt(pattern) }
+    return map { it.withCustomPosterArt(pattern, imdbIdForTmdb) }
 }

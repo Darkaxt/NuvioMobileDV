@@ -28,7 +28,8 @@ class CatalogRepositoryImpl @Inject constructor(
     @ApplicationContext private val context: Context,
     private val api: AddonApi,
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
-    private val serverCatalog: ServerCatalog
+    private val serverCatalog: ServerCatalog,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
 ) : CatalogRepository {
     companion object {
         private const val TAG = "CatalogRepository"
@@ -79,7 +80,8 @@ class CatalogRepositoryImpl @Inject constructor(
                     .mapNotNull { it?.toDomainOrNull(type, addonBaseUrl) }
                     .distinctBy { it.id }
                     .withCustomPosterUrls(
-                        com.nuvio.tv.core.poster.patternForScreen(posterPattern, posterScreen, enabledScreens)
+                        com.nuvio.tv.core.poster.patternForScreen(posterPattern, posterScreen, enabledScreens),
+                        rpdbImdbIds
                     )
                 Log.d(
                     TAG,

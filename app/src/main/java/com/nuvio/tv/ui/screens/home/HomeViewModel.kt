@@ -96,7 +96,8 @@ class HomeViewModel @Inject constructor(
         tmdbService,
         tmdbMetadataService,
         mdbListRepository
-    )
+    ),
+    internal val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled()
 ) : ViewModel() {
     companion object {
         internal const val TAG = "HomeViewModel"
@@ -172,6 +173,46 @@ class HomeViewModel @Inject constructor(
         clearFocusState()
         _gridFocusState.value = HomeScreenFocusState()
         _scrollToTopTrigger.value++
+    }
+
+    private fun observeRpdbContinueWatchingIds() {
+        viewModelScope.launch {
+            uiState
+                .map { state ->
+                    val pattern = com.nuvio.tv.core.poster.patternForScreen(
+                        state.customPosterUrlPattern,
+                        com.nuvio.tv.core.poster.CustomPosterScreen.CONTINUE_WATCHING,
+                        state.customPosterEnabledScreens
+                    )
+                    if (!state.continueWatchingEnabled || !com.nuvio.tv.core.poster.CustomPosterUrlResolver.isRpdbPattern(pattern)) {
+                        emptyList()
+                    } else {
+                        (state.continueWatchingItems + state.upcomingItems).mapNotNull { item ->
+                            when (item) {
+                                is ContinueWatchingItem.InProgress -> com.nuvio.tv.core.poster.CustomPosterUrlResolver.tmdbTitle(
+                                    metaId = item.progress.contentId,
+                                    type = if (item.progress.contentType.equals("movie", ignoreCase = true)) "movie" else "series",
+                                )
+                                is ContinueWatchingItem.NextUp -> com.nuvio.tv.core.poster.CustomPosterUrlResolver.tmdbTitle(
+                                    metaId = item.info.contentId,
+                                    type = if (item.info.contentType.equals("movie", ignoreCase = true)) "movie" else "series",
+                                )
+                            }
+                        }
+                    }
+                }
+                .distinctUntilChanged()
+                .collectLatest { titles ->
+                    if (titles.isEmpty()) return@collectLatest
+                    val resolved = rpdbImdbIds.resolveAll(titles)
+                    if (resolved.isNotEmpty()) {
+                        _uiState.update { current ->
+                            val merged = current.rpdbImdbIds + resolved
+                            if (merged == current.rpdbImdbIds) current else current.copy(rpdbImdbIds = merged)
+                        }
+                    }
+                }
+        }
     }
 
     internal val _loadingCatalogs = MutableStateFlow<Set<String>>(emptySet())
@@ -369,6 +410,7 @@ class HomeViewModel @Inject constructor(
         viewModelScope.launch {
             profileManager.activeProfileReady.first { it }
             observeLayoutPreferences()
+            observeRpdbContinueWatchingIds()
             observeModernHomePresentation()
             loadContinueWatching()
             watchedSeriesStateHolder.loadFromDisk()

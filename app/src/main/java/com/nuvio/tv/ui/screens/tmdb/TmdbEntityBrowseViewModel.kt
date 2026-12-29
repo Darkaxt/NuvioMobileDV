@@ -30,6 +30,7 @@ class TmdbEntityBrowseViewModel @Inject constructor(
     private val watchProgressRepository: com.nuvio.tv.domain.repository.WatchProgressRepository,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     private val layoutPreferenceDataStore: com.nuvio.tv.data.local.LayoutPreferenceDataStore,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -106,12 +107,16 @@ class TmdbEntityBrowseViewModel @Inject constructor(
 
                 val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
                 val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+                val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(
+                    pattern,
+                    com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS,
+                    enabledScreens
+                )
+                val overlaidItems = mergedItems.withCustomPosterUrls(effectivePattern, rpdbImdbIds)
                 _uiState.value = TmdbEntityBrowseUiState.Success(
                     latestData.withUpdatedRail(mediaType, railType) {
                         it.copy(
-                            items = mergedItems.withCustomPosterUrls(
-                                com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
-                            ),
+                            items = overlaidItems,
                             currentPage = nextPage,
                             hasMore = pageResult.hasMore,
                             isLoading = false
@@ -144,7 +149,8 @@ class TmdbEntityBrowseViewModel @Inject constructor(
                     val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
                     val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
                     TmdbEntityBrowseUiState.Success(browseData.withCustomPosterUrls(
-                        com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
+                        com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens),
+                        rpdbImdbIds
                     ))
                 } else {
                     TmdbEntityBrowseUiState.Error(

@@ -108,6 +108,7 @@ class CatalogBrowseViewModel @Inject constructor(
     private val layoutPreferenceDataStore: LayoutPreferenceDataStore,
     private val filterDataStore: CatalogFilterDataStore,
     private val titleFacts: MdbListTitleFactsRepository,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
     addonRepository: AddonRepository,
     watchProgressRepository: WatchProgressRepository,
     watchedSeriesStateHolder: WatchedSeriesStateHolder,
@@ -269,6 +270,6 @@ class CatalogBrowseViewModel @Inject constructor(
             CustomPosterScreen.COLLECTIONS,
             layoutPreferenceDataStore.customPosterEnabledScreens.first()
         )
-        return page.copy(items = page.items.withCustomPosterUrls(pattern))
+        return page.copy(items = page.items.withCustomPosterUrls(pattern, rpdbImdbIds))
     }
 }

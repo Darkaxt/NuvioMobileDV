@@ -60,6 +60,32 @@ object CustomPosterUrlResolver {
     fun supportsShape(pattern: String): Boolean = "{shape}" in preparedFor(pattern).decoded
 
     /**
+     * Whether the pattern targets RPDB (`ratingposterdb.com`), which requires IMDb IDs
+     * for TMDB-only titles to avoid returning another show's poster.
+     */
+    fun isRpdbPattern(pattern: String): Boolean =
+        pattern.isNotBlank() && preparedFor(pattern).isRpdbHost
+
+    /**
+     * Returns the [RpdbTmdbTitle] when [metaId] is a TMDB movie or series without an explicit IMDb ID.
+     */
+    fun tmdbTitle(
+        metaId: String,
+        type: String,
+        explicitImdbId: String? = null,
+    ): RpdbTmdbTitle? {
+        if (!explicitImdbId.isNullOrBlank()) return null
+        if (!metaId.startsWith("tmdb:")) return null
+        val tmdbId = metaId.removePrefix("tmdb:").toIntOrNull()?.takeIf { it > 0 } ?: return null
+        val mediaType = when (type.lowercase()) {
+            "movie" -> "movie"
+            "series", "tv" -> "series"
+            else -> return null
+        }
+        return RpdbTmdbTitle(tmdbId, mediaType)
+    }
+
+    /**
      * Resolve a custom poster URL pattern.
      *
      * @param pattern URL pattern with `{placeholder}` tokens
@@ -77,6 +103,24 @@ object CustomPosterUrlResolver {
         if (pattern.isBlank()) return null
         val prepared = preparedFor(pattern)
         if (prepared.tokens.isEmpty()) return null
+
+        if (prepared.isRpdbHost) {
+            // Never query RPDB with a TMDB ID when no IMDb ID is known.
+            if (ids.imdbId.isNullOrBlank() && !ids.tmdbId.isNullOrBlank()) return null
+            val effectiveIds = if (!ids.imdbId.isNullOrBlank() && ids.id.startsWith("tmdb:")) {
+                ids.copy(id = ids.imdbId, tmdbId = null)
+            } else {
+                ids
+            }
+            return resolveRpdbWithFallback(
+                pattern = prepared.decoded,
+                tokens = prepared.tokens,
+                ids = effectiveIds,
+                type = type,
+                shape = shape,
+                allowTmdbFallback = false,
+            )
+        }
 
         return if (prepared.rpdb) {
             resolveRpdbWithFallback(prepared.decoded, prepared.tokens, ids, type, shape)
@@ -141,6 +185,7 @@ object CustomPosterUrlResolver {
         val decoded: String,
         val tokens: List<Token>,
         val rpdb: Boolean,
+        val isRpdbHost: Boolean,
     )
 
     private val preparedCache = ConcurrentHashMap<String, Prepared>()
@@ -148,7 +193,12 @@ object CustomPosterUrlResolver {
     private fun preparedFor(pattern: String): Prepared {
         preparedCache[pattern]?.let { return it }
         val decoded = decodePatternPlaceholders(pattern)
-        val prepared = Prepared(decoded, scanTokens(decoded), isRpdbFamily(decoded))
+        val prepared = Prepared(
+            decoded = decoded,
+            tokens = scanTokens(decoded),
+            rpdb = isRpdbFamily(decoded),
+            isRpdbHost = decoded.contains("ratingposterdb.com", ignoreCase = true),
+        )
         return preparedCache.putIfAbsent(pattern, prepared) ?: prepared
     }
 
@@ -342,7 +392,8 @@ object CustomPosterUrlResolver {
         tokens: List<Token>,
         ids: ContentIds,
         type: String,
-        shape: String
+        shape: String,
+        allowTmdbFallback: Boolean = true,
     ): String? {
         val direct = fill(pattern, tokens, ids, type, shape)
         if (direct != null) return direct
@@ -353,8 +404,8 @@ object CustomPosterUrlResolver {
         val fallbacks = mutableListOf<String>()
 
         if ("{imdb_id}" in pattern) {
-            // Original uses imdb — try tmdb, then tvdb
-            if (!ids.tmdbId.isNullOrBlank()) {
+            // Original uses imdb — try tmdb (when allowed), then tvdb
+            if (allowTmdbFallback && !ids.tmdbId.isNullOrBlank()) {
                 fallbacks += pattern
                     .replace("/imdb/", "/tmdb/")
                     .replace("{imdb_id}", "$typePrefix-${ids.tmdbId}")
@@ -369,6 +420,7 @@ object CustomPosterUrlResolver {
                 fallbacks += pattern
                     .replace("/tmdb/", "/imdb/")
                     .replace("$typePrefix-{tmdb_id}", ids.imdbId)
+                    .replace("{type}-{tmdb_id}", ids.imdbId)
                     .replace("{tmdb_id}", ids.imdbId)
             }
             if (!ids.tvdbId.isNullOrBlank()) {
@@ -381,9 +433,10 @@ object CustomPosterUrlResolver {
                 fallbacks += pattern
                     .replace("/tvdb/", "/imdb/")
                     .replace("$typePrefix-{tvdb_id}", ids.imdbId)
+                    .replace("{type}-{tvdb_id}", ids.imdbId)
                     .replace("{tvdb_id}", ids.imdbId)
             }
-            if (!ids.tmdbId.isNullOrBlank()) {
+            if (allowTmdbFallback && !ids.tmdbId.isNullOrBlank()) {
                 fallbacks += pattern
                     .replace("/tvdb/", "/tmdb/")
                     .replace("{tvdb_id}", ids.tmdbId)

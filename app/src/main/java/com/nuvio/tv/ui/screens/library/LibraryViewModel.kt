@@ -20,6 +20,7 @@ import com.nuvio.tv.core.debrid.supports
 import com.nuvio.tv.core.tracking.TrackingListManagementCapabilities
 import com.nuvio.tv.core.tracking.TrackingLibraryProviderRegistry
 import com.nuvio.tv.core.tracking.providerId
+import com.nuvio.tv.core.poster.tmdbTitlesForRpdb
 import com.nuvio.tv.core.poster.withCustomPosterUrls
 import com.nuvio.tv.data.local.DebridSettingsDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
@@ -174,7 +175,8 @@ class LibraryViewModel @Inject constructor(
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     private val profileManager: com.nuvio.tv.core.profile.ProfileManager,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
-    @ApplicationContext private val context: Context
+    @ApplicationContext private val context: Context,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(LibraryUiState())
@@ -194,6 +196,7 @@ class LibraryViewModel @Inject constructor(
         posterOptions.bind(viewModelScope)
         observeLayoutPreferences()
         observeLibraryData()
+        observeRpdbImdbIds()
         observeProviderSortOrder()
         viewModelScope.launch {
             profileManager.activeProfileId.collect { profileId ->
@@ -216,6 +219,33 @@ class LibraryViewModel @Inject constructor(
                 .collect { ids ->
                     _uiState.update { current ->
                         current.copy(watchedSeriesIds = ids).withVisibleItems()
+                    }
+                }
+        }
+    }
+
+    private fun observeRpdbImdbIds() {
+        viewModelScope.launch {
+            _uiState
+                .map { state ->
+                    val pattern = com.nuvio.tv.core.poster.patternForScreen(
+                        state.customPosterUrlPattern,
+                        com.nuvio.tv.core.poster.CustomPosterScreen.LIBRARY,
+                        state.customPosterEnabledScreens
+                    )
+                    if (!com.nuvio.tv.core.poster.CustomPosterUrlResolver.isRpdbPattern(pattern)) {
+                        emptyList()
+                    } else {
+                        state.allItems.tmdbTitlesForRpdb()
+                    }
+                }
+                .distinctUntilChanged()
+                .collectLatest { titles ->
+                    val missing = titles.filter { rpdbImdbIds.known(it) == null }
+                    if (missing.isEmpty()) return@collectLatest
+                    val resolved = rpdbImdbIds.resolveAll(missing)
+                    if (resolved.isNotEmpty()) {
+                        _uiState.update { it.withVisibleItems() }
                     }
                 }
         }
@@ -1051,7 +1081,7 @@ class LibraryViewModel @Inject constructor(
         return copy(
             visibleItems = sorted.withCustomPosterUrls(
                 com.nuvio.tv.core.poster.patternForScreen(customPosterUrlPattern, com.nuvio.tv.core.poster.CustomPosterScreen.LIBRARY, customPosterEnabledScreens)
-            ),
+            ) { rpdbImdbIds.known(it)?.imdbId },
             availableTypeTabs = typeTabsWithCounts,
             availableGenres = genreOptions,
             availableYears = yearOptions,

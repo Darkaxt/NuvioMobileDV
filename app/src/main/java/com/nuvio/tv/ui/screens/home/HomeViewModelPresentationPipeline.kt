@@ -315,8 +315,8 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                         input.screens,
                     )
                     ContinueWatchingPosterOverlay(
-                        continueWatchingItems = input.continueWatchingItems.withCustomPosterUrls(pattern),
-                        upcomingItems = input.upcomingItems.withCustomPosterUrls(pattern),
+                        continueWatchingItems = input.continueWatchingItems.withCustomPosterUrls(pattern, rpdbImdbIds),
+                        upcomingItems = input.upcomingItems.withCustomPosterUrls(pattern, rpdbImdbIds),
                     )
                 }
             }

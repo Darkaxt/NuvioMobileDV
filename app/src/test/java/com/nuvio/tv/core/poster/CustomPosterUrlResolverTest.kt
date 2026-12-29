@@ -109,15 +109,38 @@ class CustomPosterUrlResolverTest {
     }
 
     @Test
-    fun `resolve RPDB pattern falls back to TMDB when IMDb id is missing`() {
+    fun `resolve RPDB pattern returns null for TMDB when IMDb id is missing`() {
         val ids = CustomPosterUrlResolver.extractIds("tmdb:1396")
         val url = CustomPosterUrlResolver.resolve(
             "https://api.ratingposterdb.com/t1-key/imdb/poster-default/{imdb_id}.jpg?fallback=true",
             ids, "series"
         )
+        assertNull(url)
+    }
+
+    @Test
+    fun `resolve RPDB pattern uses explicit IMDb id for TMDB title`() {
+        val ids = CustomPosterUrlResolver.extractIds("tmdb:314054", explicitImdbId = "tt41278592")
         assertEquals(
-            "https://api.ratingposterdb.com/t1-key/tmdb/poster-default/series-1396.jpg?fallback=true",
-            url
+            "https://api.ratingposterdb.com/t1-key/imdb/poster-default/tt41278592.jpg?fallback=true",
+            CustomPosterUrlResolver.resolve(
+                "https://api.ratingposterdb.com/t1-key/imdb/poster-default/{imdb_id}.jpg?fallback=true",
+                ids, "series"
+            )
+        )
+        assertEquals(
+            "https://api.ratingposterdb.com/t1-key/imdb/poster-default/tt41278592.jpg",
+            CustomPosterUrlResolver.resolve(
+                "https://api.ratingposterdb.com/t1-key/{id_type}/poster-default/{typed_id}.jpg",
+                ids, "series"
+            )
+        )
+        assertEquals(
+            "https://api.ratingposterdb.com/t1-key/imdb/poster-default/tt41278592.jpg",
+            CustomPosterUrlResolver.resolve(
+                "https://api.ratingposterdb.com/t1-key/tmdb/poster-default/{type}-{tmdb_id}.jpg",
+                ids, "series"
+            )
         )
     }
 

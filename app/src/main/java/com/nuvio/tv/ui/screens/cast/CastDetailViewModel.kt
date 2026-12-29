@@ -25,6 +25,7 @@ class CastDetailViewModel @Inject constructor(
     private val watchProgressRepository: com.nuvio.tv.domain.repository.WatchProgressRepository,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     private val layoutPreferenceDataStore: com.nuvio.tv.data.local.LayoutPreferenceDataStore,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -81,8 +82,8 @@ class CastDetailViewModel @Inject constructor(
                     val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(pattern, com.nuvio.tv.core.poster.CustomPosterScreen.DETAILS, enabledScreens)
                     val overlaidDetail = if (effectivePattern.isNotBlank()) {
                         detail.copy(
-                            movieCredits = detail.movieCredits.withCustomPosterUrls(effectivePattern),
-                            tvCredits = detail.tvCredits.withCustomPosterUrls(effectivePattern)
+                            movieCredits = detail.movieCredits.withCustomPosterUrls(effectivePattern, rpdbImdbIds),
+                            tvCredits = detail.tvCredits.withCustomPosterUrls(effectivePattern, rpdbImdbIds)
                         )
                     } else detail
                     _uiState.value = CastDetailUiState.Success(overlaidDetail)

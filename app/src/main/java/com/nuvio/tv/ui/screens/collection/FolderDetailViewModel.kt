@@ -126,6 +126,7 @@ class FolderDetailViewModel @Inject constructor(
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
     private val tmdbService: com.nuvio.tv.core.tmdb.TmdbService,
     private val tmdbMetadataService: com.nuvio.tv.core.tmdb.TmdbMetadataService,
+    private val rpdbImdbIds: com.nuvio.tv.core.poster.RpdbImdbIds = com.nuvio.tv.core.poster.RpdbImdbIds.disabled(),
     private val tmdbSettingsDataStore: com.nuvio.tv.data.local.TmdbSettingsDataStore,
     private val mdbListRepository: com.nuvio.tv.data.repository.MDBListRepository,
     private val mdbListSettingsDataStore: com.nuvio.tv.data.local.MDBListSettingsDataStore,
@@ -1067,10 +1068,18 @@ class FolderDetailViewModel @Inject constructor(
                     is NetworkResult.Success -> {
                         val posterPattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
                         val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+                        val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(
+                            posterPattern,
+                            com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS,
+                            enabledScreens
+                        )
+                        val overlaidData = result.data.copy(
+                            items = result.data.items.withCustomPosterUrls(effectivePattern, rpdbImdbIds)
+                        )
                         _uiState.update { s ->
                             val tabs = s.tabs.toMutableList()
                             val currentRow = tabs.getOrNull(tabIndex)?.catalogRow
-                            val filteredData = result.data.filteredForRelease(
+                            val filteredData = overlaidData.filteredForRelease(
                                 hideUnreleased = s.hideUnreleasedContent,
                                 treatMissingDateAsUnreleased = true
                             )
@@ -1085,7 +1094,7 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row, isLoading = false)
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()
@@ -1130,10 +1139,18 @@ class FolderDetailViewModel @Inject constructor(
                     is NetworkResult.Success -> {
                         val posterPattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
                         val enabledScreens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
+                        val effectivePattern = com.nuvio.tv.core.poster.patternForScreen(
+                            posterPattern,
+                            com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS,
+                            enabledScreens
+                        )
+                        val overlaidData = result.data.copy(
+                            items = result.data.items.withCustomPosterUrls(effectivePattern, rpdbImdbIds)
+                        )
                         _uiState.update { s ->
                             val tabs = s.tabs.toMutableList()
                             val currentRow = tabs.getOrNull(tabIndex)?.catalogRow
-                            val filteredData = result.data.filteredForRelease(
+                            val filteredData = overlaidData.filteredForRelease(
                                 hideUnreleased = s.hideUnreleasedContent,
                                 treatMissingDateAsUnreleased = true
                             )
@@ -1148,7 +1165,7 @@ class FolderDetailViewModel @Inject constructor(
                             } else {
                                 filteredData
                             }
-                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row.copy(items = row.items.withCustomPosterUrls(com.nuvio.tv.core.poster.patternForScreen(posterPattern, com.nuvio.tv.core.poster.CustomPosterScreen.COLLECTIONS, enabledScreens))), isLoading = false)
+                            if (tabIndex < tabs.size) tabs[tabIndex] = tabs[tabIndex].copy(catalogRow = row, isLoading = false)
                             s.copy(tabs = tabs)
                         }
                         rebuildAllTab()

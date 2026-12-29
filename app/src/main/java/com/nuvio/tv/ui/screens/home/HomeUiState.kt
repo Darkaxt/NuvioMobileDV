@@ -75,6 +75,7 @@ data class HomeUiState(
     val customPosterUrlPattern: String = "",
     val customPosterEnabledScreens: Set<com.nuvio.tv.core.poster.CustomPosterScreen> =
         com.nuvio.tv.core.poster.CustomPosterScreen.ALL,
+    val rpdbImdbIds: Map<com.nuvio.tv.core.poster.RpdbTmdbTitle, String> = emptyMap(),
     val mdbListShowOnHero: Boolean = false,
     val mdbListRatingOrder: List<String> = com.nuvio.tv.domain.model.MDBListSettings.DEFAULT_RATING_ORDER
 )

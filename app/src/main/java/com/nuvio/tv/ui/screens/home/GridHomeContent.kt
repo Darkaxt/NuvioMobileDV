@@ -196,11 +196,12 @@ fun GridHomeContent(
         uiState.continueWatchingItems,
         uiState.customPosterUrlPattern,
         uiState.customPosterEnabledScreens,
+        uiState.rpdbImdbIds,
     ) {
         if (uiState.continueWatchingEnabled) {
             uiState.continueWatchingItems.withCustomPosterUrls(
                 com.nuvio.tv.core.poster.patternForScreen(uiState.customPosterUrlPattern, com.nuvio.tv.core.poster.CustomPosterScreen.CONTINUE_WATCHING, uiState.customPosterEnabledScreens)
-            )
+            ) { uiState.rpdbImdbIds[it] }
         } else {
             emptyList()
         }
@@ -614,10 +615,11 @@ fun GridHomeContent(
                             uiState.upcomingItems,
                             uiState.customPosterUrlPattern,
                             uiState.customPosterEnabledScreens,
+                            uiState.rpdbImdbIds,
                         ) {
                             uiState.upcomingItems.withCustomPosterUrls(
                                 com.nuvio.tv.core.poster.patternForScreen(uiState.customPosterUrlPattern, com.nuvio.tv.core.poster.CustomPosterScreen.CONTINUE_WATCHING, uiState.customPosterEnabledScreens)
-                            )
+                            ) { uiState.rpdbImdbIds[it] }
                         },
                         title = stringResource(R.string.upcoming_section_title),
                         lastFocusedIndex = lastFocusedUpcomingIndex,
