@@ -36,7 +36,6 @@ class TraktLibraryRefreshTest {
     }
 
     private val defaultHttp = TraktLibraryRepository.http
-    private val defaultHeaders = TraktLibraryRepository.headers
     private val defaultIsAuthenticated = TraktLibraryRepository.isAuthenticated
     private val defaultNow = TraktLibraryRepository.now
     private val defaultWatchlistTitle = TraktLibraryRepository.watchlistTitle
@@ -81,12 +80,8 @@ class TraktLibraryRefreshTest {
     fun tearDown() {
         store.payload = null
         // The real error text needs Android resources, so no refresh may still end after it is back.
-        TraktLibraryRepository.headers = { null }
-        val running = TraktLibraryRepository.refreshJob
-        TraktLibraryRepository.onProfileChanged()
-        runBlocking { running?.join() }
+        stopTraktLibrary()
         TraktLibraryRepository.http = defaultHttp
-        TraktLibraryRepository.headers = defaultHeaders
         TraktLibraryRepository.isAuthenticated = defaultIsAuthenticated
         TraktLibraryRepository.now = defaultNow
         TraktLibraryRepository.watchlistTitle = defaultWatchlistTitle
