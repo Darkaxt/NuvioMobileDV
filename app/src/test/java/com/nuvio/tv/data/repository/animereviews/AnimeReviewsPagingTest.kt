@@ -11,6 +11,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class AnimeReviewsPagingTest {
 
@@ -50,6 +52,7 @@ class AnimeReviewsPagingTest {
     fun underFiveRuleTriggersMalFallbackAndRespectsFourTwentyNineCooldown() = runTest {
         var now = 1_000L
         var malCalls = 0
+        val clock = TestTimeSource()
         val repo = AnimeCommentsRepositoryCore(
             isTraktConnected = { false },
             activeProfileId = { 1 },
@@ -65,7 +68,8 @@ class AnimeReviewsPagingTest {
                     MalFetchResult(listOf(review(2, CommentSource.MYANIMELIST)))
                 }
             },
-            nowMs = { now }
+            nowMs = { now },
+            clock = clock
         )
 
         val p1 = repo.getCommentsPage(testMeta(id = "anilist:10"))
@@ -74,11 +78,13 @@ class AnimeReviewsPagingTest {
 
         // Different title during 30s cooldown must not call MAL again.
         now += 10_000L
+        clock += 10.seconds
         repo.getCommentsPage(testMeta(id = "anilist:11"))
         assertEquals(1, malCalls)
 
         // After cooldown expires, MAL is called again.
         now += 25_000L
+        clock += 25.seconds
         val p3 = repo.getCommentsPage(testMeta(id = "anilist:12"))
         assertEquals(2, malCalls)
         assertEquals(2, p3.items.size)
@@ -179,29 +185,35 @@ class AnimeReviewsPagingTest {
     }
 
     @Test
-    fun refusalDoesNotOutlastItsPauseWhenTheClockIsSetBack() = runTest {
-        var now = 100 * 60_000L
-        var asked = 0
-        val repo = AnimeCommentsRepositoryCore(
-            isTraktConnected = { false },
-            activeProfileId = { 1 },
-            hasDirectTraktOrTmdbId = { _, _ -> false },
-            fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
-            resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
-            fetchAniList = { _, _ ->
-                asked++
-                if (asked == 1) throw RateLimitedException("429", retryAfterSeconds = 30)
-                SourceReviewsPage(List(5) { review(it.toLong(), CommentSource.ANILIST) })
-            },
-            fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) },
-            nowMs = { now }
-        )
-        runCatching { repo.getCommentsPage(testMeta("anilist:10")) }
-        now += 10_000L
-        runCatching { repo.getCommentsPage(testMeta("anilist:10"), forceRefresh = true) }
-        assertEquals(1, asked)
-        now -= 60 * 60_000L
-        assertEquals(5, repo.getCommentsPage(testMeta("anilist:10"), forceRefresh = true).items.size)
+    fun refusalLastsItsTimeWhateverTheClockIsSetTo() = runTest {
+        for (change in listOf(-60 * 60_000L, 60 * 60_000L)) {
+            var now = 100 * 60_000L
+            var asked = 0
+            val clock = TestTimeSource()
+            val repo = AnimeCommentsRepositoryCore(
+                isTraktConnected = { false },
+                activeProfileId = { 1 },
+                hasDirectTraktOrTmdbId = { _, _ -> false },
+                fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+                resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
+                fetchAniList = { _, _ ->
+                    asked++
+                    if (asked == 1) throw RateLimitedException("429", retryAfterSeconds = 30)
+                    SourceReviewsPage(List(5) { review(it.toLong(), CommentSource.ANILIST) })
+                },
+                fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) },
+                nowMs = { now },
+                clock = clock
+            )
+            runCatching { repo.getCommentsPage(testMeta("anilist:10")) }
+            now += change
+            clock += 10.seconds
+            runCatching { repo.getCommentsPage(testMeta("anilist:10"), forceRefresh = true) }
+            assertEquals(1, asked)
+            clock += 20.seconds
+            assertEquals(5, repo.getCommentsPage(testMeta("anilist:10"), forceRefresh = true).items.size)
+            assertEquals(2, asked)
+        }
     }
 
     @Test
