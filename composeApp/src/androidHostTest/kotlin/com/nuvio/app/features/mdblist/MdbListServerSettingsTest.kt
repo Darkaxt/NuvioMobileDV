@@ -29,6 +29,7 @@ import com.nuvio.app.features.tmdb.TmdbSettings
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.util.concurrent.CopyOnWriteArrayList
 import kotlin.concurrent.thread
 import kotlin.test.AfterTest
 import kotlin.test.BeforeTest
@@ -255,9 +256,9 @@ class MdbListServerSettingsTest {
     @Test
     fun theKeyGoesInItsHeaderAndARedirectIsNotFollowed() = runBlocking {
         ServerSocket(0, 5, InetAddress.getByName("127.0.0.1")).use { server ->
-            val asked = mutableListOf<List<String>>()
+            val asked = CopyOnWriteArrayList<List<String>>()
             thread(isDaemon = true) {
-                while (true) runCatching { server.accept() }.getOrNull()?.use { asked += answer(it, server.localPort) } ?: break
+                while (true) runCatching { server.accept() }.getOrNull()?.use { answer(it, server.localPort, asked) } ?: break
             }
             val response = MdbListServerNetwork()
                 .post("http://127.0.0.1:${server.localPort}/films/scores", key, """{"titles":[]}""")
@@ -267,16 +268,15 @@ class MdbListServerSettingsTest {
     }
 
     /** Reads one request as its first line, key and body, and sends it elsewhere. */
-    private fun answer(socket: Socket, port: Int): List<String> {
+    private fun answer(socket: Socket, port: Int, asked: MutableList<List<String>>) {
         val input = socket.getInputStream().bufferedReader()
         val first = input.readLine()
         val headers = generateSequence(input::readLine).takeWhile(String::isNotEmpty)
             .associate { it.substringBefore(':').lowercase() to it.substringAfter(':').trim() }
         val body = CharArray(headers.getValue("content-length").toInt()).also { input.read(it) }.concatToString()
+        asked += listOf(first, headers["x-api-key"].orEmpty(), body)
         socket.getOutputStream().write(
             "HTTP/1.1 302 Found\r\nLocation: http://127.0.0.1:$port/elsewhere\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".toByteArray(),
         )
-        return listOf(first, headers["x-api-key"].orEmpty(), body)
-    }
     }
 }
