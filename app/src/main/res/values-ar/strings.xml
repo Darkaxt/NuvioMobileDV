@@ -240,7 +240,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">بدعم من TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">بدعم من Trakt</string>
     <string name="detail_comments_title">التعليقات</string>
-    <string name="detail_comments_subtitle">المراجعات من Trakt</string>
+    <string name="detail_comments_subtitle">المراجعات من Trakt, AniList, MyAnimeList</string>
     <string name="detail_comments_subtitle_episode">Reviews from Trakt for S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">إظهار</string>
     <string name="detail_comments_mode_episode">حلقة</string>
@@ -249,8 +249,8 @@
     <string name="detail_comments_episode_picker_subtitle">إختر حلقة لمشاهدة مراجعات Trakt</string>
     <string name="detail_section_network">شبكة العرض</string>
     <string name="detail_section_production">جهة الإنتاج</string>
-    <string name="detail_comments_empty">لا توجد مراجعات من Trakt متاحة بعد.</string>
-    <string name="detail_comments_error">تعذر تحميل مراجعات Trakt في الوقت الحالي.</string>
+    <string name="detail_comments_empty">لا توجد مراجعات من Trakt, AniList, MyAnimeList متاحة بعد.</string>
+    <string name="detail_comments_error">تعذر تحميل مراجعات Trakt, AniList, MyAnimeList في الوقت الحالي.</string>
     <string name="detail_trailer_loading">جاري تحميل الإعلان...</string>
     <string name="detail_trailer_error">تعذر تحميل الإعلان.</string>
     <string name="detail_comments_spoiler_hidden">مراجعة تحتوي على حرق للأحداث. اضغط موافق للإظهار.</string>
@@ -1143,11 +1143,11 @@
     <string name="trakt_unaired_now_shown">الحلقات التي لم تعرض بعد أصبحت الآن ظاهرة في متابعة المشاهدة</string>
     <string name="trakt_unaired_now_hidden">الحلقات التي لم تعرض بعد أصبحت الآن مخفية في متابعة المشاهدة</string>
     <string name="trakt_comments_title">التعليقات</string>
-    <string name="trakt_comments_subtitle">إظهار مراجعات Trakt في صفحات التفاصيل</string>
+    <string name="trakt_comments_subtitle">إظهار مراجعات Trakt, AniList, MyAnimeList في صفحات التفاصيل</string>
     <string name="trakt_comments_dialog_title">التعليقات</string>
-    <string name="trakt_comments_dialog_subtitle">إختر ما إذا كانت صفحات التفاصيل ستعرض مراجعات Trakt عند اتصال حسابك.</string>
-    <string name="trakt_comments_now_shown">يتم الآن عرض مراجعات Trakt في صفحات التفاصيل</string>
-    <string name="trakt_comments_now_hidden">تم الآن إخفاء مراجعات Trakt في صفحات التفاصيل</string>
+    <string name="trakt_comments_dialog_subtitle">إختر ما إذا كانت صفحات التفاصيل ستعرض مراجعات Trakt, AniList, MyAnimeList عند اتصال حسابك.</string>
+    <string name="trakt_comments_now_shown">يتم الآن عرض مراجعات Trakt, AniList, MyAnimeList في صفحات التفاصيل</string>
+    <string name="trakt_comments_now_hidden">تم الآن إخفاء مراجعات Trakt, AniList, MyAnimeList في صفحات التفاصيل</string>
     <string name="trakt_more_like_this_source_title">مصدر "مقترحات مشابهة"</string>
     <string name="trakt_more_like_this_source_subtitle">إختر مصدر التوصيات في صفحات التفاصيل</string>
     <string name="trakt_more_like_this_source_dialog_title">مصدر "مقترحات مشابهة"</string>

@@ -234,7 +234,7 @@
   <string name="detail_more_like_this_powered_by_trakt">Με την υποστήριξη του Trakt</string>
   <string name="detail_more_like_this_powered_by_simkl">Με την υποστήριξη του Simkl</string>
   <string name="detail_comments_title">Σχόλια</string>
-  <string name="detail_comments_subtitle">Κριτικές από το Trakt</string>
+  <string name="detail_comments_subtitle">Κριτικές από το Trakt, AniList, MyAnimeList</string>
   <string name="detail_comments_subtitle_episode">Κριτικές από το Trakt για S%1$dE%2$d</string>
   <string name="detail_comments_mode_show">Σειρά</string>
   <string name="detail_comments_mode_episode">Επεισόδιο</string>
@@ -243,8 +243,8 @@
   <string name="detail_comments_episode_picker_subtitle">Επιλέξτε επεισόδιο για να δείτε τις κριτικές Trakt</string>
   <string name="detail_section_network">Δίκτυο</string>
   <string name="detail_section_production">Παραγωγή</string>
-  <string name="detail_comments_empty">Δεν υπάρχουν ακόμα κριτικές από το Trakt.</string>
-  <string name="detail_comments_error">Δεν ήταν δυνατή η φόρτωση κριτικών από το Trakt αυτή τη στιγμή.</string>
+  <string name="detail_comments_empty">Δεν υπάρχουν ακόμα κριτικές από το Trakt, AniList, MyAnimeList.</string>
+  <string name="detail_comments_error">Δεν ήταν δυνατή η φόρτωση κριτικών από το Trakt, AniList, MyAnimeList αυτή τη στιγμή.</string>
   <string name="detail_trailer_loading">Φόρτωση τρέιλερ...</string>
   <string name="detail_trailer_error">Δεν ήταν δυνατή η φόρτωση τρέιλερ αυτή τη στιγμή.</string>
   <string name="detail_comments_spoiler_hidden">Κριτική με σπόιλερ. Πατήστε OK για αποκάλυψη.</string>
@@ -1322,11 +1322,11 @@
   <string name="trakt_unaired_now_shown">Τα επεισόδια που δεν έχουν προβληθεί εμφανίζονται πλέον</string>
   <string name="trakt_unaired_now_hidden">Τα επεισόδια που δεν έχουν προβληθεί είναι πλέον κρυφά</string>
   <string name="trakt_comments_title">Σχόλια</string>
-  <string name="trakt_comments_subtitle">Εμφάνιση κριτικών Trakt στις σελίδες μεταδεδομένων</string>
+  <string name="trakt_comments_subtitle">Εμφάνιση κριτικών Trakt, AniList, MyAnimeList στις σελίδες μεταδεδομένων</string>
   <string name="trakt_comments_dialog_title">Σχόλια</string>
-  <string name="trakt_comments_dialog_subtitle">Επιλέξτε αν οι σελίδες μεταδεδομένων θα εμφανίζουν κριτικές Trakt όταν ο λογαριασμός σας είναι συνδεδεμένος.</string>
-  <string name="trakt_comments_now_shown">Οι κριτικές Trakt εμφανίζονται πλέον στις σελίδες μεταδεδομένων</string>
-  <string name="trakt_comments_now_hidden">Οι κριτικές Trakt είναι πλέον κρυφές στις σελίδες μεταδεδομένων</string>
+  <string name="trakt_comments_dialog_subtitle">Επιλέξτε αν οι σελίδες μεταδεδομένων θα εμφανίζουν κριτικές Trakt, AniList, MyAnimeList όταν ο λογαριασμός σας είναι συνδεδεμένος.</string>
+  <string name="trakt_comments_now_shown">Οι κριτικές Trakt, AniList, MyAnimeList εμφανίζονται πλέον στις σελίδες μεταδεδομένων</string>
+  <string name="trakt_comments_now_hidden">Οι κριτικές Trakt, AniList, MyAnimeList είναι πλέον κρυφές στις σελίδες μεταδεδομένων</string>
   <string name="trakt_more_like_this_source_title">Πηγή Παρόμοια</string>
   <string name="trakt_more_like_this_source_subtitle">Επιλέξτε από πού προέρχονται οι προτάσεις στις σελίδες λεπτομερειών</string>
   <string name="trakt_more_like_this_source_dialog_title">Πηγή Παρόμοια</string>

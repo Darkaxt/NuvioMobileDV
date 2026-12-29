@@ -86,6 +86,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.domain.model.CommentSource
 import com.nuvio.tv.domain.model.TraktCommentReview
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.NuvioDialog
@@ -95,6 +96,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlin.math.max
 import java.time.Instant
+import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.OffsetDateTime
 import java.time.ZoneId
@@ -138,10 +140,10 @@ fun CommentsSection(
     val internalEpisodeModeFocusRequester = remember { FocusRequester() }
     val resolvedTitleModeFocusRequester = titleModeFocusRequester ?: internalTitleModeFocusRequester
     val resolvedEpisodeModeFocusRequester = episodeModeFocusRequester ?: internalEpisodeModeFocusRequester
-    val commentFocusRequesters = remember(comments) { mutableMapOf<Long, FocusRequester>() }
+    val commentFocusRequesters = remember(comments) { mutableMapOf<String, FocusRequester>() }
     var showEpisodePicker by remember { mutableStateOf(false) }
     var pickerSeason by rememberSaveable { mutableStateOf<Int?>(null) }
-    var lastFocusedCommentId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var lastFocusedCommentKey by rememberSaveable { mutableStateOf<String?>(null) }
     var lockCommentFocusId by remember { mutableStateOf(false) }
     val controlsFocusRequester = if (commentsMode == CommentsMode.EPISODE) {
         resolvedEpisodeModeFocusRequester
@@ -149,29 +151,29 @@ fun CommentsSection(
         resolvedTitleModeFocusRequester
     }
     val commentsScrollResetKey = "${commentsMode.name}:${selectedEpisode?.id.orEmpty()}"
-    val commentWindowIds = remember(comments) { comments.map { it.id.toString() } }
-    val anchoredCommentId = listState.keepDetailRowWindow(
+    val commentWindowIds = remember(comments) { comments.map { it.uniqueKey } }
+    val anchoredCommentKey = listState.keepDetailRowWindow(
         itemIds = commentWindowIds,
-        lazyKeyAt = { index -> comments.getOrNull(index)?.id },
+        lazyKeyAt = { index -> comments.getOrNull(index)?.uniqueKey },
         resetKey = "${windowResetKey.orEmpty()}:$commentsScrollResetKey"
     )
-    val visibleFirstCommentId = anchoredCommentId?.toLongOrNull()
-        ?: comments.getOrNull(max(listState.firstVisibleItemIndex, 0))?.id
+    val visibleFirstCommentKey = anchoredCommentKey
+        ?: comments.getOrNull(max(listState.firstVisibleItemIndex, 0))?.uniqueKey
     val hasFocusableCommentContent = isLoading || !error.isNullOrBlank() || comments.isNotEmpty()
-    val commentsFocusTargetId = if (!hasFocusableCommentContent) {
+    val commentsFocusTargetKey = if (!hasFocusableCommentContent) {
         null
     } else {
-        lastFocusedCommentId?.takeIf { id -> comments.any { it.id == id } }
-            ?: visibleFirstCommentId
-            ?: comments.firstOrNull()?.id
+        lastFocusedCommentKey?.takeIf { key -> comments.any { it.uniqueKey == key } }
+            ?: visibleFirstCommentKey
+            ?: comments.firstOrNull()?.uniqueKey
     }
     val commentsTargetFocusRequester = remember(
         comments,
-        commentsFocusTargetId,
+        commentsFocusTargetKey,
         hasFocusableCommentContent
     ) {
         if (!hasFocusableCommentContent) return@remember null
-        commentsFocusTargetId?.let { commentFocusRequesters.getOrPut(it) { FocusRequester() } }
+        commentsFocusTargetKey?.let { commentFocusRequesters.getOrPut(it) { FocusRequester() } }
             ?: firstItemFocusRequester
     }
     val pickerDefaultSeason = selectedEpisode?.season
@@ -225,7 +227,7 @@ fun CommentsSection(
     LaunchedEffect(commentsScrollResetKey) {
         if (appliedCommentsScrollResetKey == commentsScrollResetKey) return@LaunchedEffect
         appliedCommentsScrollResetKey = commentsScrollResetKey
-        lastFocusedCommentId = null
+        lastFocusedCommentKey = null
         if (listState.firstVisibleItemIndex != 0 || listState.firstVisibleItemScrollOffset != 0) {
             listState.scrollToItem(0)
         }
@@ -248,15 +250,17 @@ fun CommentsSection(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.sm)
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.trakt_logo_wordmark),
-                contentDescription = stringResource(R.string.cd_trakt_logo),
-                modifier = Modifier
-                    .offset(y = (-1).dp)
-                    .width(47.dp)
-                    .height(20.dp),
-                colorFilter = ColorFilter.tint(NuvioTheme.colors.TextPrimary)
-            )
+            if (commentsMode == CommentsMode.EPISODE || (comments.isNotEmpty() && comments.all { it.source == CommentSource.TRAKT })) {
+                Image(
+                    painter = painterResource(id = R.drawable.trakt_logo_wordmark),
+                    contentDescription = stringResource(R.string.cd_trakt_logo),
+                    modifier = Modifier
+                        .offset(y = (-1).dp)
+                        .width(47.dp)
+                        .height(20.dp),
+                    colorFilter = ColorFilter.tint(NuvioTheme.colors.TextPrimary)
+                )
+            }
             Text(
                 text = stringResource(R.string.detail_comments_title),
                 style = MaterialTheme.typography.titleLarge,
@@ -422,14 +426,14 @@ fun CommentsSection(
                     contentPadding = PaddingValues(horizontal = NuvioTheme.spacing.xxxl, vertical = 6.dp),
                     horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
                 ) {
-                    items(comments, key = { it.id }) { review ->
-                        val commentFocusRequester = commentFocusRequesters.getOrPut(review.id) { FocusRequester() }
+                    items(comments, key = { it.uniqueKey }) { review ->
+                        val commentFocusRequester = commentFocusRequesters.getOrPut(review.uniqueKey) { FocusRequester() }
                         CommentCard(
                             review = review,
                             shape = cardShape,
                             modifier = Modifier
                                 .then(
-                                    if (rowEntryFocusRequester != null && review.id == commentsFocusTargetId) {
+                                    if (rowEntryFocusRequester != null && review.uniqueKey == commentsFocusTargetKey) {
                                         Modifier.focusRequester(rowEntryFocusRequester)
                                     } else {
                                         Modifier
@@ -445,7 +449,7 @@ fun CommentsSection(
                                 )
                                 .onFocusChanged { focusState ->
                                     if (focusState.isFocused && !lockCommentFocusId) {
-                                        lastFocusedCommentId = review.id
+                                        lastFocusedCommentKey = review.uniqueKey
                                     }
                                 },
                             onClick = { onCommentClick(review) }
@@ -566,8 +570,22 @@ private fun CommentCard(
                 overflow = TextOverflow.Ellipsis
             )
 
-            if (review.review) {
-                CommentChip(text = stringResource(R.string.detail_comments_badge_review))
+            val showBadges = review.review || review.source != CommentSource.TRAKT || !review.seasonLabel.isNullOrBlank()
+            if (showBadges) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    if (review.source != CommentSource.TRAKT) {
+                        CommentChip(text = review.source.displayName)
+                    }
+                    if (review.review) {
+                        CommentChip(text = stringResource(R.string.detail_comments_badge_review))
+                    }
+                    review.seasonLabel?.takeIf { it.isNotBlank() }?.let { season ->
+                        CommentChip(text = season)
+                    }
+                }
             }
 
             Text(
@@ -870,12 +888,22 @@ fun CommentOverlay(
                 horizontalAlignment = Alignment.Start,
                 verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.xs)
             ) {
-                Image(
-                    painter = painterResource(id = R.drawable.trakt_logo_wordmark),
-                    contentDescription = stringResource(R.string.cd_trakt_logo),
-                    modifier = Modifier.width(168.dp),
-                    colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.92f))
-                )
+                if (review.source == CommentSource.TRAKT) {
+                    Image(
+                        painter = painterResource(id = R.drawable.trakt_logo_wordmark),
+                        contentDescription = stringResource(R.string.cd_trakt_logo),
+                        modifier = Modifier.width(168.dp),
+                        colorFilter = ColorFilter.tint(Color.White.copy(alpha = 0.92f))
+                    )
+                } else {
+                    Text(
+                        text = review.source.displayName,
+                        modifier = Modifier.padding(start = 18.dp),
+                        style = MaterialTheme.typography.titleLarge,
+                        color = Color.White.copy(alpha = 0.92f),
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
                 Text(
                     text = stringResource(R.string.detail_comments_back_hint),
                     modifier = Modifier.padding(start = 18.dp),
@@ -898,7 +926,7 @@ private fun CommentOverlayContent(
 ) {
     val commentScrollState = rememberScrollState()
     val coroutineScope = rememberCoroutineScope()
-    var isSpoilerRevealed by rememberSaveable(review.id) { mutableStateOf(!review.hasSpoilerContent) }
+    var isSpoilerRevealed by rememberSaveable(review.uniqueKey) { mutableStateOf(!review.hasSpoilerContent) }
     val commentText = if (review.hasSpoilerContent && !isSpoilerRevealed) {
         stringResource(R.string.detail_comments_spoiler_hidden)
     } else {
@@ -909,6 +937,8 @@ private fun CommentOverlayContent(
         formatCommentTimestamp(review.createdAt, review.updatedAt)
     }
     val overlayLabels = buildList {
+        if (review.source != CommentSource.TRAKT) add(review.source.displayName)
+        review.seasonLabel?.takeIf { it.isNotBlank() }?.let { add(it) }
         episode?.let { add(selectedEpisodeLabel(it)) }
         if (review.review) add(stringResource(R.string.detail_comments_badge_review))
         if (review.hasSpoilerContent) add(stringResource(R.string.detail_comments_badge_spoiler))
@@ -916,7 +946,7 @@ private fun CommentOverlayContent(
         formattedCommentDate?.let { add(it) }
     }
 
-    LaunchedEffect(review.id) {
+    LaunchedEffect(review.uniqueKey) {
         mainContentFocusRequester.requestFocus()
         withFrameNanos { }
         commentScrollState.scrollTo(0)
@@ -1090,7 +1120,9 @@ private fun formatCommentTimestamp(createdAt: String?, updatedAt: String?): Stri
         } else {
             runCatching { Instant.parse(rawTimestamp) }.getOrElse {
                 runCatching { OffsetDateTime.parse(rawTimestamp).toInstant() }.getOrElse {
-                    LocalDateTime.parse(rawTimestamp).atZone(ZoneId.systemDefault()).toInstant()
+                    runCatching { LocalDateTime.parse(rawTimestamp).atZone(ZoneId.systemDefault()).toInstant() }.getOrElse {
+                        LocalDate.parse(rawTimestamp).atStartOfDay(ZoneId.systemDefault()).toInstant()
+                    }
                 }
             }
         }

@@ -224,7 +224,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">TMDB வழங்கியது</string>
     <string name="detail_more_like_this_powered_by_trakt">Trakt வழங்கியது</string>
     <string name="detail_comments_title">கருத்துகள்</string>
-    <string name="detail_comments_subtitle">Trakt விமர்சனங்கள்</string>
+    <string name="detail_comments_subtitle">Trakt, AniList, MyAnimeList விமர்சனங்கள்</string>
     <string name="detail_comments_subtitle_episode">S%1$dE%2$d க்கான Trakt விமர்சனங்கள்</string>
     <string name="detail_comments_mode_show">காட்டு</string>
     <string name="detail_comments_mode_episode">அத்தியாயம்</string>
@@ -233,8 +233,8 @@
     <string name="detail_comments_episode_picker_subtitle">அத்தியாய விமர்சனங்களை காண ஒரு அத்தியாயத்தை தேர்வு செய்</string>
     <string name="detail_section_network">நெட்வொர்க்</string>
     <string name="detail_section_production">தயாரிப்பு</string>
-    <string name="detail_comments_empty">Trakt விமர்சனங்கள் இன்னும் இல்லை.</string>
-    <string name="detail_comments_error">Trakt விமர்சனங்களை இப்போது ஏற்ற முடியவில்லை.</string>
+    <string name="detail_comments_empty">Trakt, AniList, MyAnimeList விமர்சனங்கள் இன்னும் இல்லை.</string>
+    <string name="detail_comments_error">Trakt, AniList, MyAnimeList விமர்சனங்களை இப்போது ஏற்ற முடியவில்லை.</string>
     <string name="detail_trailer_loading">ட்ரெய்லர் ஏற்றப்படுகிறது...</string>
     <string name="detail_trailer_error">ட்ரெய்லரை இப்போது ஏற்ற முடியவில்லை.</string>
     <string name="detail_comments_spoiler_hidden">ஸ்பாய்லர் விமர்சனம். காண OK அழுத்தவும்.</string>

@@ -245,7 +245,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Zabezpečuje TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Zabezpečuje Trakt</string>
     <string name="detail_comments_title">Komentáre</string>
-    <string name="detail_comments_subtitle">Recenzie z Trakt</string>
+    <string name="detail_comments_subtitle">Recenzie z Trakt, AniList, MyAnimeList</string>
     <string name="detail_comments_subtitle_episode">Recenzie z Trakt pre S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Seriál</string>
     <string name="detail_comments_mode_episode">Epizóda</string>
@@ -254,8 +254,8 @@
     <string name="detail_comments_episode_picker_subtitle">Vyberte epizódu pre zobrazenie jej Trakt recenzií</string>
     <string name="detail_section_network">Stanica</string>
     <string name="detail_section_production">Produkcia</string>
-    <string name="detail_comments_empty">Zatiaľ nie sú dostupné žiadne Trakt recenzie.</string>
-    <string name="detail_comments_error">Trakt recenzie sa momentálne nepodarilo načítať.</string>
+    <string name="detail_comments_empty">Zatiaľ nie sú dostupné žiadne Trakt, AniList, MyAnimeList recenzie.</string>
+    <string name="detail_comments_error">Trakt, AniList, MyAnimeList recenzie sa momentálne nepodarilo načítať.</string>
     <string name="detail_trailer_loading">Načítava sa trailer...</string>
     <string name="detail_trailer_error">Trailer sa momentálne nepodarilo načítať.</string>
     <string name="detail_comments_spoiler_hidden">Recenzia so spoilerom. Stlačte OK pre zobrazenie.</string>
@@ -1090,11 +1090,11 @@
     <string name="trakt_unaired_now_shown">Nevysielané epizódy Ďalej sledovať sa teraz zobrazujú</string>
     <string name="trakt_unaired_now_hidden">Nevysielané epizódy Ďalej sledovať sú teraz skryté</string>
     <string name="trakt_comments_title">Komentáre</string>
-    <string name="trakt_comments_subtitle">Zobraziť Trakt recenzie na stránkach metadát</string>
+    <string name="trakt_comments_subtitle">Zobraziť Trakt, AniList, MyAnimeList recenzie na stránkach metadát</string>
     <string name="trakt_comments_dialog_title">Komentáre</string>
-    <string name="trakt_comments_dialog_subtitle">Vyberte, či majú stránky metadát zobrazovať Trakt recenzie, keď je váš účet pripojený.</string>
-    <string name="trakt_comments_now_shown">Trakt recenzie na stránkach metadát sa teraz zobrazujú</string>
-    <string name="trakt_comments_now_hidden">Trakt recenzie na stránkach metadát sú teraz skryté</string>
+    <string name="trakt_comments_dialog_subtitle">Vyberte, či majú stránky metadát zobrazovať Trakt, AniList, MyAnimeList recenzie, keď je váš účet pripojený.</string>
+    <string name="trakt_comments_now_shown">Trakt, AniList, MyAnimeList recenzie na stránkach metadát sa teraz zobrazujú</string>
+    <string name="trakt_comments_now_hidden">Trakt, AniList, MyAnimeList recenzie na stránkach metadát sú teraz skryté</string>
     <string name="trakt_more_like_this_source_title">Zdroj Podobné tituly</string>
     <string name="trakt_more_like_this_source_subtitle">Vyberte, odkiaľ pochádzajú odporúčania na stránkach detailov</string>
     <string name="trakt_more_like_this_source_dialog_title">Zdroj Podobné tituly</string>

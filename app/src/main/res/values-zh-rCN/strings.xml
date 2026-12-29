@@ -235,7 +235,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">由 TMDB 提供</string>
     <string name="detail_more_like_this_powered_by_trakt">由 Trakt 提供</string>
     <string name="detail_comments_title">评论</string>
-    <string name="detail_comments_subtitle">来自 Trakt 的评论</string>
+    <string name="detail_comments_subtitle">来自 Trakt, AniList, MyAnimeList 的评论</string>
     <string name="detail_comments_subtitle_episode">来自 Trakt 对 S%1$dE%2$d 的评论</string>
     <string name="detail_comments_mode_show">显示</string>
     <string name="detail_comments_mode_episode">剧集</string>
@@ -244,8 +244,8 @@
     <string name="detail_comments_episode_picker_subtitle">选择一集以查看其 Trakt 评论</string>
     <string name="detail_section_network">频道</string>
     <string name="detail_section_production">制作公司</string>
-    <string name="detail_comments_empty">暂无 Trakt 评论。</string>
-    <string name="detail_comments_error">目前无法加载 Trakt 评论。</string>
+    <string name="detail_comments_empty">暂无 Trakt, AniList, MyAnimeList 评论。</string>
+    <string name="detail_comments_error">目前无法加载 Trakt, AniList, MyAnimeList 评论。</string>
     <string name="detail_trailer_loading">正在加载预告片…</string>
     <string name="detail_trailer_error">目前无法加载预告片。</string>
     <string name="detail_comments_spoiler_hidden">此评论包含剧透。按确认键以显示。</string>
@@ -1431,11 +1431,11 @@
     <string name="trakt_unaired_now_shown">现在显示未播出的下一集</string>
     <string name="trakt_unaired_now_hidden">现在隐藏未播出的下一集</string>
     <string name="trakt_comments_title">评论</string>
-    <string name="trakt_comments_subtitle">在元数据页面上显示 Trakt 评论</string>
+    <string name="trakt_comments_subtitle">在元数据页面上显示 Trakt, AniList, MyAnimeList 评论</string>
     <string name="trakt_comments_dialog_title">评论</string>
-    <string name="trakt_comments_dialog_subtitle">选择当您的账户已连接时，元数据页面是否应显示 Trakt 评论。</string>
-    <string name="trakt_comments_now_shown">现在显示元数据页面上的 Trakt 评论</string>
-    <string name="trakt_comments_now_hidden">现在隐藏元数据页面上的 Trakt 评论</string>
+    <string name="trakt_comments_dialog_subtitle">选择当您的账户已连接时，元数据页面是否应显示 Trakt, AniList, MyAnimeList 评论。</string>
+    <string name="trakt_comments_now_shown">现在显示元数据页面上的 Trakt, AniList, MyAnimeList 评论</string>
+    <string name="trakt_comments_now_hidden">现在隐藏元数据页面上的 Trakt, AniList, MyAnimeList 评论</string>
     <string name="trakt_more_like_this_source_title">更多类似内容来源</string>
     <string name="trakt_more_like_this_source_subtitle">选择详情和播放后画面上推荐内容的来源</string>
     <string name="trakt_more_like_this_source_dialog_title">更多类似内容来源</string>

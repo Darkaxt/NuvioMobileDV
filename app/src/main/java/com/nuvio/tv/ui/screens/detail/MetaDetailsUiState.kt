@@ -91,6 +91,7 @@ data class MetaDetailsUiState(
     val isCommentsLoadingMore: Boolean = false,
     val commentsError: String? = null,
     val shouldShowCommentsSection: Boolean = false,
+    val canShowEpisodeComments: Boolean = false,
     val commentsMode: CommentsMode = CommentsMode.TITLE,
     val commentsEpisodeTarget: Video? = null,
     val selectedComment: TraktCommentReview? = null,

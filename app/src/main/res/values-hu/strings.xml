@@ -235,7 +235,7 @@
     <string name="detail_more_like_this_powered_by_trakt">A Trakt technológiájával</string>
     <string name="detail_more_like_this_powered_by_simkl">A Simkl adatai alapján</string>
     <string name="detail_comments_title">Vélemények</string>
-    <string name="detail_comments_subtitle">Értékelések a Trakt-ról</string>
+    <string name="detail_comments_subtitle">Értékelések a Trakt, AniList, MyAnimeList-ról</string>
     <string name="detail_comments_subtitle_episode">Értékelések a Trakt-ról (S%1$dE%2$d)</string>
     <string name="detail_comments_mode_show">Sorozat</string>
     <string name="detail_comments_mode_episode">Epizód</string>
@@ -244,8 +244,8 @@
     <string name="detail_comments_episode_picker_subtitle">Válassz egy epizódot a Trakt vélemények megtekintéséhez</string>
     <string name="detail_section_network">Csatorna</string>
     <string name="detail_section_production">Stúdiók</string>
-    <string name="detail_comments_empty">Még nem érkezett Trakt vélemény.</string>
-    <string name="detail_comments_error">Jelenleg nem sikerült betölteni a Trakt véleményeket.</string>
+    <string name="detail_comments_empty">Még nem érkezett Trakt, AniList, MyAnimeList vélemény.</string>
+    <string name="detail_comments_error">Jelenleg nem sikerült betölteni a Trakt, AniList, MyAnimeList véleményeket.</string>
     <string name="detail_trailer_loading">Előzetes betöltése...</string>
     <string name="detail_trailer_error">Jelenleg nem sikerült betölteni az előzetest.</string>
     <string name="detail_comments_spoiler_hidden">Spoileres vélemény. Nyomd meg az OK gombot a felfedéshez.</string>
@@ -1542,11 +1542,11 @@
     <string name="trakt_unaired_now_shown">A még nem vetített következő epizódok mostantól láthatók</string>
     <string name="trakt_unaired_now_hidden">A még nem vetített következő epizódok mostantól rejtettek</string>
     <string name="trakt_comments_title">Vélemények</string>
-    <string name="trakt_comments_subtitle">Trakt vélemények megjelenítése a részletek oldalon</string>
+    <string name="trakt_comments_subtitle">Trakt, AniList, MyAnimeList vélemények megjelenítése a részletek oldalon</string>
     <string name="trakt_comments_dialog_title">Vélemények</string>
-    <string name="trakt_comments_dialog_subtitle">Válaszd ki, hogy a részletek oldal megjelenítse-e a Trakt véleményeket, ha csatlakozva vagy.</string>
-    <string name="trakt_comments_now_shown">A Trakt vélemények mostantól láthatóak</string>
-    <string name="trakt_comments_now_hidden">A Trakt vélemények mostantól rejtettek</string>
+    <string name="trakt_comments_dialog_subtitle">Válaszd ki, hogy a részletek oldal megjelenítse-e a Trakt, AniList, MyAnimeList véleményeket, ha csatlakozva vagy.</string>
+    <string name="trakt_comments_now_shown">A Trakt, AniList, MyAnimeList vélemények mostantól láthatóak</string>
+    <string name="trakt_comments_now_hidden">A Trakt, AniList, MyAnimeList vélemények mostantól rejtettek</string>
     <string name="trakt_more_like_this_source_title">Hasonló tartalmak forrása</string>
     <string name="trakt_more_like_this_source_subtitle">Válaszd ki, honnan származzanak az ajánlások a részletek oldalon és a lejátszás utáni képernyőn</string>
     <string name="trakt_more_like_this_source_dialog_title">Hasonló tartalmak forrása</string>
