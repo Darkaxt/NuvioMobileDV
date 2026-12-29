@@ -35,7 +35,7 @@ class UpdateDownloadStore @Inject constructor(
     /** Returns the already downloaded APK for this release, or null when it is missing or incomplete. */
     suspend fun downloadedFileFor(update: AppUpdate): File? {
         val (tag, path) = updatePreferences.downloadedUpdate.first() ?: return null
-        if (tag != update.tag) return null
+        if (!VersionUtils.isSameVersion(tag, update.tag)) return null
         val file = File(path)
         val expectedSize = update.assetSizeBytes
         return file.takeIf { it.exists() && (expectedSize == null || it.length() == expectedSize) }

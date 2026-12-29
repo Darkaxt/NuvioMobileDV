@@ -26,7 +26,8 @@ def app_version(root=ROOT):
     names = re.findall(r'^\s*versionName\s*=\s*"([^"]+)"', gradle, re.M)
     codes = re.findall(r'^\s*versionCode\s*=\s*(\d+)', gradle, re.M)
     assert len(names) == 1 and len(codes) == 1, 'Expected one versionName and versionCode'
-    assert re.fullmatch(r'\d+\.\d+\.\d+-nuviodv\.\d+', names[0]), 'Fork version must be X.Y.Z-nuviodv.N'
+    # X.Y.Z-nuviodv.N was the form up to 1.1.1-nuviodv.3; it still builds, but the workflow no longer publishes it.
+    assert re.fullmatch(r'\d+\.\d+\.\d+(-nuviodv)?\.[1-9]\d*', names[0]), 'Fork version must be X.Y.Z.N'
     return names[0], int(codes[0])
 
 

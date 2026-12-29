@@ -60,12 +60,22 @@ Darkaxt/NuvioMobileDV is the maintained line (it starts at the earlier
 `nuviodv-tv-armv7-20261128` work branch, which is kept unchanged as history).
 Upstream is NuvioMedia/NuvioTV `main` (stable releases); `dev` betas are not
 merged. A Reframe watch on `main` drives each sync: make a minimal fork-preserving
-merge, bump `versionName` to `<upstream version>-nuviodv.<n>` (`<n>` restarts at 1 with every new upstream version) and `versionCode`,
+merge, bump `versionName` to `<upstream version>.<n>` (like `1.1.1.4`; `<n>` restarts at 1 with every new upstream version) and `versionCode`,
 with the bump as the last application commit, then dispatch "Build authenticated
 NuvioDV TV release" on `tv` with `publish=true`. The workflow derives the version
 from `app/build.gradle.kts`, verifies the APK, and publishes a normal (non-draft,
 non-prerelease) `tv-v<version>` release with `make_latest=false`; it refuses an
 existing tag, so every release needs a new bump.
+
+Up to 1.1.1-nuviodv.3 the version was `<upstream version>-nuviodv.<n>`. Boxes with those builds
+compare the tag and cannot read `tv-v1.1.1.4`. The workflow therefore publishes the first release
+with four numbers twice: also as the bridge `tv-v1.1.1-nuviodv.4`, with the same files
+(`.github/scripts/publish-nuviodv-tv-bridge.sh`). After that release, check that both exist, that
+neither is Latest (that is the phone app's), and that their files have the same digest. The app reads both tags as one
+version. Do not delete the bridge before the owner's box runs a four-number version; then delete
+the bridge release, the script, its test, its workflow step and `ReleasedUpdater.kt` with its test.
+Boxes up to .3 read only the newest 100 releases of the repository, so update the box before the phone app
+has published that many more. A TV title is never a bare version: the phone app's Beta channel would offer it.
 
 ### Test and release traps
 
