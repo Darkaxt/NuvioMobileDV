@@ -11,6 +11,8 @@ import androidx.media3.common.util.UnstableApi
 @OptIn(UnstableApi::class)
 internal fun indexOfSameTrack(formats: List<Format>, selected: Format, index: Int): Int {
     if (!selected.id.isNullOrBlank()) {
+        // Ids can repeat too, so the same place goes first.
+        if (formats.getOrNull(index)?.id == selected.id) return index
         formats.indexOfFirst { it.id == selected.id }.takeIf { it >= 0 }?.let { return it }
     }
     val hasLanguage = !selected.language.isNullOrBlank()
