@@ -3,10 +3,30 @@ package com.nuvio.app.core.storage
 import android.app.Application
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.core.poster.CustomPosterUrlRepository
+import com.nuvio.app.core.poster.CustomPosterUrlStorage
+import com.nuvio.app.features.debrid.DebridSettingsStorage
+import com.nuvio.app.features.downloads.DownloadsStorage
+import com.nuvio.app.features.mdblist.MdbListSettingsRepository
+import com.nuvio.app.features.mdblist.MdbListSettingsStorage
+import com.nuvio.app.features.mdblist.PlatformMdbListAuthPersistence
+import com.nuvio.app.features.mdblist.PlatformMdbListSyncStorage
+import com.nuvio.app.features.playback.classification.AndroidAnimationToggles
+import com.nuvio.app.features.playback.classification.AnimationToggleSurface
+import com.nuvio.app.features.playback.classification.CanonicalTitle
+import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.profiles.ProfileStorage
+import com.nuvio.app.features.rpdb.RpdbSettingsRepository
+import com.nuvio.app.features.rpdb.RpdbSettingsStorage
+import com.nuvio.app.features.search.SearchHistoryRepository
+import com.nuvio.app.features.search.SearchHistoryStorage
+import com.nuvio.app.features.tmdb.TmdbSettingsRepository
+import com.nuvio.app.features.tmdb.TmdbSettingsStorage
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watchprogress.CachedNextUpItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentCache
 import com.nuvio.app.features.watchprogress.ContinueWatchingEnrichmentStorage
+import kotlinx.coroutines.runBlocking
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -17,6 +37,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
@@ -78,6 +100,58 @@ class LocalAccountDataCleanerTest {
         assertSame(failure, thrown)
         assertTrue(snapshots().isEmpty())
         assertFalse(save("cleanup resolver", cleanupGeneration))
+    }
+
+    @Test
+    fun everySignOutForgetsKeysPosterAddressAndSearchesAndKeepsTheDownloads() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        PlatformMdbListAuthPersistence.initialize(context)
+        PlatformMdbListSyncStorage.initialize(context)
+        MdbListSettingsStorage.initialize(context)
+        TmdbSettingsStorage.initialize(context)
+        RpdbSettingsStorage.initialize(context)
+        CustomPosterUrlStorage.initialize(context)
+        SearchHistoryStorage.initialize(context)
+        DownloadsStorage.initialize(context)
+        ProfileStorage.initialize(context)
+        DebridSettingsStorage.initialize(context)
+        AndroidAnimationToggles.initialize(context)
+        val toggles = assertNotNull(AndroidAnimationToggles.repository)
+        val title = CanonicalTitle("tt1", "movie")
+        DownloadsStorage.savePayload("""{"items":[]}""")
+        for (account in listOf("one", "two")) {
+            ProfileRepository.selectProfile(1)
+            MdbListSettingsRepository.setApiKey("made-up-mdblist-$account")
+            TmdbSettingsRepository.setApiKey("made-up-tmdb-$account")
+            RpdbSettingsRepository.setApiKey("made-up-rpdb-$account")
+            CustomPosterUrlRepository.setPattern("https://$account.example/{imdb_id}.jpg")
+            SearchHistoryRepository.recordSearch("search of $account")
+            toggles.setExplicit("1", title, "T", true, AnimationToggleSurface.entries.first()).getOrThrow()
+            assertEquals(true, toggles.state("1", title).value.explicitValue)
+            assertNotNull(TmdbSettingsStorage.loadApiKey())
+
+            LocalAccountDataCleaner.wipe()
+            // What is in memory, then what the next use finds.
+            repeat(2) {
+                assertEquals("", TmdbSettingsRepository.uiState.value.apiKey, account)
+                assertEquals("", RpdbSettingsRepository.uiState.value.apiKey, account)
+                assertEquals("", CustomPosterUrlRepository.pattern.value, account)
+                assertEquals(emptyList(), SearchHistoryRepository.uiState.value, account)
+                assertEquals("", MdbListSettingsRepository.snapshot().apiKey, account)
+                assertNull(toggles.state("1", title).value.explicitValue, account)
+                TmdbSettingsRepository.ensureLoaded()
+                RpdbSettingsRepository.ensureLoaded()
+                CustomPosterUrlRepository.ensureLoaded()
+                SearchHistoryRepository.ensureLoaded()
+                toggles.load("1")
+            }
+            assertNull(MdbListSettingsStorage.loadApiKey(), account)
+            assertNull(TmdbSettingsStorage.loadApiKey(), account)
+            assertNull(RpdbSettingsStorage.loadApiKey(), account)
+            assertNull(CustomPosterUrlStorage.loadPattern(), account)
+            assertNull(SearchHistoryStorage.loadPayload(), account)
+            assertNotNull(DownloadsStorage.loadPayload(), account)
+        }
     }
 
     private fun snapshots(): List<CachedNextUpItem> =

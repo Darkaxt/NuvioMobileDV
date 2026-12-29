@@ -154,6 +154,15 @@ class AnimationToggleRepository(
     }
 
 
+    /** After an account reset: the ledger and the facts are gone. */
+    fun clearLocalState() {
+        synchronized(lock) {
+            explicitByProfile.clear()
+            ledgerErrors.clear()
+        }
+        refreshAll()
+    }
+
     /** Re-evaluates suggestions (e.g. after a rule-set reload); explicit choices are untouched. */
     fun refreshAll() {
         val keys = synchronized(lock) { flows.keys.toList() }
