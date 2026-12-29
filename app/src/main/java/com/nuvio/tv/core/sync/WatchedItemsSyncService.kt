@@ -107,7 +107,7 @@ class WatchedItemsSyncService @Inject constructor(
         }
     }
 
-    suspend fun pushToRemote(profileId: Int = profileManager.activeProfileId.value): Result<Unit> = withContext(Dispatchers.IO) {
+    suspend fun pushToRemote(profileId: Int = profileManager.activeProfileId.value): Result<Unit> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         outboundSyncMutex(profileId).withLock {
             pushToRemoteLocked(profileId)
         }
@@ -133,7 +133,7 @@ class WatchedItemsSyncService @Inject constructor(
         items: Collection<WatchedItem>,
         updateLastSuccessfulPush: Boolean = false,
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Unit> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         outboundSyncMutex(profileId).withLock {
             pushItemsToRemoteLocked(items, updateLastSuccessfulPush, profileId)
         }
@@ -406,7 +406,7 @@ class WatchedItemsSyncService @Inject constructor(
         season: Int?,
         episode: Int?,
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Unit> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         outboundSyncMutex(profileId).withLock {
             deleteKeysFromRemoteLocked(
                 keys = listOf(WatchedMutationKey(contentId, season, episode)),
@@ -419,7 +419,7 @@ class WatchedItemsSyncService @Inject constructor(
         contentId: String,
         episodes: List<Pair<Int, Int>>,
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Unit> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         outboundSyncMutex(profileId).withLock {
             deleteKeysFromRemoteLocked(
                 keys = episodes.map { (season, episode) ->

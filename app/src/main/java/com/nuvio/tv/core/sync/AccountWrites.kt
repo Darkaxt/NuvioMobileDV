@@ -2,11 +2,14 @@ package com.nuvio.tv.core.sync
 
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** A pull came back after the account it was asked for had signed out. */
@@ -34,6 +37,14 @@ internal object AccountWrites {
 
     /** The ticket the caller runs with, or a new one. */
     suspend fun currentTicket(): Ticket = currentCoroutineContext()[Ticket] ?: ticket()
+
+    /** Starts [block] in [scope] for the account of now. When a save finds that account gone, [block] just ends. */
+    fun launch(scope: CoroutineScope, block: suspend CoroutineScope.() -> Unit): Job = scope.launch(ticket()) {
+        try {
+            block()
+        } catch (_: AccountSignedOutException) {
+        }
+    }
 
     /** Runs [block], or throws [AccountSignedOutException] if the account of the caller's ticket has gone. */
     suspend fun <T> write(block: suspend () -> T): T {

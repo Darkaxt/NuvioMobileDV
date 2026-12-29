@@ -6,12 +6,18 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nuvio.tv.core.auth.AccountLocalDataResetService
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.tracking.TrackingProgressProviderRegistry
 import com.nuvio.tv.data.local.AnimeSkipSettingsDataStore
 import com.nuvio.tv.data.local.DebridSettingsDataStore
 import com.nuvio.tv.data.local.MDBListSettingsDataStore
 import com.nuvio.tv.data.local.ProfileDataStoreFactory
+import com.nuvio.tv.data.local.TraktSettingsDataStore
+import com.nuvio.tv.data.local.WatchProgressSource
+import com.nuvio.tv.data.local.WatchedItemsPreferences
+import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.domain.model.AuthState
 import com.nuvio.tv.domain.model.UserProfile
+import com.nuvio.tv.domain.model.WatchedItem
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.postgrest.result.PostgrestResult
 import io.github.jan.supabase.serializer.KotlinXSerializer
@@ -162,6 +168,72 @@ class SignOutDuringPullTest {
         delay(200)
         assertEquals(emptyList<String>(), savedFiles())
     }
+
+    @Test
+    fun `watched items of the old account are not saved after its sign-out`() = runBlocking {
+        val watched = WatchedItemsPreferences(factory, profiles)
+        val service = watchedItemsService(
+            watched,
+            postgrest(
+                "sync_pull_watched_items",
+                """[{"content_id":"tt1","content_type":"movie","title":"$MARK","watched_at":1700000000000}]"""
+            )
+        )
+        val pull = async(Dispatchers.IO) { service.syncSnapshotFromRemote(1) }
+        withTimeout(20_000) { asked.await() }
+
+        signOut()
+        mayAnswer.complete(Unit)
+
+        assertTrue(withTimeout(20_000) { pull.await() }.isFailure)
+        assertEquals(emptyList<WatchedItem>(), watched.getAllItems(1))
+        delay(200)
+        assertEquals(emptyList<String>(), savedFiles())
+
+        service.syncSnapshotFromRemote(1).getOrThrow()
+        assertEquals(listOf(MARK), watched.getAllItems(1).map { it.title })
+    }
+
+    @Test
+    fun `a push of the old account is not noted for the next one`() = runBlocking {
+        val watched = WatchedItemsPreferences(factory, profiles)
+        val mutations = WatchStateMutationStore(factory)
+        mutations.queueWatchedUpserts(listOf(WatchedItem("tt1", "movie", MARK, null, null, 1_700_000_000_000L)), 1)
+        val service = watchedItemsService(watched, postgrest("sync_push_watched_items", "[]"), mutations)
+        val push = async(Dispatchers.IO) { service.pushToRemote(1) }
+        withTimeout(20_000) { asked.await() }
+
+        signOut()
+        mayAnswer.complete(Unit)
+        withTimeout(20_000) { push.await() }
+
+        assertEquals(0L, watched.getLastSuccessfulPushMs(1))
+    }
+
+    @Test
+    fun `badges of the old account are not kept in memory for the next one`() = runBlocking {
+        val badges = WatchedSeriesStateHolder(factory, profiles).also(services::add)
+        badges.loadFromDisk(1)
+        badges.update(setOf(MARK))
+        withTimeout(20_000) { while (savedFiles().isEmpty()) delay(20) }
+
+        signOut()
+        badges.loadFromDisk(1)
+
+        assertEquals(emptySet<String>(), badges.fullyWatchedSeriesIds.value)
+    }
+
+    private fun watchedItemsService(
+        watched: WatchedItemsPreferences,
+        postgrest: Postgrest,
+        mutations: WatchStateMutationStore = WatchStateMutationStore(factory)
+    ) = WatchedItemsSyncService(
+        auth, postgrest, watched, TrackingProgressProviderRegistry(emptySet()),
+        mockk<TraktSettingsDataStore> {
+            coEvery { getWatchProgressSource(any()) } returns WatchProgressSource.NUVIO_SYNC
+        },
+        profiles, identity, mutations
+    )
 
     @Test
     fun `a pull that finds its session ended cleans up although it is cancelled`() = runBlocking {

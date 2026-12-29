@@ -109,7 +109,7 @@ class WatchProgressSyncService @Inject constructor(
     suspend fun deleteFromRemote(
         keys: Collection<String>,
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Unit> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         outboundSyncMutex(profileId).withLock {
             deleteFromRemoteLocked(keys, profileId)
         }
@@ -149,7 +149,7 @@ class WatchProgressSyncService @Inject constructor(
 
     suspend fun pushToRemote(
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Unit> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         outboundSyncMutex(profileId).withLock {
             pushToRemoteLocked(profileId)
         }
@@ -219,7 +219,7 @@ class WatchProgressSyncService @Inject constructor(
         key: String,
         progress: WatchProgress,
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<Unit> = withContext(Dispatchers.IO) {
+    ): Result<Unit> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         outboundSyncMutex(profileId).withLock {
             pushSingleToRemoteLocked(key, progress, profileId)
         }

@@ -2,6 +2,7 @@ package com.nuvio.tv.data.mediaserver
 
 import android.util.Log
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.data.local.WatchProgressPreferences
 import com.nuvio.tv.data.local.WatchedItemsPreferences
 import com.nuvio.tv.domain.model.ContentType
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @Singleton
 class ServerUserStateProjection @Inject constructor(
@@ -43,7 +45,10 @@ class ServerUserStateProjection @Inject constructor(
         }
     }
 
-    suspend fun apply(details: ServerItemDetails) {
+    /** Finds no connection after a sign-out, and saves nothing more if the sign-out comes meanwhile. */
+    suspend fun apply(details: ServerItemDetails) = withContext(AccountWrites.currentTicket()) { project(details) }
+
+    private suspend fun project(details: ServerItemDetails) {
         val meta = details.meta
         val ref = ServerItemRef.parse(meta.id) ?: return
         val connection = repository.connection(ref.connectionId)?.takeIf { it.importWatchState } ?: return
