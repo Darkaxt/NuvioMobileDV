@@ -9,13 +9,18 @@ import kotlinx.coroutines.withTimeout
 /** One page of one season's reviews. */
 internal data class MalPage(val malId: Int, val page: Int = 1)
 
+/** A page used up a whole time limit alone. */
+internal class MalHangException(cause: Throwable) : IllegalStateException("MyAnimeList timed out", cause)
+
 internal data class MalFetchResult(
     val items: List<TraktCommentReview>,
     val error: Throwable? = null,
     val rateLimited: RateLimitedException? = null,
     /** What is still to be asked, the next page first. Empty after the last page of the last season. */
     val pending: List<MalPage> = emptyList(),
-    val finishedPages: Int = 0
+    val finishedPages: Int = 0,
+    /** The pages that failed, or did not end within a time of their own. They are still in [pending]. */
+    val failed: Map<MalPage, Throwable> = emptyMap()
 )
 
 // Pages asked for one page of comments, so the fallback stays fast and polite to MyAnimeList.
@@ -67,16 +72,18 @@ internal object MyAnimeListReviewsSource {
         fetcher: suspend (MalPage) -> String?
     ): MalFetchResult {
         val queue = ArrayDeque(pending)
-        val failed = mutableListOf<MalPage>()
+        val failed = linkedMapOf<MalPage, Throwable>()
         val combined = mutableListOf<TraktCommentReview>()
         var firstError: Throwable? = null
         var rateLimited: RateLimitedException? = null
+        var asked = 0
         var finished = 0
         try {
             withTimeout(timeoutMs) {
-                while (finished < MAX_MAL_PAGES && queue.isNotEmpty()) {
+                while (asked < MAX_MAL_PAGES && queue.isNotEmpty()) {
                     // Stays first until it is finished: a timeout or 429 goes on from here.
                     val next = queue.first()
+                    asked++
                     val html = try {
                         fetcher(next)
                     } catch (e: CancellationException) {
@@ -88,7 +95,7 @@ internal object MyAnimeListReviewsSource {
                     } catch (e: Exception) {
                         if (firstError == null) firstError = e
                         // Asked again after the others, so one broken season does not hide them.
-                        failed += queue.removeFirst()
+                        failed[queue.removeFirst()] = e
                         continue
                     }
                     queue.removeFirst()
@@ -106,14 +113,18 @@ internal object MyAnimeListReviewsSource {
                 }
             }
         } catch (e: TimeoutCancellationException) {
-            if (firstError == null) firstError = IllegalStateException("MyAnimeList timed out", e)
+            val error = MalHangException(e)
+            if (firstError == null) firstError = error
+            // A page that shared its time with others before it may just have started late.
+            if (asked == 1) queue.firstOrNull()?.let { failed[it] = error }
         }
         return MalFetchResult(
             items = combined.sortedByDescending { it.likes },
             error = firstError,
             rateLimited = rateLimited,
-            pending = queue + failed,
-            finishedPages = finished
+            pending = queue + failed.keys.filter { it !in queue },
+            finishedPages = finished,
+            failed = failed
         )
     }
 

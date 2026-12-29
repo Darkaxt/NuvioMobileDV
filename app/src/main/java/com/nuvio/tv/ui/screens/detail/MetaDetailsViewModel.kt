@@ -1271,7 +1271,7 @@ class MetaDetailsViewModel @Inject constructor(
             } catch (error: Exception) {
                 Log.w(TAG, "Failed to load more comments for ${meta.id}: ${error.message}")
                 _uiState.update { current ->
-                    if (current.meta?.id != meta.id) current else current.copy(isCommentsLoadingMore = false, commentsPageCount = current.commentsCurrentPage)
+                    if (isCommentsResultStale(current, meta.id, requestProfileId, requestMode, requestEpisode?.id)) current else current.copy(isCommentsLoadingMore = false, commentsPageCount = current.commentsCurrentPage)
                 }
             }
         }
