@@ -12,10 +12,10 @@ import com.nuvio.app.core.network.ServerConfigurationRepository
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.storage.LocalAccountDataCleaner
 import com.nuvio.app.core.storage.PlatformLocalAccountDataCleaner
+import com.nuvio.app.core.ui.CardDepthStyleStorage
 import com.nuvio.app.features.collection.CollectionRepository
 import com.nuvio.app.features.collection.CollectionStorage
 import com.nuvio.app.features.collection.CollectionSyncService
-import com.nuvio.app.features.details.MetaScreenSettingsStorage
 import com.nuvio.app.features.home.HomeCatalogSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSettingsStorage
 import com.nuvio.app.features.home.HomeCatalogSettingsSyncService
@@ -54,7 +54,7 @@ class SignOutDuringPullTest {
     @Test
     fun settingsOfTheOldAccountAreNotSaved() = pullAcrossTheCleanUp(
         rpc = "sync_pull_profile_settings_blob",
-        answer = """[{"profile_id":1,"settings_json":{"features":{"meta_screen_settings_payload":"{\"note\":\"$MARK\"}"}}}]""",
+        answer = """[{"profile_id":1,"settings_json":{"features":{"card_depth_style_settings_payload":"{\"note\":\"$MARK\"}"}}}]""",
         pull = { ProfileSettingsSync.pull(1) },
         find = ::savedFiles,
     )
@@ -197,7 +197,7 @@ class SignOutDuringPullTest {
         AuthStorage.initialize(context)
         ProfileStorage.initialize(context)
         PlatformLocalAccountDataCleaner.initialize(context)
-        MetaScreenSettingsStorage.initialize(context)
+        CardDepthStyleStorage.initialize(context)
         TmdbSettingsStorage.initialize(context)
         ServerStorage.initialize(context)
         CollectionStorage.initialize(context)
@@ -212,7 +212,7 @@ class SignOutDuringPullTest {
     private companion object {
         const val MARK = "mark-of-the-old-account"
         val SETTINGS_FILES = listOf(
-            "nuvio_meta_screen_settings",
+            "nuvio_card_depth_style",
             "nuvio_collections",
             "nuvio_home_catalog_settings",
             "nuvio_profile_cache",
