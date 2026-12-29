@@ -188,6 +188,9 @@ private val NuvioTypeTokens: NuvioTypeScale
         ),
     )
 
+/** What Desktop enlarges every text by; the shared poster labels take it out again. Here it is nothing. */
+internal const val NuvioDesktopFontScale = 1f
+
 private val NuvioRippleConfiguration = RippleConfiguration(
     color = Color.Black,
 )

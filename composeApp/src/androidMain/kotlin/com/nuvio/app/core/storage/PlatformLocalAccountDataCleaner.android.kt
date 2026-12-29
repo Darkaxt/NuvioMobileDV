@@ -27,6 +27,9 @@ internal actual object PlatformLocalAccountDataCleaner {
         "nuvio_mdblist_settings",
         "nuvio_mdblist_auth",
         "nuvio_mdblist_sync",
+        "nuvio_mdblist_scores",
+        "nuvio_mdblist_quota",
+        "nuvio_scores_server",
         "nuvio_auth",
         "nuvio_trakt_auth",
         "nuvio_simkl_auth",
@@ -65,6 +68,7 @@ internal actual object PlatformLocalAccountDataCleaner {
         "nuvio_resume_prompt",
         "playback_title_facts",
         // Their owners clear these too, with what they have in memory.
+        "nuvio_server_title_numbers",
         "nuvio_servers",
         "usenet_indexer_state",
         "usenet_source_stats",

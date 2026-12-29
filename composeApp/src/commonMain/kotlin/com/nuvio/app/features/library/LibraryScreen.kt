@@ -84,6 +84,7 @@ import com.nuvio.app.features.cloud.CloudLibraryUiState
 import com.nuvio.app.features.debrid.DebridSettingsRepository
 import com.nuvio.app.features.home.HomeCatalogSection
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.mdblist.PosterScoresList
 import com.nuvio.app.features.home.components.HomeEmptyStateCard
 import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.home.components.HomePosterCard
@@ -124,7 +125,7 @@ fun LibraryScreen(
     }.collectAsStateWithLifecycle()
     val libraryPosterPattern by remember {
         CustomPosterUrlRepository.ensureLoaded()
-        CustomPosterUrlRepository.pattern
+        CustomPosterUrlRepository.usedPattern
     }.collectAsStateWithLifecycle()
     val libraryPosterScreens by CustomPosterUrlRepository.enabledScreens.collectAsStateWithLifecycle()
     val effectivePosterPattern = remember(libraryPosterPattern, libraryPosterScreens) {
@@ -1270,6 +1271,9 @@ private fun LazyListScope.librarySections(
         items = displaySections,
         key = { section -> "library-horizontal:${section.type}" },
     ) { section ->
+        val scoresAround = remember(section.previewEntries) {
+            PosterScoresList.of(section.previewEntries) { it.item.toMetaPreview() }
+        }
         NuvioShelfSection(
             title = localizedLibrarySectionTitle(section.type, section.displayTitle),
             entries = section.previewEntries,
@@ -1296,6 +1300,7 @@ private fun LazyListScope.librarySections(
             ) {
                 HomePosterCard(
                     item = posterItem,
+                    scoresAround = scoresAround,
                     isWatched = WatchingState.isPosterWatched(
                         watchedKeys = watchedKeys,
                         item = posterItem,

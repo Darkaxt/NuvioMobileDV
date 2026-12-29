@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -134,6 +135,8 @@ fun NuvioPosterCard(
     isInLibrary: Boolean = false,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
+    /** Drawn over the picture and under the badges, for example our own score labels. */
+    pictureOverlay: (@Composable BoxScope.() -> Unit)? = null,
 ) {
     val posterCardStyle = rememberPosterCardStyleUiState()
     val tokens = MaterialTheme.nuvio
@@ -244,6 +247,7 @@ fun NuvioPosterCard(
                 }
             }
 
+            pictureOverlay?.invoke(this)
             NuvioPosterWatchedOverlay(isWatched = isWatched, isInLibrary = isInLibrary)
         }
         if (shouldShowTitleBelow) {

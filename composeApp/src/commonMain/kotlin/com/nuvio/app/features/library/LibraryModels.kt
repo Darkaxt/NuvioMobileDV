@@ -4,6 +4,7 @@ import com.nuvio.app.features.details.MetaDetails
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.tracking.TrackingAttributedItem
+import com.nuvio.app.features.tracking.TrackingExternalIds
 import com.nuvio.app.features.tracking.TrackingListStatus
 import kotlinx.serialization.Serializable
 
@@ -91,7 +92,8 @@ fun MetaDetails.toLibraryItem(savedAtEpochMs: Long): LibraryItem =
         imdbRating = imdbRating,
         genres = genres,
         posterShape = PosterShape.Poster,
-        imdbId = id.takeIf { it.startsWith("tt") },
+        imdbId = id.takeIf { it.startsWith("tt") } ?: externalIds?.imdb,
+        tmdbId = externalIds?.tmdb?.takeIf { it in 1..Int.MAX_VALUE }?.toInt(),
         savedAtEpochMs = savedAtEpochMs,
     )
 
@@ -100,7 +102,7 @@ fun MetaPreview.toLibraryItem(savedAtEpochMs: Long): LibraryItem =
         id = id,
         type = type,
         name = name,
-        poster = poster,
+        poster = rawPosterUrl?.takeIf(String::isNotBlank) ?: poster,
         banner = banner,
         logo = logo,
         description = description,
@@ -108,7 +110,8 @@ fun MetaPreview.toLibraryItem(savedAtEpochMs: Long): LibraryItem =
         imdbRating = imdbRating,
         genres = genres,
         posterShape = posterShape,
-        imdbId = id.takeIf { it.startsWith("tt") },
+        imdbId = id.takeIf { it.startsWith("tt") } ?: externalIds?.imdb,
+        tmdbId = externalIds?.tmdb?.takeIf { it in 1..Int.MAX_VALUE }?.toInt(),
         savedAtEpochMs = savedAtEpochMs,
     )
 
@@ -127,4 +130,5 @@ fun LibraryItem.toMetaPreview(): MetaPreview =
         genres = genres,
         rawPosterUrl = rawPosterUrl,
         landscapePoster = landscapePoster,
+        externalIds = TrackingExternalIds(imdb = imdbId, tmdb = tmdbId?.toLong()).takeIf { it.hasAny },
     )

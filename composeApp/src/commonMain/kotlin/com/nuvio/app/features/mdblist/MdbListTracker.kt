@@ -20,10 +20,12 @@ object MdbListTracker : TrackingAuthProvider {
     private val activeProfile = MutableStateFlow(ProfileRepository.activeProfileId)
     internal val store = MdbListAuthStore(PlatformMdbListAuthPersistence, activeProfile.value)
     private val configuration = MdbListConfiguration(MdbListConfig.CLIENT_ID, AppVersionConfig.VERSION_NAME)
-    private val http = MdbListHttpClient(MdbListNetworkEngine(configuration))
+    internal val quota = MdbListQuota(PlatformMdbListScoresStorage)
+    private val keyHttp = MdbListKeyHttp(quota)
+    private val http = MdbListHttpClient(MdbListQuotaEngine(MdbListNetworkEngine(configuration), quota))
     val auth = MdbListAuthRepository(http, configuration, store)
     internal val api = MdbListApiClient(http, auth, store)
-    internal val ratings = MdbListRatingsClient(api, store)
+    internal val ratings = MdbListRatingsClient(api, store, keyHttp::post)
     val sync = MdbListSyncRepository(PlatformMdbListSyncStorage, store, api, activeProfile, coroutineScope)
     val library = MdbListLibraryService(api, sync, store, activeProfile, coroutineScope)
     private val history = MdbListHistoryService(api, sync)
@@ -83,7 +85,9 @@ object MdbListTracker : TrackingAuthProvider {
         account.stopPolling()
         store.clearAllProfiles()
         PlatformMdbListSyncStorage.clearAll()
+        // The key and server in memory go first, or the posters on the screen would ask with them again.
         MdbListSettingsRepository.onProfileChanged()
+        MdbListScoresRepository.wipe()
         authenticated.value = false
     }
 

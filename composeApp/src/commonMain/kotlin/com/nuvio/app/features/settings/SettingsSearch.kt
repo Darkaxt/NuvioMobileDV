@@ -36,6 +36,7 @@ import com.nuvio.app.core.ui.NuvioTokens
 import com.nuvio.app.core.ui.nuvio
 import com.nuvio.app.features.p2p.P2pSettingsRepository
 import com.nuvio.app.features.player.PlayerSettingsRepository
+import com.nuvio.app.features.rpdb.PosterScoresChoice
 import com.nuvio.app.features.usenet.UsenetRepository
 import com.nuvio.app.isIos
 import com.nuvio.app.supportsPosterNavigationMotion
@@ -935,7 +936,7 @@ internal fun settingsSearchEntries(
     }
 
     listOf(
-        PlaybackSearchRow("rpdb-enable", stringResource(Res.string.settings_rpdb_enable), stringResource(Res.string.settings_rpdb_enable_description), stringResource(Res.string.settings_rpdb_section_title)),
+        PlaybackSearchRow("poster-scores", stringResource(Res.string.settings_rpdb_section_title), PosterScoresChoice.entries.map { it.title() }.joinToString(), stringResource(Res.string.settings_rpdb_section_title)),
         PlaybackSearchRow("rpdb-api-key", stringResource(Res.string.settings_rpdb_api_key_title), stringResource(Res.string.settings_rpdb_api_key_description, "t0-free-rpdb"), stringResource(Res.string.settings_rpdb_section_api_key)),
     ).forEach { row ->
         addRow(
@@ -952,6 +953,7 @@ internal fun settingsSearchEntries(
         PlaybackSearchRow("mdb-enable", stringResource(Res.string.settings_mdb_enable_ratings), stringResource(Res.string.settings_mdb_enable_ratings_description), stringResource(Res.string.settings_mdb_section_title)),
         PlaybackSearchRow("mdb-show-on-hero", stringResource(Res.string.settings_mdb_show_on_hero), stringResource(Res.string.settings_mdb_show_on_hero_description), stringResource(Res.string.settings_mdb_section_title)),
         PlaybackSearchRow("mdb-api-key", stringResource(Res.string.settings_mdb_api_key_title), stringResource(Res.string.settings_mdb_api_key_description), stringResource(Res.string.settings_mdb_section_api_key)),
+        PlaybackSearchRow("mdb-scores-server", stringResource(Res.string.settings_scores_server_title), stringResource(Res.string.settings_scores_server_description), stringResource(Res.string.settings_scores_server_title)),
         PlaybackSearchRow("mdb-imdb", stringResource(Res.string.source_imdb), "", stringResource(Res.string.settings_mdb_section_rating_providers)),
         PlaybackSearchRow("mdb-tmdb", stringResource(Res.string.source_tmdb), "", stringResource(Res.string.settings_mdb_section_rating_providers)),
         PlaybackSearchRow("mdb-tomatoes", stringResource(Res.string.source_rotten_tomatoes), "", stringResource(Res.string.settings_mdb_section_rating_providers)),
