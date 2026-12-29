@@ -73,15 +73,17 @@ class SignOutDuringPullTest {
     )
 
     @Test
-    fun mediaServersOfTheOldAccountAreNotSaved() = pullAcrossTheCleanUp(
-        rpc = "sync_pull_media_servers",
-        answer = """[{"servers_json":[{"id":"s","provider_id":"jellyfin","name":"$MARK","address":"http://127.0.0.1:1",
+    fun mediaServersOfTheOldAccountAreNotSaved() = TestAndroidKeyStore.during {
+        pullAcrossTheCleanUp(
+            rpc = "sync_pull_media_servers",
+            answer = """[{"servers_json":[{"id":"s","provider_id":"jellyfin","name":"$MARK","address":"http://127.0.0.1:1",
             "remote_server_id":"r","remote_user_id":"u","user_name":"n","token":"made-up"}]}]""",
-        pull = { MediaServerSync.syncFromRemote(1) },
-        // A screen that shows the servers reads them again right after the clean-up.
-        afterCleanUp = ServerRepository::ensureLoaded,
-        find = { savedFiles() + ServerRepository.uiState.value.connections.map { it.name }.filter { it == MARK } },
-    )
+            pull = { MediaServerSync.syncFromRemote(1) },
+            // A screen that shows the servers reads them again right after the clean-up.
+            afterCleanUp = ServerRepository::ensureLoaded,
+            find = { savedFiles() + ServerRepository.uiState.value.connections.map { it.name }.filter { it == MARK } },
+        )
+    }
 
     @Test
     fun collectionsOfTheOldAccountAreNotSaved() = pullAcrossTheCleanUp(
