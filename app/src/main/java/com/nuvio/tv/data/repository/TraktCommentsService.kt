@@ -105,7 +105,7 @@ class TraktCommentsService @Inject constructor(
                 val cached = cache[cacheKey]
                 if (
                     cached != null &&
-                    System.currentTimeMillis() - cached.updatedAtMs <= COMMENTS_CACHE_TTL_MS &&
+                    System.currentTimeMillis() - cached.updatedAtMs in 0..COMMENTS_CACHE_TTL_MS &&
                     cached.pages.containsKey(page)
                 ) {
                     return TraktCommentsPage(
@@ -301,7 +301,7 @@ class TraktCommentsService @Inject constructor(
             }
         }
         val cached = cacheMutex.withLock { cache[cacheKey] } ?: return null
-        if (System.currentTimeMillis() - cached.updatedAtMs > COMMENTS_CACHE_TTL_MS) return null
+        if (System.currentTimeMillis() - cached.updatedAtMs !in 0..COMMENTS_CACHE_TTL_MS) return null
         return cached.pages[page]?.let { TraktCommentsPage(it, page, cached.pageCount, cached.itemCount) }
     }
 

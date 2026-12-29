@@ -43,7 +43,8 @@ internal class AnimeCommentsRepositoryCore(
 ) {
     private val stateMutex = Mutex()
     private val cache = CommentsPageCache { nowMs() }
-    private val rateLimitUntilMs = mutableMapOf<CommentSource, Long>()
+    /** When a source refused, and for how long it is left alone. */
+    private val rateLimits = mutableMapOf<CommentSource, Pair<Long, Long>>()
 
     internal suspend fun cachedTitleCount(): Int = stateMutex.withLock { cache.titleCount }
 
@@ -138,7 +139,7 @@ internal class AnimeCommentsRepositoryCore(
     suspend fun clearCache() {
         stateMutex.withLock {
             cache.clear()
-            rateLimitUntilMs.clear()
+            rateLimits.clear()
         }
     }
 
@@ -362,10 +363,11 @@ internal class AnimeCommentsRepositoryCore(
     }
 
     private suspend fun checkRateLimitCooldown(source: CommentSource): RateLimitedException? {
-        val until = stateMutex.withLock { rateLimitUntilMs[source] } ?: return null
-        val remainingMs = until - nowMs()
-        if (remainingMs <= 0L) {
-            stateMutex.withLock { rateLimitUntilMs.remove(source) }
+        val (refusedAtMs, cooldownMs) = stateMutex.withLock { rateLimits[source] } ?: return null
+        val remainingMs = refusedAtMs + cooldownMs - nowMs()
+        // More than the whole pause is left when the clock was set back.
+        if (remainingMs !in 1..cooldownMs) {
+            stateMutex.withLock { rateLimits.remove(source) }
             return null
         }
         val remainingSec = (remainingMs + 999L) / 1000L
@@ -378,7 +380,7 @@ internal class AnimeCommentsRepositoryCore(
     private suspend fun recordRateLimit(source: CommentSource, retryAfterSeconds: Long?) {
         val cooldownMs = (retryAfterSeconds?.takeIf { it > 0 }?.times(1000L)) ?: DEFAULT_RATE_LIMIT_COOLDOWN_MS
         stateMutex.withLock {
-            rateLimitUntilMs[source] = nowMs() + cooldownMs
+            rateLimits[source] = nowMs() to cooldownMs
         }
     }
 }
