@@ -155,7 +155,8 @@ import com.nuvio.app.features.tmdb.TmdbSettingsRepository
 import com.nuvio.app.features.tmdb.TmdbService
 import com.nuvio.app.features.trakt.TraktAuthRepository
 import com.nuvio.app.features.trakt.TraktCommentReview
-import com.nuvio.app.features.trakt.TraktCommentsRepository
+import com.nuvio.app.features.comments.AnimeIdResolver
+import com.nuvio.app.features.comments.CommentsRepository
 import com.nuvio.app.features.trakt.TraktCommentsSettings
 import com.nuvio.app.features.trakt.TraktConnectionMode
 import com.nuvio.app.features.simkl.SimklSyncRepository
@@ -282,13 +283,13 @@ fun MetaDetailsScreen(
         TraktCommentsSettings.ensureLoaded()
         TraktCommentsSettings.enabled
     }.collectAsStateWithLifecycle()
-    var comments by remember(type, id) { mutableStateOf<List<TraktCommentReview>>(emptyList()) }
-    var commentsCurrentPage by remember(type, id) { mutableIntStateOf(0) }
-    var commentsPageCount by remember(type, id) { mutableIntStateOf(0) }
-    var isCommentsLoading by remember(type, id) { mutableStateOf(false) }
-    var isCommentsLoadingMore by remember(type, id) { mutableStateOf(false) }
-    var commentsError by remember(type, id) { mutableStateOf<String?>(null) }
-    var selectedComment by remember(type, id) { mutableStateOf<TraktCommentReview?>(null) }
+    var comments by remember(type, id, shuffleProfileId) { mutableStateOf<List<TraktCommentReview>>(emptyList()) }
+    var commentsCurrentPage by remember(type, id, shuffleProfileId) { mutableIntStateOf(0) }
+    var commentsPageCount by remember(type, id, shuffleProfileId) { mutableIntStateOf(0) }
+    var isCommentsLoading by remember(type, id, shuffleProfileId) { mutableStateOf(false) }
+    var isCommentsLoadingMore by remember(type, id, shuffleProfileId) { mutableStateOf(false) }
+    var commentsError by remember(type, id, shuffleProfileId) { mutableStateOf<String?>(null) }
+    var selectedComment by remember(type, id, shuffleProfileId) { mutableStateOf<TraktCommentReview?>(null) }
     val detailsScope = rememberCoroutineScope()
     var showLibraryListPicker by remember(type, id) { mutableStateOf(false) }
     var pickerTabs by remember(type, id) { mutableStateOf<List<TrackingLibraryTab>>(emptyList()) }
@@ -359,9 +360,12 @@ fun MetaDetailsScreen(
     }
 
     val shouldShowComments = commentsEnabled &&
-        traktAuthUiState.mode == TraktConnectionMode.CONNECTED &&
         displayedMeta != null &&
-        (displayedMeta.type.equals("movie", ignoreCase = true) || displayedMeta.type.isEpisodicType(includeAnime = false))
+        (
+            (traktAuthUiState.mode == TraktConnectionMode.CONNECTED &&
+                (displayedMeta.type.equals("movie", ignoreCase = true) || displayedMeta.type.isEpisodicType(includeAnime = true))) ||
+                AnimeIdResolver.isAnimeCandidate(displayedMeta)
+            )
 
     LaunchedEffect(displayedMeta?.id) {
         deferredMetaWorkAllowed = false
@@ -371,7 +375,7 @@ fun MetaDetailsScreen(
         }
     }
 
-    LaunchedEffect(displayedMeta?.id, shouldShowComments, deferredMetaWorkAllowed) {
+    LaunchedEffect(displayedMeta?.id, shouldShowComments, deferredMetaWorkAllowed, shuffleProfileId) {
         if (displayedMeta == null || !shouldShowComments) {
             comments = emptyList()
             commentsCurrentPage = 0
@@ -380,14 +384,19 @@ fun MetaDetailsScreen(
             return@LaunchedEffect
         }
         if (!deferredMetaWorkAllowed) return@LaunchedEffect
+        val pid = shuffleProfileId
         isCommentsLoading = true
         commentsError = null
         try {
-            val result = TraktCommentsRepository.getCommentsPage(displayedMeta, page = 1)
+            val result = CommentsRepository.getCommentsPage(displayedMeta, page = 1, profileId = pid)
+            if (ProfileRepository.activeProfileId != pid) return@LaunchedEffect
             comments = result.items
             commentsCurrentPage = result.currentPage
             commentsPageCount = result.pageCount
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            if (ProfileRepository.activeProfileId != pid) return@LaunchedEffect
             commentsError = e.message ?: getString(Res.string.details_comments_load_failed)
         }
         isCommentsLoading = false
@@ -1379,32 +1388,38 @@ fun MetaDetailsScreen(
                                         episodeListCurrentSeason = currentEpisodeListSeason,
                                         onEpisodeListSeasonSelect = { selectedEpisodeListSeason = it },
                                         onRetryComments = {
+                                            val pid = shuffleProfileId
                                             detailsScope.launch {
                                                 isCommentsLoading = true
                                                 commentsError = null
                                                 try {
-                                                    val result = TraktCommentsRepository.getCommentsPage(meta, page = 1, forceRefresh = true)
+                                                    val result = CommentsRepository.getCommentsPage(meta, page = 1, forceRefresh = true, profileId = pid)
+                                                    if (ProfileRepository.activeProfileId != pid) return@launch
                                                     comments = result.items
                                                     commentsCurrentPage = result.currentPage
                                                     commentsPageCount = result.pageCount
                                                 } catch (e: Exception) {
+                                                    if (ProfileRepository.activeProfileId != pid) return@launch
                                                     commentsError = e.message ?: getString(Res.string.details_comments_load_failed)
                                                 }
                                                 isCommentsLoading = false
                                             }
                                         },
                                         onLoadMoreComments = {
+                                            val pid = shuffleProfileId
                                             detailsScope.launch {
                                                 isCommentsLoadingMore = true
                                                 try {
                                                     val nextPage = commentsCurrentPage + 1
-                                                    val result = TraktCommentsRepository.getCommentsPage(meta, page = nextPage)
-                                                    val existingIds = comments.map { it.id }.toSet()
-                                                    val newComments = result.items.filter { it.id !in existingIds }
+                                                    val result = CommentsRepository.getCommentsPage(meta, page = nextPage, profileId = pid)
+                                                    if (ProfileRepository.activeProfileId != pid) return@launch
+                                                    val existingIds = comments.map { it.uniqueKey }.toSet()
+                                                    val newComments = result.items.filter { it.uniqueKey !in existingIds }
                                                     comments = comments + newComments
                                                     commentsCurrentPage = result.currentPage
                                                     commentsPageCount = result.pageCount
                                                 } catch (_: Exception) {
+                                                    if (ProfileRepository.activeProfileId != pid) return@launch
                                                     // The row asks again while more pages are left, so stop here.
                                                     commentsPageCount = commentsCurrentPage
                                                 }
@@ -1720,7 +1735,7 @@ fun MetaDetailsScreen(
                         )
 
                         selectedComment?.let { comment ->
-                            val commentIndex = comments.indexOfFirst { it.id == comment.id }.coerceAtLeast(0)
+                            val commentIndex = comments.indexOfFirst { it.uniqueKey == comment.uniqueKey }.coerceAtLeast(0)
                             CommentDetailSheet(
                                 comment = comment,
                                 currentIndex = commentIndex,
@@ -1742,17 +1757,20 @@ fun MetaDetailsScreen(
                                         commentsCurrentPage < commentsPageCount &&
                                         !isCommentsLoadingMore
                                     ) {
+                                        val pid = shuffleProfileId
                                         detailsScope.launch {
                                             isCommentsLoadingMore = true
                                             try {
                                                 val nextPage = commentsCurrentPage + 1
-                                                val result = TraktCommentsRepository.getCommentsPage(meta, page = nextPage)
-                                                val existingIds = comments.map { it.id }.toSet()
-                                                val newComments = result.items.filter { it.id !in existingIds }
+                                                val result = CommentsRepository.getCommentsPage(meta, page = nextPage, profileId = pid)
+                                                if (ProfileRepository.activeProfileId != pid) return@launch
+                                                val existingIds = comments.map { it.uniqueKey }.toSet()
+                                                val newComments = result.items.filter { it.uniqueKey !in existingIds }
                                                 comments = comments + newComments
                                                 commentsCurrentPage = result.currentPage
                                                 commentsPageCount = result.pageCount
                                             } catch (_: Exception) {
+                                                if (ProfileRepository.activeProfileId != pid) return@launch
                                                 commentsPageCount = commentsCurrentPage
                                             }
                                             isCommentsLoadingMore = false

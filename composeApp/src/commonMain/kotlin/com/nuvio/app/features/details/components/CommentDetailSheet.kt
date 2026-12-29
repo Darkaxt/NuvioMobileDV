@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.nuvio.app.core.ui.NuvioModalBottomSheet
 import com.nuvio.app.core.ui.nuvio
+import com.nuvio.app.features.trakt.CommentSource
 import com.nuvio.app.features.trakt.TraktCommentReview
 import nuvio.composeapp.generated.resources.*
 import org.jetbrains.compose.resources.stringResource
@@ -56,12 +57,12 @@ fun CommentDetailSheet(
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val scrollState = rememberScrollState()
-    val isSpoilerRevealed = rememberSaveable(comment.id) {
+    val isSpoilerRevealed = rememberSaveable(comment.uniqueKey) {
         mutableStateOf(!comment.hasSpoilerContent)
     }
     val isSpoilerHidden = comment.hasSpoilerContent && !isSpoilerRevealed.value
 
-    LaunchedEffect(comment.id) {
+    LaunchedEffect(comment.uniqueKey) {
         scrollState.scrollTo(0)
     }
 
@@ -157,9 +158,29 @@ fun CommentDetailSheet(
                 }
             }
 
-            if (comment.review) {
+            if (comment.review || comment.source != CommentSource.TRAKT) {
                 Spacer(modifier = Modifier.height(12.dp))
-                CommentDetailChip(text = stringResource(Res.string.detail_comments_badge_review))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (comment.review) {
+                        CommentDetailChip(text = stringResource(Res.string.detail_comments_badge_review))
+                    }
+                    if (comment.source != CommentSource.TRAKT) {
+                        val sourceText = listOfNotNull(
+                            comment.source.displayName,
+                            comment.seasonLabel?.takeIf { it.isNotBlank() },
+                        ).joinToString(" · ")
+                        Text(
+                            text = sourceText,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
 
             Spacer(modifier = Modifier.height(16.dp))
