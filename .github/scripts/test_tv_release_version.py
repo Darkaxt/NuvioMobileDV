@@ -70,6 +70,11 @@ class TvReleaseVersionTest(unittest.TestCase):
         self.assertLess(bridge, WORKFLOW.index('gh release create'))
         self.assertIn('--title "NuvioDV TV $VERSION" --latest=false', WORKFLOW)
 
+    def test_gradle_asks_the_maven_central_mirror_first(self):
+        # Maven Central sometimes refuses GitHub's runners.
+        self.assertEqual(WORKFLOW.count('./gradlew '), WORKFLOW.count('--init-script .github/maven-mirror.init.gradle'))
+        self.assertEqual(WORKFLOW.count(':app:testFullReleaseUnitTest'), WORKFLOW.count('-Drobolectric.dependency.repo.url='))
+
 
 if __name__ == '__main__':
     unittest.main()
