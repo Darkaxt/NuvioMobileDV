@@ -16,6 +16,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 /** Every review page of every season is reached once, and Trakt's refusals and failures count like the others'. */
 class AnimeReviewsPagingTest {
@@ -23,12 +25,14 @@ class AnimeReviewsPagingTest {
     private val traktHeaders = TraktCommentsRepository.authorizedHeaders
     private val traktRequest = TraktCommentsRepository.request
     private val traktMessage = TraktCommentsRepository.failureMessage
+    private val traktClock = TraktCommentsRepository.nowMs
 
     @AfterTest
     fun restoreTrakt() {
         TraktCommentsRepository.authorizedHeaders = traktHeaders
         TraktCommentsRepository.request = traktRequest
         TraktCommentsRepository.failureMessage = traktMessage
+        TraktCommentsRepository.nowMs = traktClock
         TraktCommentsRepository.clearCache()
     }
 
@@ -58,7 +62,7 @@ class AnimeReviewsPagingTest {
     ) = CommentsRepositoryImpl(
         isTraktConnected = { false },
         activeProfileId = { 1 },
-        resolveAnimeIds = { ResolvedAnimeIds((1..seasons).map { ArmEntry(myanimelist = it, tmdbSeason = it) }) },
+        resolveAnimeIds = { _, _ -> ResolvedAnimeIds((1..seasons).map { AnimeEntry(myanimelist = it, tmdbSeason = it) }) },
         fetchAniList = { _, _ -> SourceReviewsPage(emptyList()) },
         fetchMyAnimeList = { pending, labels, timeout ->
             val batch = mutableListOf<MalPage>().also { batches += it }
@@ -132,7 +136,7 @@ class AnimeReviewsPagingTest {
         val repo = CommentsRepositoryImpl(
             isTraktConnected = { false },
             activeProfileId = { 1 },
-            resolveAnimeIds = { ResolvedAnimeIds(listOf(ArmEntry(anilist = 10, myanimelist = 20))) },
+            resolveAnimeIds = { _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10, myanimelist = 20))) },
             fetchAniList = { _, page ->
                 SourceReviewsPage(List(if (page == 1) 5 else 1) { review(page * 10L + it) }, hasNextPage = page == 1)
             },
@@ -162,7 +166,7 @@ class AnimeReviewsPagingTest {
         val repo = CommentsRepositoryImpl(
             isTraktConnected = { false },
             activeProfileId = { 1 },
-            resolveAnimeIds = { ResolvedAnimeIds((1..30).map { ArmEntry(anilist = it) }) },
+            resolveAnimeIds = { _, _ -> ResolvedAnimeIds((1..30).map { AnimeEntry(anilist = it) }) },
             fetchAniList = { ids, page ->
                 assertTrue(ids.isMultiSeason)
                 asked += ids.anilistIds to page
@@ -195,7 +199,7 @@ class AnimeReviewsPagingTest {
 
     @Test
     fun traktRefusalStopsQuestionsForEveryTitleUntilItsTimeIsOver() = runTest {
-        var now = 0L
+        val clock = TestTimeSource()
         val urls = mutableListOf<String>()
         TraktCommentsRepository.authorizedHeaders = { emptyMap() }
         TraktCommentsRepository.failureMessage = { "HTTP $it" }
@@ -206,18 +210,45 @@ class AnimeReviewsPagingTest {
         val repo = CommentsRepositoryImpl(
             isTraktConnected = { true },
             activeProfileId = { 1 },
-            resolveAnimeIds = { ResolvedAnimeIds(emptyList()) },
-            nowMs = { now },
+            resolveAnimeIds = { _, _ -> ResolvedAnimeIds(emptyList()) },
+            clock = clock,
         )
         val refusal = assertFailsWith<RateLimitedException> { repo.getCommentsPage(meta("tt0133093", "movie")) }
         assertEquals(120L, refusal.retryAfterSeconds)
-        now = 100_000L
+        clock += 100.seconds
         assertFailsWith<RateLimitedException> { repo.getCommentsPage(meta("tt0133094", "movie")) }
         assertFailsWith<RateLimitedException> { repo.getCommentsPage(meta("tt2560140", "anime")) }
         assertEquals(1, urls.size)
-        now = 121_000L
+        clock += 20.seconds
         assertTrue(repo.getCommentsPage(meta("tt0133094", "movie")).items.isEmpty())
         assertEquals(2, urls.size)
+    }
+
+    @Test
+    fun traktPagesOfOneTitleExpireTogether() = runTest {
+        var now = 100 * 60_000L
+        val asked = mutableListOf<Int>()
+        TraktCommentsRepository.nowMs = { now }
+        TraktCommentsRepository.authorizedHeaders = { emptyMap() }
+        TraktCommentsRepository.request = { url, _ ->
+            asked += url.substringAfter("?page=").substringBefore('&').toInt()
+            response(200, "[]")
+        }
+        suspend fun load(vararg pages: Int): List<Int> {
+            asked.clear()
+            pages.forEach { TraktCommentsRepository.getCommentsPage(meta("tt0133093", "movie"), page = it) }
+            return asked.toList()
+        }
+        assertEquals(listOf(1, 2), load(1, 2))
+        now += 9 * 60_000L
+        assertEquals(emptyList<Int>(), load(1, 2))
+        // Page 3 does not make the first two younger.
+        assertEquals(listOf(3), load(3))
+        now += 60_000L + 1
+        assertEquals(listOf(1, 2), load(1, 2))
+        // The same when the clock is set back.
+        now -= 60 * 60_000L
+        assertEquals(listOf(1, 2), load(1, 2))
     }
 
     @Test
@@ -245,7 +276,7 @@ class AnimeReviewsPagingTest {
         val repo = CommentsRepositoryImpl(
             isTraktConnected = { true },
             activeProfileId = { 1 },
-            resolveAnimeIds = { ResolvedAnimeIds(listOf(ArmEntry(anilist = 10))) },
+            resolveAnimeIds = { _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
             fetchAniList = { _, _ -> SourceReviewsPage(listOf(review(1))) },
         )
         assertEquals(listOf(1L), repo.getCommentsPage(meta("tt2560140")).items.map { it.id })

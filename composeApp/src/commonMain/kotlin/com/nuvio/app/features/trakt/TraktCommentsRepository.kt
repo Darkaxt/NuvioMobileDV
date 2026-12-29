@@ -6,6 +6,7 @@ import com.nuvio.app.features.addons.httpRequestRaw
 import com.nuvio.app.features.comments.RateLimitedException
 import com.nuvio.app.features.comments.parseRetryAfterSeconds
 import com.nuvio.app.features.details.MetaDetails
+import com.nuvio.app.features.servers.ServerItemRef
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -39,8 +40,12 @@ object TraktCommentsRepository {
         val pages: Map<Int, List<TraktCommentReview>>,
         val pageCount: Int,
         val itemCount: Int,
+        /** When its first page was fetched: all pages end together, as each begins where the one before ended. */
         val updatedAtMs: Long,
     )
+
+    /** An age below 0 means that the clock was set back, and that nobody knows how old it is. */
+    private fun TimedCache.isFresh(): Boolean = nowMs() - updatedAtMs in 0..COMMENTS_CACHE_TTL_MS
 
     private val loginScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -55,6 +60,8 @@ object TraktCommentsRepository {
     internal var failureMessage: suspend (Int) -> String = { status ->
         getString(Res.string.details_comments_trakt_load_failed_with_code, status)
     }
+
+    internal var nowMs: () -> Long = { TraktPlatformClock.nowEpochMs() }
 
     private val cacheMutex = Mutex()
     private val cache = mutableMapOf<String, TimedCache>()
@@ -77,7 +84,7 @@ object TraktCommentsRepository {
                 val cached = cache[cacheKey]
                 if (
                     cached != null &&
-                    currentTimeMillis() - cached.updatedAtMs <= COMMENTS_CACHE_TTL_MS &&
+                    cached.isFresh() &&
                     cached.pages.containsKey(page)
                 ) {
                     return TraktCommentsPage(
@@ -120,15 +127,16 @@ object TraktCommentsRepository {
         val selected = filterDisplayableComments(dtos).map(::toReviewModel)
 
         cacheMutex.withLock {
-            val cached = cache[cacheKey]
+            val now = nowMs()
+            // Pages after this one may no longer follow it, and expired ones must not count as new.
+            cache.keys.filterNot { cache.getValue(it).isFresh() }.forEach(cache::remove)
+            val kept = cache[cacheKey]
             cache[cacheKey] = TimedCache(
-                pages = (cached?.pages.orEmpty()) + (page to selected),
+                pages = kept?.pages.orEmpty().filterKeys { it < page } + (page to selected),
                 pageCount = pageCount,
                 itemCount = itemCount,
-                updatedAtMs = currentTimeMillis(),
+                updatedAtMs = kept?.updatedAtMs ?: now,
             )
-            val oldest = currentTimeMillis() - COMMENTS_CACHE_TTL_MS
-            cache.keys.filter { cache.getValue(it).updatedAtMs < oldest }.forEach(cache::remove)
             while (cache.size > COMMENTS_CACHE_MAX_TITLES) cache.remove(cache.keys.first())
         }
 
@@ -155,7 +163,7 @@ object TraktCommentsRepository {
         val type = resolveCommentsType(meta) ?: return null
         val pathId = resolveDirectPathId(meta) ?: return null
         val cached = cacheMutex.withLock { cache["${type.apiValue}|$pathId"] } ?: return null
-        if (currentTimeMillis() - cached.updatedAtMs > COMMENTS_CACHE_TTL_MS) return null
+        if (!cached.isFresh()) return null
         return cached.pages[page]?.let { TraktCommentsPage(it, page, cached.pageCount, cached.itemCount) }
     }
 
@@ -183,32 +191,30 @@ object TraktCommentsRepository {
     }
 
     internal fun resolveDirectPathId(meta: MetaDetails): String? {
-        val id = meta.id.trim()
+        // A media server's own id names nothing outside it, whatever it looks like.
+        val id = meta.id.trim().takeUnless { ServerItemRef.isServerId(it) }.orEmpty()
         if (id.startsWith("tt") && id.length >= 7) return id
         val parts = id.split(":")
         for (part in parts) {
             val trimmed = part.trim()
             if (trimmed.startsWith("tt") && trimmed.length >= 7) return trimmed
         }
-        val imdb = meta.imdbId?.trim()
-        if (!imdb.isNullOrBlank() && imdb.startsWith("tt") && imdb.length >= 7) return imdb
-        return null
+        return listOfNotNull(meta.imdbId, meta.externalIds?.imdb).map(String::trim)
+            .firstOrNull { it.startsWith("tt") && it.length >= 7 }
     }
 
     internal fun resolveTmdbCandidate(meta: MetaDetails): Int? {
         val id = meta.id.trim()
-        if (id.isEmpty()) return null
         val parts = id.split(":")
-        if (parts.size == 1) {
-            return if (id.all { it.isDigit() }) id.toIntOrNull() else null
-        }
-        if (parts[0].trim().equals("tmdb", ignoreCase = true)) {
+        if (parts.size > 1 && parts[0].trim().equals("tmdb", ignoreCase = true)) {
             val candidate = parts[1].trim()
             if (candidate.isNotEmpty() && candidate.all { it.isDigit() }) {
                 return candidate.toIntOrNull()
             }
         }
-        return null
+        // A number that is known to be TMDB's counts before one that names no service.
+        meta.externalIds?.tmdb?.takeIf { it in 1..Int.MAX_VALUE }?.let { return it.toInt() }
+        return if (parts.size == 1 && id.isNotEmpty() && id.all { it.isDigit() }) id.toIntOrNull() else null
     }
 
     private suspend fun resolveViaTraktSearch(
@@ -290,5 +296,3 @@ private fun toReviewModel(dto: TraktCommentDto): TraktCommentReview {
         updatedAt = dto.updatedAt,
     )
 }
-
-private fun currentTimeMillis(): Long = TraktPlatformClock.nowEpochMs()

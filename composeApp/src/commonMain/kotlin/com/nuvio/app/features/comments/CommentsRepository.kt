@@ -18,9 +18,12 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withTimeout
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val SOURCE_TIMEOUT_MS = 8_000L
-internal const val DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60_000L
+internal val DEFAULT_RATE_LIMIT_COOLDOWN = 60.seconds
 private const val MAL_FALLBACK_THRESHOLD = 5
 
 // One hanging page can be that season's fault. After the second the service itself hangs.
@@ -37,9 +40,7 @@ internal class CommentsRepositoryImpl(
         TraktCommentsRepository.getCommentsPage(meta, page = page, forceRefresh = force)
     },
     private val cachedTrakt: suspend (MetaDetails, Int) -> TraktCommentsPage? = TraktCommentsRepository::cachedPage,
-    private val resolveAnimeIds: suspend (MetaDetails) -> ResolvedAnimeIds = { meta ->
-        AnimeIdResolver.resolve(meta)
-    },
+    private val resolveAnimeIds: suspend (MetaDetails, Boolean) -> ResolvedAnimeIds = AnimeIdResolver::resolve,
     private val fetchAniList: suspend (ResolvedAnimeIds, Int) -> SourceReviewsPage = { ids, page ->
         AniListReviewsSource.fetchReviewsPage(
             anilistIds = ids.anilistIds,
@@ -52,13 +53,16 @@ internal class CommentsRepositoryImpl(
         MyAnimeListReviewsSource.fetchReviews(pending, seasonLabels = labels, timeoutMs = timeout)
     },
     private val nowMs: () -> Long = { TraktPlatformClock.nowEpochMs() },
+    /** For the pauses after a refusal: a change of the device's clock neither ends nor prolongs them. */
+    private val clock: TimeSource = TimeSource.Monotonic,
     private val sourceTimeoutMs: Long = SOURCE_TIMEOUT_MS,
 ) {
     private val log = Logger.withTag("CommentsRepository")
 
     private val stateMutex = Mutex()
     private val cache = CommentsPageCache { nowMs() }
-    private val rateLimitUntilMs = mutableMapOf<CommentSource, Long>()
+    /** Until when a source that refused is left alone. */
+    private val rateLimits = mutableMapOf<CommentSource, TimeMark>()
 
     suspend fun getCommentsPage(
         meta: MetaDetails,
@@ -129,7 +133,7 @@ internal class CommentsRepositoryImpl(
     suspend fun clearCache() {
         stateMutex.withLock {
             cache.clear()
-            rateLimitUntilMs.clear()
+            rateLimits.clear()
         }
     }
 
@@ -152,16 +156,16 @@ internal class CommentsRepositoryImpl(
         malFailures: MutableMap<MalPage, Throwable>,
     ): CombinedOutcome = coroutineScope {
         val hasDirectTraktId = TraktCommentsRepository.resolveDirectPathId(meta) != null ||
-            AnimeIdResolver.knownIds(meta).tmdb != null
+            (AnimeIdResolver.knownIds(meta).tmdb != null && TraktCommentsRepository.resolveTmdbCandidate(meta) != null)
         val traktPageToAsk = cursors.traktNextPage
         val aniListToAsk = cursors.aniListNext
         // The title's own AniList or MyAnimeList number needs no lookup.
         val directIds = AnimeIdResolver.directIds(meta)
 
-        val lookupDeferred = async { cursors.ids?.let { Lookup(it) } ?: lookUp(meta, directIds) }
+        val lookupDeferred = async { cursors.ids?.let { Lookup(it) } ?: lookUp(meta, directIds, isRetry = forceRefresh) }
         val traktDeferred = traktPageToAsk?.let { page ->
             async {
-                // If title only had an anime id, use ARM's matching IMDb id for Trakt (never a TMDB season link).
+                // If title only had an anime id, use the list's matching IMDb id for Trakt.
                 val target = if (hasDirectTraktId) meta else metaForTrakt(meta, lookupDeferred.await().ids)
                 target?.let { runSource(CommentSource.TRAKT) { fetchTrakt(it, page, forceRefresh) } }
             }
@@ -245,17 +249,17 @@ internal class CommentsRepositoryImpl(
         if (directIds.anilistIds.isNotEmpty()) directIds else lookedUp
 
     /** On a failure or timeout the title's own number is left, and the error says that the rest is missing. */
-    private suspend fun lookUp(meta: MetaDetails, directIds: ResolvedAnimeIds): Lookup =
+    private suspend fun lookUp(meta: MetaDetails, directIds: ResolvedAnimeIds, isRetry: Boolean): Lookup =
         try {
-            val ids = withTimeout(sourceTimeoutMs) { resolveAnimeIds(meta) }
+            val ids = withTimeout(sourceTimeoutMs) { resolveAnimeIds(meta, isRetry) }
             Lookup(ids, ids.lookupError)
         } catch (e: TimeoutCancellationException) {
-            log.w { "ARM lookup timed out after ${sourceTimeoutMs}ms" }
-            Lookup(directIds, IllegalStateException("ARM timed out", e))
+            log.w { "Anime list timed out after ${sourceTimeoutMs}ms" }
+            Lookup(directIds, IllegalStateException("The anime list timed out", e))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            log.w(e) { "ARM lookup failed" }
+            log.w(e) { "Anime list lookup failed" }
             Lookup(directIds, e)
         }
 
@@ -276,7 +280,7 @@ internal class CommentsRepositoryImpl(
                 }
             }
         } catch (e: TimeoutCancellationException) {
-            log.w { "ARM/AniList comments timed out after ${sourceTimeoutMs}ms" }
+            log.w { "Anime list and AniList timed out after ${sourceTimeoutMs}ms" }
             SourceOutcome(error = IllegalStateException("AniList timed out", e))
         }
 
@@ -347,13 +351,13 @@ internal class CommentsRepositoryImpl(
     }
 
     private suspend fun checkRateLimitCooldown(source: CommentSource): RateLimitedException? {
-        val until = stateMutex.withLock { rateLimitUntilMs[source] } ?: return null
-        val remainingMs = until - nowMs()
-        if (remainingMs <= 0L) {
-            stateMutex.withLock { rateLimitUntilMs.remove(source) }
+        val end = stateMutex.withLock { rateLimits[source] } ?: return null
+        val remaining = -end.elapsedNow()
+        if (!remaining.isPositive()) {
+            stateMutex.withLock { rateLimits.remove(source) }
             return null
         }
-        val remainingSec = (remainingMs + 999L) / 1000L
+        val remainingSec = remaining.inWholeSeconds.let { if (remaining > it.seconds) it + 1 else it }
         return RateLimitedException(
             "${source.displayName} rate limit active (${remainingSec}s remaining)",
             retryAfterSeconds = remainingSec,
@@ -361,9 +365,9 @@ internal class CommentsRepositoryImpl(
     }
 
     private suspend fun recordRateLimit(source: CommentSource, retryAfterSeconds: Long?) {
-        val cooldownMs = (retryAfterSeconds?.takeIf { it > 0 }?.times(1000L)) ?: DEFAULT_RATE_LIMIT_COOLDOWN_MS
+        val cooldown = retryAfterSeconds?.takeIf { it > 0 }?.seconds ?: DEFAULT_RATE_LIMIT_COOLDOWN
         stateMutex.withLock {
-            rateLimitUntilMs[source] = nowMs() + cooldownMs
+            rateLimits[source] = clock.markNow() + cooldown
         }
     }
 }
