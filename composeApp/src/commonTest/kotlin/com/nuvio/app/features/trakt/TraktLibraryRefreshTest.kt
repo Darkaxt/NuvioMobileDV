@@ -36,7 +36,6 @@ class TraktLibraryRefreshTest {
     }
 
     private val defaultHttp = TraktLibraryRepository.http
-    private val defaultHeaders = TraktLibraryRepository.headers
     private val defaultIsAuthenticated = TraktLibraryRepository.isAuthenticated
     private val defaultNow = TraktLibraryRepository.now
     private val defaultWatchlistTitle = TraktLibraryRepository.watchlistTitle
@@ -57,7 +56,6 @@ class TraktLibraryRefreshTest {
     fun setUp() {
         resetTraktSyncRepository(remote = remote, now = { clock })
         TraktLibraryRepository.storage = store
-        TraktLibraryRepository.headers = { emptyMap() }
         TraktLibraryRepository.isAuthenticated = { true }
         TraktLibraryRepository.now = { clock }
         TraktLibraryRepository.watchlistTitle = { "Watchlist" }
@@ -69,9 +67,13 @@ class TraktLibraryRefreshTest {
             val status = if (path == failedPath) 500 else 200
             RawHttpResponse(status = status, statusText = "", url = url, body = if (status == 200) bodyFor(path) else "", headers = emptyMap())
         }
-        TraktLibraryRepository.onProfileChanged()
+        // The library may still react to the dates of the previous test. Without a sign-in it then does nothing;
+        // with one it would load its lists before this test's dates are known, and later load them again.
+        stopTraktLibrary()
         runBlocking {
             TraktSyncRepository.refresh(TrackingRefreshIntent.AUTOMATIC)
+            TraktLibraryRepository.headers = { emptyMap() }
+            TraktLibraryRepository.onProfileChanged()
             TraktLibraryRepository.refreshNow()
         }
         takeRequests()
@@ -81,12 +83,8 @@ class TraktLibraryRefreshTest {
     fun tearDown() {
         store.payload = null
         // The real error text needs Android resources, so no refresh may still end after it is back.
-        TraktLibraryRepository.headers = { null }
-        val running = TraktLibraryRepository.refreshJob
-        TraktLibraryRepository.onProfileChanged()
-        runBlocking { running?.join() }
+        stopTraktLibrary()
         TraktLibraryRepository.http = defaultHttp
-        TraktLibraryRepository.headers = defaultHeaders
         TraktLibraryRepository.isAuthenticated = defaultIsAuthenticated
         TraktLibraryRepository.now = defaultNow
         TraktLibraryRepository.watchlistTitle = defaultWatchlistTitle
