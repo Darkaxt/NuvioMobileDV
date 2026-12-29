@@ -1,6 +1,8 @@
 package com.nuvio.tv.core.image
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.test.core.app.ApplicationProvider
 import coil3.ColorImage
 import coil3.ImageLoader
@@ -18,6 +20,7 @@ import coil3.network.NetworkResponseBody
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.size.Precision
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.nio.file.Files
 import java.util.Collections
@@ -29,7 +32,6 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.runBlocking
 import okio.Buffer
-import okio.ByteString.Companion.decodeHex
 import okio.Path.Companion.toOkioPath
 import okio.Source
 import okio.Timeout
@@ -42,11 +44,13 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.ConscryptMode
+import org.robolectric.annotation.GraphicsMode
 
 @RunWith(RobolectricTestRunner::class)
 // The app ships the Android build of Conscrypt, which has no native library for the host.
 @ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(sdk = [34], application = Application::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class RatingPosterRefreshTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val directory = Files.createTempDirectory("rating-posters").toFile()
@@ -195,18 +199,18 @@ class RatingPosterRefreshTest {
     fun `a web page instead of a picture keeps the stored poster`() = runBlocking {
         checkFailure {
             service.headers = service.headers + ("Content-Type" to "text/html")
-            service.posterBody = "<html>Down for maintenance</html>"
+            service.posterBody = "<html>Down for maintenance</html>".encodeToByteArray()
         }
     }
 
     @Test
     fun `an answer without a picture keeps the stored poster`() = runBlocking {
-        checkFailure { service.posterBody = """{"error":"limit reached"}""" }
+        checkFailure { service.posterBody = """{"error":"limit reached"}""".encodeToByteArray() }
     }
 
     @Test
     fun `an empty answer keeps the stored poster`() = runBlocking {
-        checkFailure { service.posterBody = "" }
+        checkFailure { service.posterBody = ByteArray(0) }
     }
 
     @Test
@@ -215,7 +219,7 @@ class RatingPosterRefreshTest {
         loader.show(Poster)
         time += 3.hours.inWholeMilliseconds
         service.color = Green
-        service.posterBody = """{"error":"limit reached"}"""
+        service.posterBody = """{"error":"limit reached"}""".encodeToByteArray()
 
         assertEquals(Red, loader.show(Poster))
         assertEquals(Red, restarted(loader).show(Poster))
@@ -223,7 +227,7 @@ class RatingPosterRefreshTest {
 
     @Test
     fun `a first answer without a picture is not stored`() = runBlocking {
-        service.posterBody = """{"error":"limit reached"}"""
+        service.posterBody = """{"error":"limit reached"}""".encodeToByteArray()
         val loader = loader()
         assertEquals(Red, loader.show(Poster))
         assertEquals(NormalPoster, service.requests.last().url)
@@ -232,6 +236,49 @@ class RatingPosterRefreshTest {
         service.color = Green
         assertEquals(Green, loader.show(Poster))
         assertEquals(2, service.requests.count { it.url == Poster })
+    }
+
+    @Test
+    fun `a damaged picture keeps the stored poster and is not stored on a first answer`() = runBlocking {
+        val whole = picture(Green)
+        // Only the signature, cut inside the header, and a whole header without any picture data.
+        for (length in listOf(8, 20, 33)) {
+            directory.deleteRecursively()
+            service.posterBody = null
+            service.color = Red
+            service.requests.clear()
+            val loader = loader()
+            assertEquals(Red, loader.show(Poster))
+            time += 3.hours.inWholeMilliseconds
+            service.color = Green
+            service.posterBody = whole.copyOf(length)
+
+            assertEquals(Red, loader.show(Poster))
+            val afterRestart = restarted(loader)
+            assertEquals(Red, afterRestart.show(Poster))
+            assertTrue(service.requests.none { it.url == NormalPoster })
+
+            afterRestart.diskCache?.remove(Poster)
+            afterRestart.memoryCache?.clear()
+            time += 3.hours.inWholeMilliseconds
+            assertEquals(Green, afterRestart.show(Poster))
+            assertEquals(NormalPoster, service.requests.last().url)
+            assertEquals(false, afterRestart.diskCache?.openSnapshot(Poster)?.use { true } == true)
+            afterRestart.diskCache?.shutdown()
+        }
+    }
+
+    @Test
+    fun `JPEG and WebP posters are stored too`() = runBlocking {
+        for (format in listOf(Bitmap.CompressFormat.JPEG, Bitmap.CompressFormat.WEBP_LOSSY)) {
+            directory.deleteRecursively()
+            service.requests.clear()
+            service.posterBody = picture(Red, format)
+            val loader = loader()
+            loader.show(Poster)
+            restarted(loader).also { it.show(Poster) }.diskCache?.shutdown()
+            assertEquals(listOf(Poster), service.requests.map { it.url })
+        }
     }
 
     private suspend fun checkFailure(breakService: () -> Unit) {
@@ -324,13 +371,13 @@ class RatingPosterRefreshTest {
                 add(CustomPosterFallbackInterceptor())
                 addRatingPosterRefresh(networkClient = { service }, now = { time }, answerLimit = answerLimit)
                 add(NetworkFetcher.Factory(networkClient = { service }, cacheStrategy = { CacheStrategy.DEFAULT }))
-                // The fake pictures are a signature and their colour.
+                // Android's own decoder, and only the colour in the middle of the picture.
                 add(
                     Decoder.Factory { result, _, _ ->
                         Decoder {
-                            val source = result.source.source()
-                            check(source.readByteString(PngSignature.size.toLong()) == PngSignature)
-                            DecodeResult(ColorImage(source.readInt()), isSampled = false)
+                            val bytes = result.source.source().readByteArray()
+                            val bitmap = checkNotNull(BitmapFactory.decodeByteArray(bytes, 0, bytes.size))
+                            DecodeResult(ColorImage(bitmap.getPixel(bitmap.width / 2, bitmap.height / 2)), isSampled = false)
                         }
                     },
                 )
@@ -379,7 +426,7 @@ class RatingPosterRefreshTest {
         @Volatile var color = Red
         @Volatile var code = 200
         /** Sent instead of the rating poster. */
-        @Volatile var posterBody: String? = null
+        @Volatile var posterBody: ByteArray? = null
         @Volatile var failure: IOException? = null
         @Volatile var silent = false
         @Volatile var bodyDelay: Duration = Duration.ZERO
@@ -396,11 +443,12 @@ class RatingPosterRefreshTest {
             requests += request
             failure?.let { throw it }
             if (silent) awaitCancellation()
-            val picture = Buffer().apply {
-                val text = posterBody.takeIf { request.url == Poster }
-                if (text != null) writeUtf8(text) else if (code == 200) write(PngSignature).writeInt(color)
+            val bytes = when {
+                code != 200 -> ByteArray(0)
+                request.url == Poster -> posterBody ?: picture(color)
+                else -> picture(color)
             }
-            val source = SlowSource(picture, bodyDelay).buffer()
+            val source = SlowSource(Buffer().write(bytes), bodyDelay).buffer()
             return block(
                 NetworkResponse(
                     code = code,
@@ -434,8 +482,12 @@ class RatingPosterRefreshTest {
         const val Poster = "https://api.ratingposterdb.com/test-key/imdb/poster-default/tt0000001.jpg"
         const val NormalPoster = "https://pictures.example/normal.png"
         const val OtherPicture = "https://pictures.example/other.png"
-        val PngSignature = "89504e470d0a1a0a".decodeHex()
         const val Red = 0xFFFF0000.toInt()
         const val Green = 0xFF00FF00.toInt()
+
+        fun picture(color: Int, format: Bitmap.CompressFormat = Bitmap.CompressFormat.PNG): ByteArray {
+            val bitmap = Bitmap.createBitmap(400, 600, Bitmap.Config.ARGB_8888).apply { eraseColor(color) }
+            return ByteArrayOutputStream().also { bitmap.compress(format, 95, it) }.toByteArray()
+        }
     }
 }
