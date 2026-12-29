@@ -231,7 +231,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Drevet af TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Drevet af Trakt</string>
     <string name="detail_comments_title">Kommentarer</string>
-    <string name="detail_comments_subtitle">Anmeldelser fra Trakt</string>
+    <string name="detail_comments_subtitle">Anmeldelser fra Trakt, AniList, MyAnimeList</string>
     <string name="detail_comments_subtitle_episode">Anmeldelser fra Trakt for S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Serie</string>
     <string name="detail_comments_mode_episode">Episode</string>
@@ -240,8 +240,8 @@
     <string name="detail_comments_episode_picker_subtitle">Vælg en episode for at se dens Trakt-anmeldelser</string>
     <string name="detail_section_network">Netværk</string>
     <string name="detail_section_production">Produktion</string>
-    <string name="detail_comments_empty">Ingen Trakt-anmeldelser tilgængelige endnu.</string>
-    <string name="detail_comments_error">Kunne ikke indlæse Trakt-anmeldelser lige nu.</string>
+    <string name="detail_comments_empty">Ingen Trakt, AniList, MyAnimeList-anmeldelser tilgængelige endnu.</string>
+    <string name="detail_comments_error">Kunne ikke indlæse Trakt, AniList, MyAnimeList-anmeldelser lige nu.</string>
     <string name="detail_trailer_loading">Indlæser trailer...</string>
     <string name="detail_trailer_error">Kunne ikke indlæse traileren lige nu.</string>
     <string name="detail_comments_spoiler_hidden">Spoiler-anmeldelse. Tryk OK for at afsløre.</string>
@@ -1149,11 +1149,11 @@
     <string name="trakt_unaired_now_shown">Kommende næste afsnit vises nu</string>
     <string name="trakt_unaired_now_hidden">Kommende næste afsnit er nu skjult</string>
     <string name="trakt_comments_title">Kommentarer</string>
-    <string name="trakt_comments_subtitle">Vis Trakt-anmeldelser på metadatasider</string>
+    <string name="trakt_comments_subtitle">Vis Trakt, AniList, MyAnimeList-anmeldelser på metadatasider</string>
     <string name="trakt_comments_dialog_title">Kommentarer</string>
-    <string name="trakt_comments_dialog_subtitle">Vælg om metadatasider skal vise Trakt-anmeldelser, når din konto er tilknyttet.</string>
-    <string name="trakt_comments_now_shown">Trakt-anmeldelser på metadatasider vises nu</string>
-    <string name="trakt_comments_now_hidden">Trakt-anmeldelser på metadatasider er nu skjult</string>
+    <string name="trakt_comments_dialog_subtitle">Vælg om metadatasider skal vise Trakt, AniList, MyAnimeList-anmeldelser, når din konto er tilknyttet.</string>
+    <string name="trakt_comments_now_shown">Trakt, AniList, MyAnimeList-anmeldelser på metadatasider vises nu</string>
+    <string name="trakt_comments_now_hidden">Trakt, AniList, MyAnimeList-anmeldelser på metadatasider er nu skjult</string>
     <string name="trakt_more_like_this_source_title">Mere som dette-kilde</string>
     <string name="trakt_more_like_this_source_subtitle">Vælg hvorfra anbefalinger hentes på detaljesider</string>
     <string name="trakt_more_like_this_source_dialog_title">Mere som dette-kilde</string>

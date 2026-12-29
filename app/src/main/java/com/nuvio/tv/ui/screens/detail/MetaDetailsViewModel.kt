@@ -19,7 +19,7 @@ import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.TmdbSettingsDataStore
 import com.nuvio.tv.data.repository.ImdbEpisodeRatingsRepository
 import com.nuvio.tv.data.repository.MDBListRepository
-import com.nuvio.tv.data.repository.TraktCommentsService
+import com.nuvio.tv.data.repository.animereviews.AnimeCommentsRepository
 import com.nuvio.tv.data.repository.TraktRelatedService
 import com.nuvio.tv.data.repository.parseContentIds
 import com.nuvio.tv.domain.model.ContentType
@@ -104,7 +104,7 @@ class MetaDetailsViewModel @Inject constructor(
     private val trailerService: TrailerService,
     private val trailerSettingsDataStore: TrailerSettingsDataStore,
     private val traktAuthDataStore: TraktAuthDataStore,
-    private val traktCommentsService: TraktCommentsService,
+    private val commentsRepo: AnimeCommentsRepository,
     private val traktRelatedService: TraktRelatedService,
     private val traktSettingsDataStore: TraktSettingsDataStore,
     private val simklRelatedService: com.nuvio.tv.data.simkl.SimklRelatedService,
@@ -242,15 +242,20 @@ class MetaDetailsViewModel @Inject constructor(
                     traktAuthenticated = authenticated
 
                     val meta = _uiState.value.meta
-                    val shouldShow = enabled && authenticated && supportsComments(meta)
+                    val shouldShow = canShowCommentsFor(meta)
                     if (!shouldShow) {
                         cancelCommentsRequests()
                     }
 
                     _uiState.update { state ->
                         if (shouldShow) {
-                            if (state.shouldShowCommentsSection) state else state.copy(
-                                shouldShowCommentsSection = true
+                            val resetEp = !authenticated && state.commentsMode == CommentsMode.EPISODE
+                            state.copy(
+                                shouldShowCommentsSection = true,
+                                canShowEpisodeComments = authenticated,
+                                commentsMode = if (resetEp) CommentsMode.TITLE else state.commentsMode,
+                                commentsEpisodeTarget = if (resetEp) null else state.commentsEpisodeTarget,
+                                selectedComment = if (resetEp) null else state.selectedComment
                             )
                         } else {
                             state.copy(
@@ -261,6 +266,7 @@ class MetaDetailsViewModel @Inject constructor(
                                 isCommentsLoadingMore = false,
                                 commentsError = null,
                                 shouldShowCommentsSection = false,
+                                canShowEpisodeComments = authenticated,
                                 commentsMode = CommentsMode.TITLE,
                                 commentsEpisodeTarget = null,
                                 selectedComment = null
@@ -1007,7 +1013,8 @@ class MetaDetailsViewModel @Inject constructor(
                 nextToWatch = effectiveNextToWatch,
                 error = null,
                 commentsEpisodeTarget = null,
-                shouldShowCommentsSection = traktCommentsEnabled && traktAuthenticated && supportsComments(meta)
+                shouldShowCommentsSection = canShowCommentsFor(meta),
+                canShowEpisodeComments = traktAuthenticated
             )
         }
 
@@ -1017,7 +1024,7 @@ class MetaDetailsViewModel @Inject constructor(
         // Start fetching trailer after meta is loaded
         fetchTrailerUrl()
 
-        if (traktCommentsEnabled && traktAuthenticated && supportsComments(meta)) {
+        if (canShowCommentsFor(meta)) {
             loadComments(meta)
         }
     }
@@ -1086,7 +1093,7 @@ class MetaDetailsViewModel @Inject constructor(
     }
 
     private fun loadComments(meta: Meta, forceRefresh: Boolean = false) {
-        if (!traktCommentsEnabled || !traktAuthenticated || !supportsComments(meta)) {
+        if (!canShowCommentsFor(meta)) {
             cancelCommentsRequests()
             _uiState.update { state ->
                 state.copy(
@@ -1097,6 +1104,7 @@ class MetaDetailsViewModel @Inject constructor(
                     isCommentsLoadingMore = false,
                     commentsError = null,
                     shouldShowCommentsSection = false,
+                    canShowEpisodeComments = traktAuthenticated,
                     commentsMode = CommentsMode.TITLE,
                     commentsEpisodeTarget = null,
                     selectedComment = null
@@ -1105,6 +1113,9 @@ class MetaDetailsViewModel @Inject constructor(
             return
         }
 
+        val pid = profileManager.activeProfileId.value
+        val mode = if (traktAuthenticated) _uiState.value.commentsMode else CommentsMode.TITLE
+        val ep = if (mode == CommentsMode.EPISODE) currentCommentsEpisodeTarget(meta) else null
         commentsJob?.cancel()
         commentsLoadMoreJob?.cancel()
         commentsJob = viewModelScope.launch {
@@ -1120,23 +1131,25 @@ class MetaDetailsViewModel @Inject constructor(
                         isCommentsLoadingMore = false,
                         commentsError = null,
                         shouldShowCommentsSection = true,
+                        canShowEpisodeComments = traktAuthenticated,
                         selectedComment = if (forceRefresh) null else state.selectedComment
                     )
                 }
             }
 
             try {
-                val page = traktCommentsService.getCommentsPage(
+                val page = commentsRepo.getCommentsPage(
                     meta = meta,
                     fallbackItemId = itemId,
                     fallbackItemType = itemType,
-                    targetEpisode = currentCommentsEpisodeTarget(meta),
+                    targetEpisode = ep,
                     page = 1,
-                    forceRefresh = forceRefresh
+                    forceRefresh = forceRefresh,
+                    profileId = pid
                 )
 
                 _uiState.update { state ->
-                    if (state.meta == null || state.meta.id != meta.id) {
+                    if (isCommentsResultStale(state, meta.id, pid, mode, ep?.id)) {
                         state
                     } else {
                         state.copy(
@@ -1148,7 +1161,7 @@ class MetaDetailsViewModel @Inject constructor(
                             commentsError = null,
                             shouldShowCommentsSection = true,
                             selectedComment = state.selectedComment?.let { selected ->
-                                page.items.firstOrNull { it.id == selected.id }
+                                page.items.firstOrNull { it.uniqueKey == selected.uniqueKey }
                             }
                         )
                     }
@@ -1156,9 +1169,9 @@ class MetaDetailsViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w(TAG, "Failed to load Trakt comments for ${meta.id}: ${error.message}")
+                Log.w(TAG, "Failed to load comments for ${meta.id}: ${error.message}")
                 _uiState.update { state ->
-                    if (state.meta == null || state.meta.id != meta.id) {
+                    if (isCommentsResultStale(state, meta.id, pid, mode, ep?.id)) {
                         state
                     } else {
                         state.copy(
@@ -1176,8 +1189,22 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
+    private fun isCommentsResultStale(
+        s: MetaDetailsUiState,
+        metaId: String,
+        pid: Int,
+        mode: CommentsMode,
+        epId: String?
+    ): Boolean = s.meta?.id != metaId || profileManager.activeProfileId.value != pid ||
+        s.commentsMode != mode || (mode == CommentsMode.EPISODE && s.commentsEpisodeTarget?.id != epId)
+
+    private fun canShowCommentsFor(meta: Meta?): Boolean =
+        traktCommentsEnabled && supportsComments(meta) &&
+            (traktAuthenticated || (meta != null && commentsRepo.isAnimeCandidate(meta, itemId, itemType)))
+
     private fun supportsComments(meta: Meta?): Boolean {
         if (meta == null || isServerItem) return false
+        if (commentsRepo.isAnimeCandidate(meta, itemId, itemType)) return true
         return when (meta.type) {
             ContentType.MOVIE -> true
             ContentType.SERIES, ContentType.TV -> true
@@ -1188,13 +1215,16 @@ class MetaDetailsViewModel @Inject constructor(
     private fun loadMoreComments(selectNextAfterLoad: Boolean = false) {
         val state = _uiState.value
         val meta = state.meta ?: return
-        if (!traktCommentsEnabled || !traktAuthenticated || !supportsComments(meta)) return
+        if (!canShowCommentsFor(meta)) return
         if (state.isCommentsLoading || state.isCommentsLoadingMore || state.commentsCurrentPage == 0) return
         if (state.commentsPageCount > 0 && state.commentsCurrentPage >= state.commentsPageCount) return
 
         val nextPage = state.commentsCurrentPage + 1
-        val currentLastCommentId = state.comments.lastOrNull()?.id
-        val selectedCommentId = state.selectedComment?.id
+        val currentLastCommentKey = state.comments.lastOrNull()?.uniqueKey
+        val selectedCommentKey = state.selectedComment?.uniqueKey
+        val requestProfileId = profileManager.activeProfileId.value
+        val requestMode = if (traktAuthenticated) state.commentsMode else CommentsMode.TITLE
+        val requestEpisode = if (requestMode == CommentsMode.EPISODE) currentCommentsEpisodeTarget(meta) else null
 
         commentsLoadMoreJob?.cancel()
         commentsLoadMoreJob = viewModelScope.launch {
@@ -1203,26 +1233,27 @@ class MetaDetailsViewModel @Inject constructor(
             }
 
             try {
-                val page = traktCommentsService.getCommentsPage(
+                val page = commentsRepo.getCommentsPage(
                     meta = meta,
                     fallbackItemId = itemId,
                     fallbackItemType = itemType,
-                    targetEpisode = currentCommentsEpisodeTarget(meta),
-                    page = nextPage
+                    targetEpisode = requestEpisode,
+                    page = nextPage,
+                    profileId = requestProfileId
                 )
 
                 _uiState.update { current ->
-                    if (current.meta?.id != meta.id) {
+                    if (isCommentsResultStale(current, meta.id, requestProfileId, requestMode, requestEpisode?.id)) {
                         current
                     } else {
                         val appended = page.items.filterNot { fetched ->
-                            current.comments.any { existing -> existing.id == fetched.id }
+                            current.comments.any { existing -> existing.uniqueKey == fetched.uniqueKey }
                         }
                         val updatedComments = current.comments + appended
                         val shouldAdvanceSelection =
                             selectNextAfterLoad &&
-                                current.selectedComment?.id == selectedCommentId &&
-                                current.selectedComment?.id == currentLastCommentId &&
+                                current.selectedComment?.uniqueKey == selectedCommentKey &&
+                                current.selectedComment?.uniqueKey == currentLastCommentKey &&
                                 appended.isNotEmpty()
 
                         current.copy(
@@ -1238,9 +1269,9 @@ class MetaDetailsViewModel @Inject constructor(
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
-                Log.w(TAG, "Failed to load more Trakt comments for ${meta.id}: ${error.message}")
+                Log.w(TAG, "Failed to load more comments for ${meta.id}: ${error.message}")
                 _uiState.update { current ->
-                    if (current.meta?.id != meta.id) current else current.copy(isCommentsLoadingMore = false)
+                    if (isCommentsResultStale(current, meta.id, requestProfileId, requestMode, requestEpisode?.id)) current else current.copy(isCommentsLoadingMore = false, commentsPageCount = current.commentsCurrentPage)
                 }
             }
         }
@@ -1256,13 +1287,13 @@ class MetaDetailsViewModel @Inject constructor(
         if (direction == 0) return
         val state = _uiState.value
         val selected = state.selectedComment ?: return
-        val selectedIndex = state.comments.indexOfFirst { it.id == selected.id }
+        val selectedIndex = state.comments.indexOfFirst { it.uniqueKey == selected.uniqueKey }
         if (selectedIndex < 0) return
 
         val targetIndex = selectedIndex + direction
         if (targetIndex in state.comments.indices) {
             _uiState.update { current ->
-                if (current.selectedComment?.id != selected.id) {
+                if (current.selectedComment?.uniqueKey != selected.uniqueKey) {
                     current
                 } else {
                     current.copy(selectedComment = current.comments.getOrNull(targetIndex) ?: current.selectedComment)
@@ -1766,6 +1797,7 @@ class MetaDetailsViewModel @Inject constructor(
 
     private fun selectCommentsMode(mode: CommentsMode) {
         val meta = _uiState.value.meta ?: return
+        if (mode == CommentsMode.EPISODE && !traktAuthenticated) return
         if (_uiState.value.commentsMode == mode) return
         val nextTarget = resolveCommentsEpisodeTarget(
             meta = meta,
@@ -1779,13 +1811,14 @@ class MetaDetailsViewModel @Inject constructor(
                 selectedComment = null
             )
         }
-        if (traktCommentsEnabled && traktAuthenticated && supportsComments(meta)) {
+        if (canShowCommentsFor(meta)) {
             loadComments(meta, forceRefresh = true)
         }
     }
 
     private fun selectCommentsEpisode(video: Video) {
         val meta = _uiState.value.meta ?: return
+        if (!traktAuthenticated) return
         if (_uiState.value.commentsEpisodeTarget?.id == video.id && _uiState.value.commentsMode == CommentsMode.EPISODE) {
             return
         }
@@ -1796,7 +1829,7 @@ class MetaDetailsViewModel @Inject constructor(
                 selectedComment = null
             )
         }
-        if (traktCommentsEnabled && traktAuthenticated && supportsComments(meta)) {
+        if (canShowCommentsFor(meta)) {
             loadComments(meta, forceRefresh = true)
         }
     }

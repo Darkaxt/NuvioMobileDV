@@ -222,7 +222,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Com dados do TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Com dados do Trakt</string>
     <string name="detail_comments_title">Comentários</string>
-    <string name="detail_comments_subtitle">Críticas do Trakt</string>
+    <string name="detail_comments_subtitle">Críticas do Trakt, AniList, MyAnimeList</string>
     <string name="detail_comments_subtitle_episode">Críticas do Trakt para T%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Série</string>
     <string name="detail_comments_mode_episode">Episódio</string>
@@ -231,8 +231,8 @@
     <string name="detail_comments_episode_picker_subtitle">Escolhe um episódio para veres as suas críticas do Trakt</string>
     <string name="detail_section_network">Canal/Plataforma</string>
     <string name="detail_section_production">Produção</string>
-    <string name="detail_comments_empty">Ainda não existem críticas do Trakt disponíveis.</string>
-    <string name="detail_comments_error">Não foi possível carregar as críticas do Trakt neste momento.</string>
+    <string name="detail_comments_empty">Ainda não existem críticas do Trakt, AniList, MyAnimeList disponíveis.</string>
+    <string name="detail_comments_error">Não foi possível carregar as críticas do Trakt, AniList, MyAnimeList neste momento.</string>
     <string name="detail_trailer_loading">A carregar o trailer...</string>
     <string name="detail_trailer_error">Não foi possível carregar o trailer neste momento.</string>
     <string name="detail_comments_spoiler_hidden">Crítica com spoilers. Carrega em OK para revelar.</string>
@@ -1121,11 +1121,11 @@
     <string name="trakt_unaired_now_shown">Os episódios seguintes não emitidos são agora mostrados</string>
     <string name="trakt_unaired_now_hidden">Os episódios seguintes não emitidos estão agora ocultados</string>
     <string name="trakt_comments_title">Comentários</string>
-    <string name="trakt_comments_subtitle">Mostrar críticas do Trakt nas páginas de metadados</string>
+    <string name="trakt_comments_subtitle">Mostrar críticas do Trakt, AniList, MyAnimeList nas páginas de metadados</string>
     <string name="trakt_comments_dialog_title">Comentários</string>
-    <string name="trakt_comments_dialog_subtitle">Escolhe se as páginas de metadados devem exibir as críticas do Trakt quando a tua conta estiver ligada.</string>
-    <string name="trakt_comments_now_shown">As críticas do Trakt nas páginas de metadados são agora mostradas</string>
-    <string name="trakt_comments_now_hidden">As críticas do Trakt nas páginas de metadados estão agora ocultadas</string>
+    <string name="trakt_comments_dialog_subtitle">Escolhe se as páginas de metadados devem exibir as críticas do Trakt, AniList, MyAnimeList quando a tua conta estiver ligada.</string>
+    <string name="trakt_comments_now_shown">As críticas do Trakt, AniList, MyAnimeList nas páginas de metadados são agora mostradas</string>
+    <string name="trakt_comments_now_hidden">As críticas do Trakt, AniList, MyAnimeList nas páginas de metadados estão agora ocultadas</string>
     <string name="trakt_more_like_this_source_title">Fonte dos títulos semelhantes</string>
     <string name="trakt_more_like_this_source_subtitle">Escolhe a origem das recomendações nas páginas de detalhes.</string>
     <string name="trakt_more_like_this_source_dialog_title">Fonte dos títulos semelhantes</string>

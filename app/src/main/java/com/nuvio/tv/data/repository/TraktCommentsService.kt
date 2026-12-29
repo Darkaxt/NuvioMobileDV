@@ -4,6 +4,7 @@ import com.nuvio.tv.data.remote.api.TraktApi
 import com.nuvio.tv.data.remote.dto.trakt.TraktCommentDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktIdsDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktSearchResultDto
+import com.nuvio.tv.data.repository.animereviews.RateLimitedException
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.TraktCommentReview
@@ -15,6 +16,7 @@ import javax.inject.Singleton
 private const val COMMENTS_SORT = "likes"
 private const val COMMENTS_LIMIT = 100
 private const val COMMENTS_CACHE_TTL_MS = 10 * 60_000L
+private const val COMMENTS_CACHE_MAX_TITLES = 20
 private val INLINE_SPOILER_REGEX = Regex(
     "\\[spoiler\\].*?\\[/spoiler\\]",
     setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL)
@@ -142,6 +144,10 @@ class TraktCommentsService @Inject constructor(
 
         val comments = when {
             response.code() == 404 -> emptyList()
+            response.code() == 429 -> throw RateLimitedException(
+                "Failed to load Trakt reviews (429)",
+                retryAfterSeconds = response.headers()["Retry-After"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+            )
             !response.isSuccessful -> throw IllegalStateException("Failed to load Trakt reviews (${response.code()})")
             else -> response.body().orEmpty()
         }
@@ -151,13 +157,17 @@ class TraktCommentsService @Inject constructor(
         val selected = filterDisplayableComments(comments).map { toReviewModel(it, appContext) }
 
         cacheMutex.withLock {
+            val now = System.currentTimeMillis()
             val cached = cache[cacheKey]
             cache[cacheKey] = TimedCache(
                 pages = (cached?.pages.orEmpty() + (page to selected)),
                 pageCount = pageCount,
                 itemCount = itemCount,
-                updatedAtMs = System.currentTimeMillis()
+                updatedAtMs = now
             )
+            val oldest = now - COMMENTS_CACHE_TTL_MS
+            cache.keys.filter { cache.getValue(it).updatedAtMs < oldest }.forEach(cache::remove)
+            while (cache.size > COMMENTS_CACHE_MAX_TITLES) cache.remove(cache.keys.first())
         }
 
         return TraktCommentsPage(
@@ -201,6 +211,12 @@ class TraktCommentsService @Inject constructor(
 
         if (!searchResponse.isSuccessful) {
             if (searchResponse.code() == 404) return null
+            if (searchResponse.code() == 429) {
+                throw RateLimitedException(
+                    "Failed to resolve Trakt id (429)",
+                    retryAfterSeconds = searchResponse.headers()["Retry-After"]?.trim()?.toLongOrNull()?.takeIf { it > 0 }
+                )
+            }
             throw IllegalStateException("Failed to resolve Trakt id (${searchResponse.code()})")
         }
 
@@ -228,7 +244,7 @@ class TraktCommentsService @Inject constructor(
             return when (meta.type) {
                 ContentType.SERIES, ContentType.TV -> TraktCommentsType.EPISODE
                 else -> when (meta.apiType.trim().lowercase()) {
-                    "series", "show", "tv" -> TraktCommentsType.EPISODE
+                    "series", "show", "tv", "anime" -> TraktCommentsType.EPISODE
                     else -> null
                 }
             }
@@ -244,10 +260,40 @@ class TraktCommentsService @Inject constructor(
             ContentType.SERIES, ContentType.TV -> TraktCommentsType.SHOW
             else -> when (normalizedType) {
                 "movie" -> TraktCommentsType.MOVIE
-                "series", "show", "tv" -> TraktCommentsType.SHOW
+                "series", "show", "tv", "anime" -> TraktCommentsType.SHOW
                 else -> null
             }
         }
+    }
+
+    internal suspend fun cachedPage(
+        meta: Meta,
+        fallbackItemId: String? = null,
+        fallbackItemType: String? = null,
+        targetEpisode: com.nuvio.tv.domain.model.Video? = null,
+        page: Int = 1
+    ): TraktCommentsPage? {
+        val type = resolveCommentsType(meta, fallbackItemType, targetEpisode) ?: return null
+        val pathId = resolveDirectPathId(meta, fallbackItemId) ?: return null
+        val cacheKey = buildString {
+            append(type.apiValue)
+            append('|')
+            append(pathId)
+            if (type == TraktCommentsType.EPISODE) {
+                append('|')
+                append(targetEpisode?.season ?: -1)
+                append('|')
+                append(targetEpisode?.episode ?: -1)
+            }
+        }
+        val cached = cacheMutex.withLock { cache[cacheKey] } ?: return null
+        if (System.currentTimeMillis() - cached.updatedAtMs > COMMENTS_CACHE_TTL_MS) return null
+        return cached.pages[page]?.let { TraktCommentsPage(it, page, cached.pageCount, cached.itemCount) }
+    }
+
+    internal fun hasDirectOrTmdbId(meta: Meta, fallbackItemId: String?): Boolean {
+        return !resolveDirectPathId(meta, fallbackItemId).isNullOrBlank() ||
+            resolveTmdbCandidate(meta, fallbackItemId) != null
     }
 
     private fun resolveDirectPathId(meta: Meta, fallbackItemId: String?): String? {

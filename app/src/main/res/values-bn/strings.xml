@@ -219,7 +219,7 @@
     <string name="detail_more_like_this_powered_by_trakt">Trakt-এর সৌজন্যে</string>
     <string name="detail_more_like_this_powered_by_simkl">Simkl-এর সৌজন্যে</string>
     <string name="detail_comments_title">মন্তব্য</string>
-    <string name="detail_comments_subtitle">Trakt থেকে রিভিউ</string>
+    <string name="detail_comments_subtitle">Trakt, AniList, MyAnimeList থেকে রিভিউ</string>
     <string name="detail_comments_subtitle_episode">S%1$dE%2$d-এর জন্য Trakt থেকে রিভিউ</string>
     <string name="detail_comments_mode_show">দেখান</string>
     <string name="detail_comments_mode_episode">পর্ব</string>
@@ -228,8 +228,8 @@
     <string name="detail_comments_episode_picker_subtitle">Trakt রিভিউ দেখতে একটি এপিসোড বেছে নিন</string>
     <string name="detail_section_network">নেটওয়ার্ক</string>
     <string name="detail_section_production">প্রোডাকশন</string>
-    <string name="detail_comments_empty">কোনো Trakt পর্যালোচনা এখনও উপলব্ধ।</string>
-    <string name="detail_comments_error">এই মুহূর্তে Trakt রিভিউ লোড করা যাচ্ছে না।</string>
+    <string name="detail_comments_empty">কোনো Trakt, AniList, MyAnimeList পর্যালোচনা এখনও উপলব্ধ।</string>
+    <string name="detail_comments_error">এই মুহূর্তে Trakt, AniList, MyAnimeList রিভিউ লোড করা যাচ্ছে না।</string>
     <string name="detail_trailer_loading">ট্রেইলার লোড হচ্ছে…</string>
     <string name="detail_trailer_error">এই মুহূর্তে ট্রেইলার লোড করা যাচ্ছে না।</string>
     <string name="detail_comments_spoiler_hidden">স্পয়লার রিভিউ। দেখতে OK চাপুন।</string>
@@ -1424,11 +1424,11 @@
     <string name="trakt_unaired_now_shown">আনএয়ার্ড Next Up এপিসোডগুলো এখন দেখানো হচ্ছে</string>
     <string name="trakt_unaired_now_hidden">আনএয়ার্ড Next Up এপিসোডগুলো এখন হাইড করা হয়েছে</string>
     <string name="trakt_comments_title">মন্তব্য</string>
-    <string name="trakt_comments_subtitle">মেটাডেটা পৃষ্ঠাগুলিতে Trakt পর্যালোচনা দেখান</string>
+    <string name="trakt_comments_subtitle">মেটাডেটা পৃষ্ঠাগুলিতে Trakt, AniList, MyAnimeList পর্যালোচনা দেখান</string>
     <string name="trakt_comments_dialog_title">মন্তব্য</string>
-    <string name="trakt_comments_dialog_subtitle">আপনার অ্যাকাউন্ট কানেক্ট করা থাকলে মেটাডেটা পেজে Trakt রিভিউ দেখানো হবে কিনা তা বেছে নিন।</string>
-    <string name="trakt_comments_now_shown">মেটাডেটা পেজে Trakt রিভিউ এখন দেখানো হচ্ছে</string>
-    <string name="trakt_comments_now_hidden">মেটাডেটা পেজে Trakt রিভিউ এখন হাইড করা হয়েছে</string>
+    <string name="trakt_comments_dialog_subtitle">আপনার অ্যাকাউন্ট কানেক্ট করা থাকলে মেটাডেটা পেজে Trakt, AniList, MyAnimeList রিভিউ দেখানো হবে কিনা তা বেছে নিন।</string>
+    <string name="trakt_comments_now_shown">মেটাডেটা পেজে Trakt, AniList, MyAnimeList রিভিউ এখন দেখানো হচ্ছে</string>
+    <string name="trakt_comments_now_hidden">মেটাডেটা পেজে Trakt, AniList, MyAnimeList রিভিউ এখন হাইড করা হয়েছে</string>
     <string name="trakt_more_like_this_source_title">এই সোর্সের মত আরো</string>
     <string name="trakt_more_like_this_source_subtitle">বিস্তারিত পৃষ্ঠাগুলোতে রেকমেন্ডেশন কোথা থেকে আসে তা বাছুন</string>
     <string name="trakt_more_like_this_source_dialog_title">রেকমেন্ডেশন সোর্স</string>

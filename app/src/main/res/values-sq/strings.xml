@@ -224,7 +224,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Mundësuar nga TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Mundësuar nga Trakt</string>
     <string name="detail_comments_title">Komentet</string>
-    <string name="detail_comments_subtitle">Vlerësime nga Trakt</string>
+    <string name="detail_comments_subtitle">Vlerësime nga Trakt, AniList, MyAnimeList</string>
     <string name="detail_comments_subtitle_episode">Vlerësime nga Trakt për S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Seriali</string>
     <string name="detail_comments_mode_episode">Episod</string>
@@ -233,8 +233,8 @@
     <string name="detail_comments_episode_picker_subtitle">Zgjidh një episod për të parë vlerësimet e tij në Trakt</string>
     <string name="detail_section_network">Rrjeti</string>
     <string name="detail_section_production">Produksioni</string>
-    <string name="detail_comments_empty">Ende nuk ka vlerësime të disponueshme nga Trakt.</string>
-    <string name="detail_comments_error">Nuk mund të ngarkohen vlerësimet nga Trakt tani.</string>
+    <string name="detail_comments_empty">Ende nuk ka vlerësime të disponueshme nga Trakt, AniList, MyAnimeList.</string>
+    <string name="detail_comments_error">Nuk mund të ngarkohen vlerësimet nga Trakt, AniList, MyAnimeList tani.</string>
     <string name="detail_trailer_loading">Duke ngarkuar trailerin...</string>
     <string name="detail_trailer_error">Nuk mund të ngarkohet traileri tani.</string>
     <string name="detail_comments_spoiler_hidden">Vlerësim me spoiler. Shtyp OK për ta zbuluar.</string>
@@ -1254,11 +1254,11 @@
     <string name="trakt_unaired_now_shown">Episodet e ardhshme që ende nuk janë transmetuar tani shfaqen</string>
     <string name="trakt_unaired_now_hidden">Episodet e ardhshme që ende nuk janë transmetuar tani fshihen</string>
     <string name="trakt_comments_title">Komentet</string>
-    <string name="trakt_comments_subtitle">Shfaq vlerësimet Trakt në faqet e metadata-ve</string>
+    <string name="trakt_comments_subtitle">Shfaq vlerësimet Trakt, AniList, MyAnimeList në faqet e metadata-ve</string>
     <string name="trakt_comments_dialog_title">Komentet</string>
-    <string name="trakt_comments_dialog_subtitle">Zgjidh nëse faqet e metadata-ve duhet të shfaqin vlerësimet Trakt kur llogaria juaj është e lidhur.</string>
-    <string name="trakt_comments_now_shown">Vlerësimet Trakt në faqet e metadata-ve tani shfaqen</string>
-    <string name="trakt_comments_now_hidden">Vlerësimet Trakt në faqet e metadata-ve tani fshihen</string>
+    <string name="trakt_comments_dialog_subtitle">Zgjidh nëse faqet e metadata-ve duhet të shfaqin vlerësimet Trakt, AniList, MyAnimeList kur llogaria juaj është e lidhur.</string>
+    <string name="trakt_comments_now_shown">Vlerësimet Trakt, AniList, MyAnimeList në faqet e metadata-ve tani shfaqen</string>
+    <string name="trakt_comments_now_hidden">Vlerësimet Trakt, AniList, MyAnimeList në faqet e metadata-ve tani fshihen</string>
     <string name="trakt_more_like_this_source_title">Burimi i Të ngjashme me këtë</string>
     <string name="trakt_more_like_this_source_subtitle">Zgjidh nga vijnë rekomandimet në faqet e detajeve</string>
     <string name="trakt_more_like_this_source_dialog_title">Burimi i Të ngjashme me këtë</string>

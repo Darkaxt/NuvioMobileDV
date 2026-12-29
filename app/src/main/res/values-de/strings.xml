@@ -240,7 +240,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Bereitgestellt von TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Bereitgestellt von Trakt</string>
     <string name="detail_comments_title">Kommentare</string>
-    <string name="detail_comments_subtitle">Bewertungen von Trakt</string>
+    <string name="detail_comments_subtitle">Bewertungen von Trakt, AniList, MyAnimeList</string>
     <string name="detail_comments_subtitle_episode">Trakt-Bewertungen für S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Serie</string>
     <string name="detail_comments_mode_episode">Folge</string>
@@ -249,8 +249,8 @@
     <string name="detail_comments_episode_picker_subtitle">Wähle eine Folge für die Trakt-Bewertungen gezeigt werden sollen</string>
     <string name="detail_section_network">Netzwerk</string>
     <string name="detail_section_production">Produktion</string>
-    <string name="detail_comments_empty">Noch keine Trakt-Bewertungen verfügbar.</string>
-    <string name="detail_comments_error">Trakt-Bewertungen konnten derzeit nicht geladen werden.</string>
+    <string name="detail_comments_empty">Noch keine Trakt, AniList, MyAnimeList-Bewertungen verfügbar.</string>
+    <string name="detail_comments_error">Trakt, AniList, MyAnimeList-Bewertungen konnten derzeit nicht geladen werden.</string>
     <string name="detail_trailer_loading">Lade Trailer...</string>
     <string name="detail_trailer_error">Trailer konnte gerade nicht geladen werden.</string>
     <string name="detail_comments_spoiler_hidden">Bewertung enthält Spoiler. Drücke OK, um sie anzuzeigen.</string>
@@ -954,11 +954,11 @@
     <string name="trakt_unaired_now_shown">Noch nicht ausgestrahlte Folgen werden jetzt angezeigt</string>
     <string name="trakt_unaired_now_hidden">Noch nicht ausgestrahlte Folgen von „Next Up“ sind jetzt ausgeblendet</string>
     <string name="trakt_comments_title">Kommentare</string>
-    <string name="trakt_comments_subtitle">Trakt-Bewertungen auf Metadatenseiten anzeigen</string>
+    <string name="trakt_comments_subtitle">Trakt, AniList, MyAnimeList-Bewertungen auf Metadatenseiten anzeigen</string>
     <string name="trakt_comments_dialog_title">Kommentare</string>
-    <string name="trakt_comments_dialog_subtitle">Wähle, ob Metadatenseiten Trakt-Bewertungen anzeigen sollen, wenn dein Konto verbunden ist.</string>
-    <string name="trakt_comments_now_shown">Trakt-Bewertungen auf Metadatenseiten werden jetzt angezeigt</string>
-    <string name="trakt_comments_now_hidden">Trakt-Bewertungen auf Metadatenseiten werden jetzt ausgeblendet</string>
+    <string name="trakt_comments_dialog_subtitle">Wähle, ob Metadatenseiten Trakt, AniList, MyAnimeList-Bewertungen anzeigen sollen, wenn dein Konto verbunden ist.</string>
+    <string name="trakt_comments_now_shown">Trakt, AniList, MyAnimeList-Bewertungen auf Metadatenseiten werden jetzt angezeigt</string>
+    <string name="trakt_comments_now_hidden">Trakt, AniList, MyAnimeList-Bewertungen auf Metadatenseiten werden jetzt ausgeblendet</string>
     <string name="trakt_more_like_this_source_title">More Like This source</string>
     <string name="trakt_more_like_this_source_subtitle">Choose where recommendations come from on detail pages</string>
     <string name="trakt_more_like_this_source_dialog_title">More Like This source</string>

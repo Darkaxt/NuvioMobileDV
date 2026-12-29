@@ -597,6 +597,16 @@ internal fun TrackingSettingsOverview(
                                     .testTag(TrackingSettingsTestTags.MORE_LIKE_THIS)
                             )
                         }
+                        SettingsToggleRow(
+                            title = stringResource(R.string.trakt_comments_title),
+                            subtitle = stringResource(R.string.trakt_comments_subtitle),
+                            checked = traktState.showMetaComments,
+                            enabled = true,
+                            onToggle = {
+                                onCommentsChanged(!traktState.showMetaComments)
+                            },
+                            modifier = Modifier.testTag(TrackingSettingsTestTags.COMMENTS)
+                        )
                     }
                 }
                 if (traktConnected) {
@@ -618,16 +628,6 @@ internal fun TrackingSettingsOverview(
                                 modifier = Modifier
                                     .focusRequester(continueWatchingFocusRequester)
                                     .testTag(TrackingSettingsTestTags.CONTINUE_WATCHING)
-                            )
-                            SettingsToggleRow(
-                                title = stringResource(R.string.trakt_comments_title),
-                                subtitle = stringResource(R.string.trakt_comments_subtitle),
-                                checked = traktState.showMetaComments,
-                                enabled = true,
-                                onToggle = {
-                                    onCommentsChanged(!traktState.showMetaComments)
-                                },
-                                modifier = Modifier.testTag(TrackingSettingsTestTags.COMMENTS)
                             )
                         }
                     }

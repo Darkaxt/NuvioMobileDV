@@ -224,7 +224,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Poganja TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Poganja Trakt</string>
     <string name="detail_comments_title">Komentarji</string>
-	<string name="detail_comments_subtitle">Ocene s Trakta</string>
+	<string name="detail_comments_subtitle">Ocene s Trakt, AniList, MyAnimeLista</string>
     <string name="detail_comments_subtitle_episode">Ocene s Trakta za S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Serija</string>
     <string name="detail_comments_mode_episode">Epizoda</string>
@@ -233,8 +233,8 @@
     <string name="detail_comments_episode_picker_subtitle">Izberite epizodo za ogled ocen s Trakta</string>
     <string name="detail_section_network">Mreža</string>
     <string name="detail_section_production">Produkcija</string>
-    <string name="detail_comments_empty">Na voljo še ni nobenih ocen s Trakta.</string>
-    <string name="detail_comments_error">Trenutno ni bilo mogoče naložiti ocen s Trakta.</string>
+    <string name="detail_comments_empty">Na voljo še ni nobenih ocen s Trakt, AniList, MyAnimeLista.</string>
+    <string name="detail_comments_error">Trenutno ni bilo mogoče naložiti ocen s Trakt, AniList, MyAnimeLista.</string>
     <string name="detail_trailer_loading">Nalaganje napovednika...</string>
     <string name="detail_trailer_error">Trenutno ni bilo mogoče naložiti napovednika.</string>							  
     <string name="detail_comments_spoiler_hidden">Ocena vsebuje kvarnik. Pritisnite OK za prikaz.</string>
@@ -912,11 +912,11 @@
 	<string name="trakt_unaired_now_shown">Naslednje epizode, ki še niso izdane, so zdaj prikazane</string>																					  
 	<string name="trakt_unaired_now_hidden">Naslednje epizode, ki še niso izdane, so zdaj skrite</string>																						
 	<string name="trakt_comments_title">Komentarji</string>
-    <string name="trakt_comments_subtitle">Prikaži ocene s Trakta na straneh z metapodatki</string>
+    <string name="trakt_comments_subtitle">Prikaži ocene s Trakt, AniList, MyAnimeLista na straneh z metapodatki</string>
     <string name="trakt_comments_dialog_title">Komentarji</string>
-    <string name="trakt_comments_dialog_subtitle">Izberite, ali naj strani z metapodatki prikazujejo ocene s Trakta, ko je vaš račun povezan.</string>
-	<string name="trakt_comments_now_shown">Ocene s Trakta na straneh z metapodatki so zdaj prikazane</string>
-    <string name="trakt_comments_now_hidden">Ocene s Trakta na straneh z metapodatki so zdaj skrite</string>
+    <string name="trakt_comments_dialog_subtitle">Izberite, ali naj strani z metapodatki prikazujejo ocene s Trakt, AniList, MyAnimeLista, ko je vaš račun povezan.</string>
+	<string name="trakt_comments_now_shown">Ocene s Trakt, AniList, MyAnimeLista na straneh z metapodatki so zdaj prikazane</string>
+    <string name="trakt_comments_now_hidden">Ocene s Trakt, AniList, MyAnimeLista na straneh z metapodatki so zdaj skrite</string>
 	<string name="trakt_more_like_this_source_title">Vir za »Več takšnih«</string>
     <string name="trakt_more_like_this_source_subtitle">Izberite, od kod prihajajo priporočila na straneh s podrobnostmi</string>
     <string name="trakt_more_like_this_source_dialog_title">Vir za »Več takšnih«</string>

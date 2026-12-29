@@ -901,6 +901,7 @@ fun MetaDetailsScreen(
                     isCommentsLoadingMore = uiState.isCommentsLoadingMore,
                     commentsError = uiState.commentsError,
                     shouldShowCommentsSection = uiState.shouldShowCommentsSection,
+                    canShowEpisodeComments = uiState.canShowEpisodeComments,
                     commentsMode = uiState.commentsMode,
                     commentsEpisodeTarget = uiState.commentsEpisodeTarget,
                     selectedComment = uiState.selectedComment,
@@ -1244,6 +1245,7 @@ private fun MetaDetailsContent(
     isCommentsLoadingMore: Boolean,
     commentsError: String?,
     shouldShowCommentsSection: Boolean,
+    canShowEpisodeComments: Boolean = false,
     commentsMode: CommentsMode,
     commentsEpisodeTarget: Video?,
     selectedComment: TraktCommentReview?,
@@ -1308,8 +1310,8 @@ private fun MetaDetailsContent(
 ) {
     val playbackAvailability = LocalPlaybackAvailability.current
     val canLoadMoreComments = commentsCurrentPage in 1 until commentsPageCount
-    val selectedCommentIndex = remember(comments, selectedComment?.id) {
-        selectedComment?.let { review -> comments.indexOfFirst { it.id == review.id } } ?: -1
+    val selectedCommentIndex = remember(comments, selectedComment?.uniqueKey) {
+        selectedComment?.let { review -> comments.indexOfFirst { it.uniqueKey == review.uniqueKey } } ?: -1
     }
     val isSeries = remember(meta.type, meta.videos) {
         meta.type == ContentType.SERIES || meta.videos.isNotEmpty()
@@ -2047,7 +2049,7 @@ private fun MetaDetailsContent(
         isSeries -> seasonDownFocusRequester ?: heroPlayFocusRequester
         else -> heroPlayFocusRequester
     }
-    val canToggleEpisodeComments = isSeries && episodesForSeason.isNotEmpty()
+    val canToggleEpisodeComments = isSeries && episodesForSeason.isNotEmpty() && canShowEpisodeComments
     val commentsSelectedModeFocusRequester =
         if (commentsMode == CommentsMode.EPISODE) commentsEpisodeModeFocusRequester else commentsTitleModeFocusRequester
 
@@ -2599,7 +2601,7 @@ private fun MetaDetailsContent(
                             isSeasonFullyWatched = isSeasonFullyWatched(selectedSeason),
                             selectedSeason = selectedSeason,
                             onOpenEpisodeComments = episodeCommentsClick,
-                            showOpenEpisodeComments = shouldShowCommentsSection,
+                            showOpenEpisodeComments = shouldShowCommentsSection && canToggleEpisodeComments,
                             onMarkPreviousEpisodesWatched = onMarkPreviousEpisodesWatched,
                             upFocusRequester = if (showSeasonTabs) selectedSeasonFocusRequester else (heroPlayFocusRequester ?: heroPlayButtonFocusRequester),
                             downFocusRequester = episodesDownFocusRequester,
