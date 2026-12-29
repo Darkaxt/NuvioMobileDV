@@ -162,11 +162,20 @@ class ServerCatalogTest {
     )
 
     @Test
+    fun theTitlesPageGetsTheServersNumbers() = runTest {
+        val numbers = TrackingExternalIds(anilist = 16498)
+        val connection = installFakeServer(FakeServerProvider().apply { indexedIds[FakeServerProvider.SHOW_ID] = numbers })
+        val ref = ServerItemRef(connection.id, FakeServerProvider.SHOW_ID)
+        assertEquals(numbers, ServerCatalog.details(ref).meta.externalIds)
+    }
+
+    @Test
     fun loadsNativeDetailsWithoutExternalIds() = runTest {
         val connection = installFakeServer()
         val details = ServerCatalog.details(ServerItemRef(connection.id, FakeServerProvider.SHOW_ID))
         assertEquals("series", details.meta.type)
         assertEquals(false, details.externalIds.hasAny)
+        assertNull(details.meta.externalIds)
         assertEquals(ServerItemRef(connection.id, "901"), ServerItemRef.parse(details.meta.videos.single().id))
     }
 }
