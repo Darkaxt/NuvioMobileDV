@@ -196,6 +196,7 @@ actual object PluginRepository {
     }
 
     actual suspend fun addRepository(rawUrl: String): AddPluginRepositoryResult {
+        val account = AccountWrites.ticket()
         initialize()
         val manifestUrl = try {
             normalizeManifestUrl(rawUrl)
@@ -213,15 +214,17 @@ actual object PluginRepository {
                 manifestUrl = manifestUrl,
                 previousScrapers = previousById,
             )
-            _uiState.update { state ->
-                state.copy(
-                    repositories = state.repositories + repo,
-                    scrapers = state.scrapers.filterNot { it.repositoryUrl == manifestUrl } + scrapers,
-                )
-            }
-            persist()
-            pushToServer()
-            AddPluginRepositoryResult.Success(repo)
+            AccountWrites.write(account) {
+                _uiState.update { state ->
+                    state.copy(
+                        repositories = state.repositories + repo,
+                        scrapers = state.scrapers.filterNot { it.repositoryUrl == manifestUrl } + scrapers,
+                    )
+                }
+                persist()
+                pushToServer()
+                AddPluginRepositoryResult.Success(repo)
+            } ?: AddPluginRepositoryResult.Error(getString(Res.string.plugins_repository_install_failed))
         } catch (error: Throwable) {
             AddPluginRepositoryResult.Error(error.message ?: getString(Res.string.plugins_repository_install_failed))
         }
@@ -432,6 +435,7 @@ actual object PluginRepository {
         manifestUrl: String,
         previousScrapers: Map<String, PluginScraper>,
     ): Pair<PluginRepositoryItem, List<PluginScraper>> {
+        val account = AccountWrites.ticket()
         val storageProfileId = currentProfileId
         return withContext(Dispatchers.Default) {
             val payload = httpGetText(manifestUrl)
@@ -449,13 +453,15 @@ actual object PluginRepository {
                     runCatching {
                         val code = httpGetText(codeUrl)
                         val scraperId = "${manifestUrl.lowercase()}:${info.id}"
-                        val cached = PluginStorage.saveScraperCode(
-                            profileId = storageProfileId,
-                            scraperId = scraperId,
-                            code = code,
-                            overwrite = true,
-                        )
-                        if (!cached) {
+                        val cached = AccountWrites.write(account) {
+                            PluginStorage.saveScraperCode(
+                                profileId = storageProfileId,
+                                scraperId = scraperId,
+                                code = code,
+                                overwrite = true,
+                            )
+                        }
+                        if (cached != true) {
                             log.w { "Failed to cache plugin scraper $scraperId" }
                         }
                         val previous = previousScrapers[scraperId]
@@ -555,6 +561,7 @@ actual object PluginRepository {
     }
 
     private fun persist() {
+        val account = AccountWrites.ticket()
         val snapshot = PluginPersistenceSnapshot(
             profileId = currentProfileId,
             generation = persistenceGeneration.value,
@@ -565,9 +572,9 @@ actual object PluginRepository {
             !PluginStorage.hasScraperCode(snapshot.profileId, scraper.id)
         }
         if (requiresCodeWrite) {
-            scope.launch { persist(snapshot) }
+            scope.launch { AccountWrites.write(account) { persist(snapshot) } }
         } else {
-            persist(snapshot)
+            AccountWrites.write(account) { persist(snapshot) }
         }
     }
 
@@ -624,10 +631,12 @@ actual object PluginRepository {
         val preloaded = preloadedState.takeIf { currentProfileId == profileId }
         preloadedState = null
         currentProfileId = profileId
-        val loadedState = preloaded ?: loadStateAsUiState(profileId)
-        _uiState.value = loadedState.state
-        initialized = true
-        if (loadedState.requiresMigration) persist()
+        AccountWrites.write {
+            val loadedState = preloaded ?: loadStateAsUiState(profileId)
+            _uiState.value = loadedState.state
+            initialized = true
+            if (loadedState.requiresMigration) persist()
+        }
     }
 
     private fun loadStateAsUiState(profileId: Int): LoadedPluginState {
