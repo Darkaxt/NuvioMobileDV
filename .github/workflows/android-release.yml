@@ -41,6 +41,8 @@ jobs:
           KEY_PASSWORD: ${{ secrets.NUVIODV_RELEASE_KEY_PASSWORD }}
       - name: Check release configuration behavior with isolated fake values
         run: python3 .github/scripts/test_tv_runtime_configuration.py
+      - name: Check the version form and the bridge release with a fake gh
+        run: python3 .github/scripts/test_tv_release_version.py
       - name: Check qualified native input
         run: sha256sum --check app/libs/mpv-android-libdovi-armv7l.aar.sha256
       - name: Record runner memory for the qualified R8 heap
@@ -125,5 +127,7 @@ jobs:
           fi
           cd release-assets
           sha256sum --check SHA256SUMS
+          # Refuses the old version form, and once publishes the same files for boxes that only read that form.
+          bash ../.github/scripts/publish-nuviodv-tv-bridge.sh
           gh release create "$tag" -R "$GITHUB_REPOSITORY" --target "$GITHUB_SHA"             --title "NuvioDV TV $VERSION" --latest=false             --notes "NuvioDV TV $VERSION (armeabi-v7a), built from $GITHUB_SHA on NuvioTV stable. Install over the existing NuvioDV TV app; the in-app updater accepts tv-v releases only."             "NuvioDV-TV-$VERSION-armeabi-v7a.apk" SHA256SUMS
           gh release view "$tag" -R "$GITHUB_REPOSITORY" --json isDraft,isPrerelease,assets             --jq 'if .isDraft or .isPrerelease then error("release must be normal") else [.assets[].name] end'

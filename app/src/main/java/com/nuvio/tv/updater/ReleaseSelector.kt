@@ -36,12 +36,8 @@ internal object ReleaseSelector {
         release: GitHubReleaseDto,
         version: SemanticVersion
     ): Boolean = release.prerelease ||
-        (version.prerelease.isNotEmpty() && !isStableForkRevision(version)) ||
+        version.prerelease.isNotEmpty() ||
         prereleaseNamePattern.containsMatchIn(release.name.orEmpty())
-
-    private fun isStableForkRevision(version: SemanticVersion): Boolean =
-        version.prerelease.size == 2 && version.prerelease[0] == "nuviodv" &&
-            version.prerelease[1].all(Char::isDigit)
 
     private data class ReleaseCandidate(
         val release: GitHubReleaseDto,

@@ -10,6 +10,6 @@ internal object UpdateBannerPolicy {
     ): Boolean {
         if (!isRemoteNewer) return false
         if (force) return true
-        return bannerEnabled && dismissedTag != updateTag
+        return bannerEnabled && !VersionUtils.isSameVersion(dismissedTag, updateTag)
     }
 }

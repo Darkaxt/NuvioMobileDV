@@ -107,9 +107,10 @@ class UpdateViewModel @Inject constructor(
                     val downloadedFile = if (remoteNewer) downloadStore.downloadedFileFor(update) else null
                     // The release just installed carries the notes the "updated" banner can show.
                     val installedUpdate = _uiState.value.installedUpdate?.let { installed ->
-                        if (installed.tag == update.tag) update else installed
+                        if (VersionUtils.isSameVersion(installed.tag, update.tag)) update else installed
                     }
-                    if (remoteNewer && downloadedFile == null && update.tag != dismissedTag && !BuildConfig.IS_DEBUG_BUILD) {
+                    val dismissed = VersionUtils.isSameVersion(update.tag, dismissedTag)
+                    if (remoteNewer && downloadedFile == null && !dismissed && !BuildConfig.IS_DEBUG_BUILD) {
                         UpdateJobService.scheduleCheckNow(context)
                     }
                     val shouldShow = UpdateBannerPolicy.shouldShow(
