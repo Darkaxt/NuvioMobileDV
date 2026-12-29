@@ -46,3 +46,9 @@ Keep these:
 - Never put the debug APK on a device that has the released app.
 - `screencap` leaves out the video surface; use `screenrecord`.
 - Looping a Dolby Vision clip with ffmpeg needs `-strict unofficial` to keep dvcC.
+
+## The released app on an emulator
+
+- Image `system-images;android-30;google_apis;x86_64` with the armeabi-v7a APK and host graphics works. The arm64 APK crashes the emulator itself on the x86_64 images of Android 14 and 15, which cannot install the armeabi-v7a one.
+- "Continue Without Account" shows no profile at first: Manage Profiles, Add Profile. Add Cinemeta (`https://v3-cinemeta.strem.io/manifest.json`) for titles.
+- For the reviews look at two anime, not only one: a fault of a number source can leave a single title right.
