@@ -279,8 +279,8 @@ class PosterScoresOverlayTest {
                 Column {
                     HomePosterCard(film(1, poster), onClick = {})
                     PosterGridRow(listOf(film(1, poster)), columns = 3, scoresAround = PosterScoresList.Empty, onPosterClick = {})
-                    HomeContinueWatchingSection(listOf(continued), ContinueWatchingSectionStyle.Poster, WatchProgressSource.NUVIO_SYNC)
-                    HomeContinueWatchingSection(listOf(continued), ContinueWatchingSectionStyle.Wide, WatchProgressSource.NUVIO_SYNC)
+                    HomeContinueWatchingSection(listOf(continued), ContinueWatchingSectionStyle.Poster, WatchProgressSource.NUVIO_SYNC, onItemClick = {})
+                    HomeContinueWatchingSection(listOf(continued), ContinueWatchingSectionStyle.Wide, WatchProgressSource.NUVIO_SYNC, onItemClick = {})
                 }
             }
         }

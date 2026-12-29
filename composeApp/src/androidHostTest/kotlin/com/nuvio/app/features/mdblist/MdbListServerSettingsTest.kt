@@ -15,7 +15,6 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.ProviderCredentialSync
@@ -55,12 +54,14 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.annotation.ConscryptMode
 
 /** The address and key of the scores server in the real storage, the synchronised data, the settings and a real connection. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h3000dp")
 @ConscryptMode(ConscryptMode.Mode.OFF)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class MdbListServerSettingsTest {
     @get:Rule
     val compose = createComposeRule()
@@ -130,7 +131,7 @@ class MdbListServerSettingsTest {
         val check = getString(Res.string.settings_scores_server_check)
         val save = getString(Res.string.action_save)
         compose.setContent { NuvioTheme { Column { SettingsScreen() } } }
-        compose.onNode(hasSetTextAction()).performTextInput(title)
+        compose.searchSettings(title)
         compose.onAllNodes(hasText(title) and !hasSetTextAction()).fetchSemanticsNodes().let { assertFalse(it.isEmpty()) }
         compose.onAllNodes(hasText(title) and !hasSetTextAction())[0].performClick()
 

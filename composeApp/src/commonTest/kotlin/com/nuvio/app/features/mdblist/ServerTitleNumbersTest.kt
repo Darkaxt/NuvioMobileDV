@@ -110,14 +110,12 @@ class ServerTitleNumbersTest {
                 ),
                 PosterScoresList.ofContinueWatching(items).refs,
             )
-            // Both are there after a restart.
+            // Both are kept; ScoresStoragesTest reads them after a restart, as this test has no storage on Android.
             withContext(Dispatchers.Default) {
                 withTimeout(5_000) { ServerTitleNumbers.app.known.first { listed in it.kept && show in it.kept } }
             }
-            val restarted = ServerTitleNumbers(PlatformMdbListScoresStorage, backgroundScope)
-            runCurrent()
-            assertEquals(TrackingExternalIds(imdb = "tt77"), restarted.known.value.of(listed))
-            assertEquals(TrackingExternalIds(tmdb = 550), restarted.known.value.of(show))
+            val kept = ServerTitleNumbers.app.known.value.kept
+            assertEquals(listOf(TrackingExternalIds(imdb = "tt77"), TrackingExternalIds(tmdb = 550)), listOf(kept[listed], kept[show]))
         } finally {
             listOf(listed, "tt5").forEach { WatchProgressRepository.clearProgress(it) }
         }

@@ -2,13 +2,11 @@ package com.nuvio.app.features.rpdb
 
 import android.app.Application
 import androidx.compose.foundation.layout.Column
-import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextInput
 import com.nuvio.app.core.poster.CustomPosterScreen
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.CustomPosterUrlStorage
@@ -21,6 +19,7 @@ import com.nuvio.app.features.downloads.rememberLibraryPosterPattern
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.mdblist.MdbListSettingsStorage
 import com.nuvio.app.features.mdblist.initializeScoresStorages
+import com.nuvio.app.features.mdblist.searchSettings
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.rpdb.PosterScoresChoice.OFF
 import com.nuvio.app.features.rpdb.PosterScoresChoice.OWN_LABELS
@@ -45,10 +44,12 @@ import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 /** The table of L3a against the real storage of a profile, as left behind by the version before it. */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34], application = Application::class, qualifiers = "w411dp-h3000dp")
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PosterScoresSettingsTest {
     @get:Rule
     val compose = createComposeRule()
@@ -302,7 +303,7 @@ class PosterScoresSettingsTest {
                 Column { SettingsScreen() }
             }
         }
-        compose.onNode(hasSetTextAction()).performTextInput(titles.getValue(OWN_LABELS))
+        compose.searchSettings(titles.getValue(OWN_LABELS))
         compose.onNode(hasText(page) and hasText(titles.values.joinToString())).performClick()
         compose.onNodeWithText(connect).performScrollTo().assertExists()
 
