@@ -346,6 +346,21 @@ class ParallelRangeChunkLeaseTest {
     }
 
     @Test
+    fun `buffer given back while the pool is being cleared is still freed`() {
+        releaseSessionBuffer(pooledBuffer(memory.allocate(CHUNK.toInt())), 2)
+        val late = pooledBuffer(memory.allocate(CHUNK.toInt()))
+        // As a download that got the queue just before the pool was cleared and adds its buffer just after.
+        @Suppress("UNCHECKED_CAST")
+        val queue = (ParallelRangeDataSource::class.java.getDeclaredField("globalBufferPool")
+            .apply { isAccessible = true }.get(null) as Map<Long, java.util.Deque<Any>>).getValue(CHUNK)
+        call(ParallelRangeDataSource.Companion, "clearGlobalPool")
+        queue.offerLast(late)
+        drainPool()
+        assertEquals(0, memory.badFrees.get())
+        assertEquals(2, memory.freed.get())
+    }
+
+    @Test
     fun `paced reader stays correct while sessions are torn down repeatedly`() {
         serve()
         val done = AtomicBoolean(false)
