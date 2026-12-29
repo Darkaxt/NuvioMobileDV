@@ -209,6 +209,7 @@ internal fun ModernHomeRowsList(
                                     .data(url)
                                     .memoryCacheKey(cacheKey)
                                     .size(width = wPx, height = hPx)
+                                    .apply { extras[com.nuvio.tv.core.image.NuvioPrefetchKey] = true }
                                     .build()
                             )
                         }

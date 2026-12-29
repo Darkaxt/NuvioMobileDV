@@ -172,6 +172,9 @@ object CustomPosterUrlResolver {
         )
     }
 
+    /** True for a poster from a rating service, which prints scores on it that change over time. */
+    internal fun isRatingPosterUrl(url: String): Boolean = isRpdbFamily(url)
+
     // -- Internal --
 
     private class Token(

@@ -735,6 +735,7 @@ internal fun ModernRowSection(
                         .memoryCacheKey(cacheKey)
                         .size(width = widthPx, height = heightPx)
                         .apply {
+                            extras[com.nuvio.tv.core.image.NuvioPrefetchKey] = true
                             if (blur) transformations(com.nuvio.tv.ui.util.BlurTransformation())
                         }
                         .build()
