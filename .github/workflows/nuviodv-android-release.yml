@@ -95,10 +95,15 @@ jobs:
         run: bash .github/scripts/configure-nuviodv-release.sh
 
       - name: Verify complete Android host suite on Linux
+        env:
+          # Robolectric fetches Android's runtime itself, from Maven Central by default, which refuses the runners at times.
+          # This is Google's mirror of it; Robolectric checks the file's checksum. Only this variable reaches the test JVMs.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: |
           ./gradlew :composeApp:testAndroidHostTest -Pnuvio.android.distribution=full --no-daemon --max-workers=2 --no-parallel \
             '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m' \
-            -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+            -Pkotlin.compiler.execution.strategy=in-process --stacktrace \
+            --init-script .github/maven-mirror.init.gradle
 
       - name: Keep host test results of a failed suite
         if: failure()
@@ -116,7 +121,8 @@ jobs:
           sha256sum --check composeApp/libs/jni-mpv-android-libdovi-armeabi-v7a.aar.sha256
           ./gradlew :androidApp:assembleFullRelease --no-daemon --max-workers=2 --no-parallel \
             '-Dorg.gradle.jvmargs=-Xmx3g -Dfile.encoding=UTF-8 -XX:MaxMetaspaceSize=2048m' \
-            -Pkotlin.compiler.execution.strategy=in-process --stacktrace
+            -Pkotlin.compiler.execution.strategy=in-process --stacktrace \
+            --init-script .github/maven-mirror.init.gradle
 
       - name: Verify generated authentication configuration
         shell: bash
