@@ -37,7 +37,7 @@ internal class PluginSyncScheduler(
             }
             this.profileId = profileId
             val generation = currentGeneration()
-            job = scope.launch(PluginSyncProfile(profileId)) {
+            job = scope.launch(PluginSyncProfile(profileId) + AccountWrites.ticket()) {
                 run(profileId, generation)
             }
             previous

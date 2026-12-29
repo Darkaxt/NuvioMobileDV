@@ -186,7 +186,7 @@ class StartupSyncService @Inject constructor(
     fun requestAddonSyncNow() {
         val profileId = profileManager.activeProfileId.value
         Log.d(TAG, "Manual addon sync enqueued for profile $profileId")
-        scope.launch {
+        scope.launch(AccountWrites.ticket()) {
             Log.d(TAG, "Manual addon sync starting for profile $profileId")
 
             addonRepository.isSyncingFromRemote = true
@@ -217,7 +217,7 @@ class StartupSyncService @Inject constructor(
             return
         }
 
-        scope.launch {
+        scope.launch(AccountWrites.ticket()) {
             Log.i(TAG, "Realtime surface pull requested profile=$profileId surface=$surface")
             when (surface) {
                 "addons" -> pullRealtimeAddons(profileId)
@@ -298,7 +298,7 @@ class StartupSyncService @Inject constructor(
         if (startupPullJob?.isActive == true || activityPullJob?.isActive == true) return false
         if (activityPullFreshness.isRecent(key, now, minIntervalMs)) return false
 
-        activityPullJob = scope.launch {
+        activityPullJob = scope.launch(AccountWrites.ticket()) {
             if (delayMs > 0L) delay(delayMs)
             val currentState = authManager.authState.value as? AuthState.FullAccount ?: return@launch
             if (pullKey(currentState.userId) != key || startupPullJob?.isActive == true) return@launch
@@ -393,7 +393,7 @@ class StartupSyncService @Inject constructor(
         activityPullJob?.cancel()
         activityPullJob = null
 
-        startupPullJob = scope.launch {
+        startupPullJob = scope.launch(AccountWrites.ticket()) {
             val maxAttempts = 3
             var syncCompleted = false
             for (attempt in 1..maxAttempts) {

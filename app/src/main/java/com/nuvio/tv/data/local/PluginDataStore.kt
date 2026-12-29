@@ -221,7 +221,7 @@ class PluginDataStore @Inject constructor(
     suspend fun saveScraperCode(scraperId: String, code: String) {
         val dir = ensureCodeDir()
         kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            File(dir, "$scraperId.js").writeText(code)
+            com.nuvio.tv.core.sync.AccountWrites.write { File(dir, "$scraperId.js").writeText(code) }
         }
     }
 

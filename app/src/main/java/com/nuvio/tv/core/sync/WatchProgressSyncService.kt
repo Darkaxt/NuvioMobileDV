@@ -335,7 +335,7 @@ class WatchProgressSyncService @Inject constructor(
 
     suspend fun syncDeltaFromRemote(
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<WatchProgressRemoteSyncResult> = withContext(Dispatchers.IO) {
+    ): Result<WatchProgressRemoteSyncResult> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         deltaSyncMutex.withLock {
             syncDeltaFromRemoteLocked(profileId)
         }
@@ -343,7 +343,7 @@ class WatchProgressSyncService @Inject constructor(
 
     suspend fun syncSnapshotFromRemote(
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<WatchProgressRemoteSyncResult> = withContext(Dispatchers.IO) {
+    ): Result<WatchProgressRemoteSyncResult> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         deltaSyncMutex.withLock {
             try {
                 if (!shouldUseSupabaseWatchProgressSync(profileId)) {

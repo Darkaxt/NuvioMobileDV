@@ -2,6 +2,7 @@ package com.nuvio.tv.core.auth
 
 import android.content.Context
 import android.util.Log
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.sync.androidtv.AndroidTvChannelManager
 import com.nuvio.tv.core.profile.ProfileScopedCredentialStore
 import com.nuvio.tv.data.local.ProfileDataStore
@@ -26,7 +27,9 @@ class AccountLocalDataResetService @Inject constructor(
     private val androidTvChannelManager: AndroidTvChannelManager,
     private val sessionCleaner: AccountSessionCleaner
 ) {
-    suspend fun clearAfterSignOut() = withContext(Dispatchers.IO) {
+    suspend fun clearAfterSignOut() = AccountWrites.cleanUp { clearAccount() }
+
+    private suspend fun clearAccount() = withContext(Dispatchers.IO) {
         sessionCleaner.forgetPlayback()
         runCatching { androidTvChannelManager.clearAll() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear Android TV channel data", it) }

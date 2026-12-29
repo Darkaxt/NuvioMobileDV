@@ -118,7 +118,7 @@ class HomeCatalogSettingsSyncService @Inject constructor(
         }
     }
 
-    suspend fun pullFromRemote(): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun pullFromRemote(): Result<Boolean> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         try {
             val profileId = profileManager.activeProfileId.value
             val syncScope = currentScope(profileId)

@@ -97,7 +97,7 @@ class ProfileSyncService @Inject constructor(
         }
     }
 
-    suspend fun pullFromRemote(force: Boolean = false): Result<List<UserProfile>> = withContext(Dispatchers.IO) {
+    suspend fun pullFromRemote(force: Boolean = false): Result<List<UserProfile>> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         pullMutex.withLock {
             val userId = (authManager.authState.value as? AuthState.FullAccount)?.userId
             val now = SystemClock.elapsedRealtime()
@@ -127,7 +127,7 @@ class ProfileSyncService @Inject constructor(
                 }
 
                 if (profiles.isNotEmpty()) {
-                    profileManager.replaceAllProfiles(profiles)
+                    AccountWrites.write { profileManager.replaceAllProfiles(profiles) }
                     Log.d(TAG, "Merged ${profiles.size} remote profiles into local store")
                 }
 

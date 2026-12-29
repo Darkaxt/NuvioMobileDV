@@ -232,7 +232,7 @@ class WatchedItemsSyncService @Inject constructor(
 
     suspend fun syncDeltaFromRemote(
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<WatchedItemsRemoteSyncResult> = withContext(Dispatchers.IO) {
+    ): Result<WatchedItemsRemoteSyncResult> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         deltaSyncMutex.withLock {
             syncDeltaFromRemoteLocked(profileId)
         }
@@ -240,7 +240,7 @@ class WatchedItemsSyncService @Inject constructor(
 
     suspend fun syncSnapshotFromRemote(
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<WatchedItemsRemoteSyncResult> = withContext(Dispatchers.IO) {
+    ): Result<WatchedItemsRemoteSyncResult> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         deltaSyncMutex.withLock {
             syncSnapshotFromRemoteLocked(profileId)
         }

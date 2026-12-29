@@ -95,7 +95,7 @@ class MediaServerSyncService @Inject constructor(
 
     private suspend fun runSync(profileId: Int, pushOnly: Boolean): Result<Boolean> =
         try {
-            Result.success(sync(profileId, pushOnly))
+            Result.success(withContext(AccountWrites.currentTicket()) { sync(profileId, pushOnly) })
         } catch (error: CancellationException) {
             throw error
         } catch (error: Exception) {
@@ -119,7 +119,7 @@ class MediaServerSyncService @Inject constructor(
         }
         val merged = mergeSyncedServers(local.servers, remote, local.syncedKeys)
         val remoteKeys = remote.mapTo(mutableSetOf()) { it.key }
-        if (!repository.applySync(local, merged, remoteKeys)) return false
+        if (!AccountWrites.write { repository.applySync(local, merged, remoteKeys) }) return false
         if (merged.any { it.key !in remoteKeys }) {
             repository.syncSnapshot(profileId)?.let { push(it) }
         }
@@ -145,7 +145,7 @@ class MediaServerSyncService @Inject constructor(
         withJwtRefreshRetry {
             postgrest.rpc("sync_push_media_servers", params)
         }
-        repository.markPushed(snapshot)
+        AccountWrites.write { repository.markPushed(snapshot) }
         Log.d(TAG, "Pushed ${snapshot.servers.size} media servers for profile ${snapshot.profileId}")
     }
 
