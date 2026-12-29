@@ -71,14 +71,12 @@ internal object MyAnimeListReviewsSource {
         val combined = mutableListOf<TraktCommentReview>()
         var firstError: Throwable? = null
         var rateLimited: RateLimitedException? = null
-        var asked = 0
         var finished = 0
         try {
             withTimeout(timeoutMs) {
-                while (asked < MAX_MAL_PAGES && queue.isNotEmpty()) {
+                while (finished < MAX_MAL_PAGES && queue.isNotEmpty()) {
                     // Stays first until it is finished: a timeout or 429 goes on from here.
                     val next = queue.first()
-                    asked++
                     val html = try {
                         fetcher(next)
                     } catch (e: CancellationException) {

@@ -103,7 +103,8 @@ internal class AnimeCommentsRepositoryCore(
         profileId: Int
     ): TraktCommentsPage {
         val traktConnected = isTraktConnected()
-        val cacheKey = "$profileId|${meta.apiType.lowercase()}|${meta.id}|${fallbackItemId.orEmpty()}|$traktConnected"
+        val known = AnimeIdResolver.knownIds(meta, fallbackItemId)
+        val cacheKey = "$profileId|${meta.apiType.lowercase()}|${meta.id}|${fallbackItemId.orEmpty()}|$traktConnected|${known.cacheKey()}"
         // Combined page N always starts from the position stored after page N-1.
         val (page, knownStart) = stateMutex.withLock {
             if (forceRefresh) cache.remove(cacheKey)

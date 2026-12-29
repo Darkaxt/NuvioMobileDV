@@ -195,4 +195,53 @@ class AnimeReviewsTest {
 
         assertTrue(MyAnimeListReviewsSource.parseMyAnimeListReviewsHtml("<html><body>No reviews here</body></html>").isEmpty())
     }
+
+    @Test
+    fun aniListBatchesKeepsMalOnlySeasonsInSeparateBatch() {
+        val resolved = ResolvedAnimeIds(
+            entries = listOf(
+                ArmEntry(anilist = 10, myanimelist = 100),
+                ArmEntry(anilist = null, myanimelist = 200),
+                ArmEntry(anilist = 20, myanimelist = 300),
+                ArmEntry(anilist = null, myanimelist = 400)
+            )
+        )
+        val batches = resolved.aniListBatches()
+        assertEquals(2, batches.size)
+        assertEquals(listOf(10, 20), batches[0].anilistIds)
+        assertTrue(batches[1].anilistIds.isEmpty())
+        assertEquals(listOf(200, 400), batches[1].malIds)
+    }
+
+    @Test
+    fun malContinuesPastThreeFailedPagesToUntriedSeasonAndStopsOnRateLimit() = runTest {
+        val goodHtml = """
+            <div class="review-element">
+              <div class="username"><a href="#">OkUser</a></div>
+              <div class="text">Season 4 review</div>
+            </div>
+        """.trimIndent()
+        val asked = mutableListOf<Int>()
+        val result = MyAnimeListReviewsSource.fetchReviews(
+            pending = listOf(MalPage(1), MalPage(2), MalPage(3), MalPage(4))
+        ) { page ->
+            asked += page.malId
+            if (page.malId <= 3) throw IllegalStateException("broken ${page.malId}")
+            goodHtml
+        }
+        assertEquals(listOf(1, 2, 3, 4), asked)
+        assertEquals(1, result.items.size)
+        assertEquals(1, result.finishedPages)
+        assertEquals(listOf(MalPage(1), MalPage(2), MalPage(3)), result.pending)
+
+        val rateLimitAsked = mutableListOf<Int>()
+        val rateLimited = MyAnimeListReviewsSource.fetchReviews(
+            pending = listOf(MalPage(1), MalPage(2))
+        ) { page ->
+            rateLimitAsked += page.malId
+            throw RateLimitedException("429", 60)
+        }
+        assertEquals(listOf(1), rateLimitAsked)
+        assertNotNull(rateLimited.rateLimited)
+    }
 }

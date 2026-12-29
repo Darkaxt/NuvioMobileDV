@@ -158,4 +158,33 @@ class AnimeReviewsPagingTest {
         }
         assertEquals(20, repo.cachedTitleCount())
     }
+
+    @Test
+    fun cacheKeyIncludesKnownIdsSoNewContradictingImdbDoesNotReuseOldReviews() = runTest {
+        var calls = 0
+        val repo = AnimeCommentsRepositoryCore(
+            isTraktConnected = { false },
+            activeProfileId = { 1 },
+            hasDirectTraktOrTmdbId = { _, _ -> false },
+            fetchTrakt = { _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+            resolveAnimeIds = { meta, _, _ ->
+                calls++
+                if (meta.imdbId == "tt2222222") {
+                    ResolvedAnimeIds(emptyList())
+                } else {
+                    ResolvedAnimeIds(listOf(ArmEntry(anilist = 10)))
+                }
+            },
+            fetchAniList = { _, _ -> SourceReviewsPage(List(5) { review(it.toLong() + 1, CommentSource.ANILIST) }) },
+            fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) }
+        )
+
+        val first = repo.getCommentsPage(testMeta(id = "tmdb:1429", genres = listOf("Animation")))
+        assertEquals(5, first.items.size)
+        assertEquals(1, calls)
+
+        val reopened = repo.getCommentsPage(testMeta(id = "tmdb:1429", imdbId = "tt2222222", genres = listOf("Animation")))
+        assertTrue(reopened.items.isEmpty())
+        assertEquals(2, calls)
+    }
 }

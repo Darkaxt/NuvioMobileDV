@@ -70,6 +70,9 @@ internal data class KnownIds(
             (sameTmdbKind && differs(tmdb, entry.themoviedb))
     }
 
+    fun cacheKey(): String =
+        "imdb=${imdb?.lowercase().orEmpty()},tmdb=${tmdb ?: ""},kitsu=${kitsu ?: ""},mal=${mal ?: ""},anilist=${anilist ?: ""}"
+
     private fun <T : Any> differs(own: T?, other: T?): Boolean = own != null && other != null && own != other
 }
 
@@ -86,12 +89,14 @@ internal data class ResolvedAnimeIds(
     val malIds: List<Int> get() = entries.mapNotNull { it.myanimelist }.distinct()
     val isEmpty: Boolean get() = anilistIds.isEmpty() && malIds.isEmpty()
 
-    /** The seasons as AniList is asked for them, one batch after another. */
-    fun aniListBatches(): List<ResolvedAnimeIds> =
-        entries.filter { it.anilist != null }.distinctBy { it.anilist }
-            .ifEmpty { entries.distinctBy { it.myanimelist } }
-            .chunked(ANILIST_SEASONS_PER_BATCH)
-            .map { copy(entries = it) }
+    /** The seasons as AniList is asked for them, one batch after another; MAL-only seasons are batched separately with idMal_in. */
+    fun aniListBatches(): List<ResolvedAnimeIds> {
+        val withAniList = entries.filter { it.anilist != null }.distinctBy { it.anilist }
+        val malOnly = entries.filter { it.anilist == null && it.myanimelist != null }.distinctBy { it.myanimelist }
+        val aniListBatches = withAniList.chunked(ANILIST_SEASONS_PER_BATCH).map { copy(entries = it) }
+        val malOnlyBatches = malOnly.chunked(ANILIST_SEASONS_PER_BATCH).map { copy(entries = it) }
+        return aniListBatches + malOnlyBatches
+    }
 
     /**
      * IMDb id from ARM that fits the title's kind, for Trakt lookup when the title only has an anime id.
