@@ -2,6 +2,7 @@
 
 package com.nuvio.app.core.ui
 
+import android.graphics.BitmapFactory
 import coil3.ComponentRegistry
 import coil3.Extras
 import coil3.ImageLoader
@@ -45,10 +46,9 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import okio.Buffer
-import okio.ByteString.Companion.decodeHex
-import okio.ByteString.Companion.encodeUtf8
 
 /** How long a stored rating poster waits for the service before it is shown as it is. */
 private val AnswerLimit = 3.seconds
@@ -61,6 +61,9 @@ private val UnstatedLimit = 2.hours
 private val LongestLimit = 365.days
 
 private const val RememberedPosters = 4096
+
+/** About how many pixels wide or high a new poster is decoded to see whether it is whole. */
+private const val ProbeSize = 16
 
 /** Set on requests for cards that are not on screen yet: they never refresh a stored poster. */
 internal val NuvioPrefetchKey = Extras.Key(default = false)
@@ -309,7 +312,7 @@ private class RatingPosterCacheStrategy(private val checks: RatingPosterChecks) 
 
 /**
  * Hands an answer on once it is complete, so the stored poster stays readable during a slow download. A good
- * status with anything but a picture (an error text, a web page, nothing) counts as a failed request, so it is
+ * status with anything but a whole picture (an error text, a web page, a damaged file) counts as a failed request, so it is
  * never stored.
  */
 private class WholeAnswerNetworkClient(private val client: NetworkClient) : NetworkClient {
@@ -320,18 +323,21 @@ private class WholeAnswerNetworkClient(private val client: NetworkClient) : Netw
         val whole = Buffer()
         response.body?.writeTo(whole)
         currentCoroutineContext().ensureActive()
-        if (response.code in 200..299 && !whole.startsWithPicture()) {
-            throw IOException("The rating service answered without a picture")
+        if (response.code in 200..299) {
+            val isPicture = withContext(Dispatchers.Default) { whole.copy().readByteArray().isDecodable() }
+            if (!isPicture) throw IOException("The rating service answered without a usable picture")
         }
         block(response.copy(body = response.body?.let { NetworkResponseBody(whole) }))
     }
 }
 
-private val PictureSignatures = listOf("ffd8ff", "89504e470d0a1a0a", "47494638").map { it.decodeHex() }
-private val HeifBrands = setOf("avif", "avis", "heic", "heix", "heim", "heis", "hevc", "hevx", "mif1", "msf1")
-
-/** JPEG, PNG, GIF, WebP, AVIF or HEIF. */
-private fun Buffer.startsWithPicture(): Boolean =
-    PictureSignatures.any { rangeEquals(0, it) } ||
-        rangeEquals(0, "RIFF".encodeUtf8()) && rangeEquals(8, "WEBP".encodeUtf8()) ||
-        rangeEquals(4, "ftyp".encodeUtf8()) && size >= 12 && snapshot(12).substring(8).utf8() in HeifBrands
+/** Decodes the picture to a few pixels, so a large poster takes little memory. */
+private fun ByteArray.isDecodable(): Boolean {
+    val options = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(this, 0, size, options)
+    options.inSampleSize = (maxOf(options.outWidth, options.outHeight) / ProbeSize).coerceAtLeast(1)
+    options.inJustDecodeBounds = false
+    val bitmap = BitmapFactory.decodeByteArray(this, 0, size, options) ?: return false
+    bitmap.recycle()
+    return true
+}
