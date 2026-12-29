@@ -8,11 +8,13 @@ import coil3.gif.AnimatedImageDecoder
 import coil3.gif.GifDecoder
 import coil3.network.cachecontrol.CacheControlCacheStrategy
 import coil3.network.ktor3.KtorNetworkFetcherFactory
+import coil3.network.ktor3.asNetworkClient
 import coil3.request.CachePolicy
 import coil3.request.crossfade
 import coil3.svg.SvgDecoder
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import com.nuvio.app.core.poster.CustomPosterFallbackInterceptor
+import com.nuvio.app.core.ui.addRatingPosterRefresh
 import com.nuvio.app.features.servers.plex.PlexArtworkInterceptor
 import com.nuvio.app.features.servers.silo.SiloArtworkInterceptor
 import io.ktor.client.HttpClient
@@ -36,6 +38,11 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                 add(PlexArtworkInterceptor())
                 add(SiloArtworkInterceptor())
                 add(SvgDecoder.Factory())
+                addRatingPosterRefresh(
+                    networkClient = {
+                        HttpClient(OkHttp) { engine { addInterceptor(NetworkErrorInterceptor()) } }.asNetworkClient()
+                    },
+                )
                 add(
                     KtorNetworkFetcherFactory(
                         httpClient = {
