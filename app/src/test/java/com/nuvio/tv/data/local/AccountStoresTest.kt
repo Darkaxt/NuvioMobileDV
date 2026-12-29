@@ -30,7 +30,7 @@ class AccountStoresTest {
             .forEach { file ->
                 val text = file.readText()
                 openings.flatMap { it.findAll(text) }.map { it.groupValues[1] }.forEach { name ->
-                    val constant = Regex("""val $name\s*=\s*("[^"]+")""").takeIf { !name.startsWith('"') }?.find(text)
+                    val constant = if (name.startsWith('"')) null else Regex("""val $name\s*=\s*("[^"]+")""").find(text)
                     val literal = constant?.groupValues?.get(1) ?: name
                     if (literal.startsWith('"')) used += literal.trim('"').substringBefore("_p\$")
                     else assertTrue("Which store does ${file.name} open with $name?", file.name in namesOfOthers)
