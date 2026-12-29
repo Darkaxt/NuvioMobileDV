@@ -10,8 +10,10 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.concurrent.thread
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,7 +37,10 @@ class ProfileDataStoreFactorySignOutTest {
         }
     )
 
-    private fun leftovers() = stores.listFiles().orEmpty().filter { "old-key" in it.readText(Charsets.ISO_8859_1) }
+    /** A store also copies itself in the background, which replaces its copy: the file is missing for a moment. */
+    private fun leftovers() = stores.listFiles().orEmpty().filter {
+        runCatching { "old-key" in it.readText(Charsets.ISO_8859_1) }.getOrDefault(false)
+    }
 
     @Test
     fun `no shadow copy is left, of open stores and of others`() = runBlocking {
@@ -47,7 +52,7 @@ class ProfileDataStoreFactorySignOutTest {
         val store = factory.get(1, "tmdb_settings")
         store.edit { it[key] = "old-key" }
         factory.writeShadowCopy("tmdb_settings", emptyPreferences())
-        assertEquals(4, leftovers().size)
+        withTimeout(10_000) { while (leftovers().size != 4) delay(5) }
 
         factory.clearProfileScopedData()
 
