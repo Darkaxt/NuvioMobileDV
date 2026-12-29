@@ -9,6 +9,7 @@ import com.nuvio.app.core.network.IPv4FirstDns
 import com.nuvio.app.core.network.NetworkErrorInterceptor
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.InternalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
@@ -279,6 +280,7 @@ actual suspend fun httpPostJsonWithHeaders(
         body = body,
     )
 
+@OptIn(InternalCoroutinesApi::class)
 actual suspend fun httpRequestRaw(
     method: String,
     url: String,
@@ -316,7 +318,8 @@ actual suspend fun httpRequestRaw(
         }
 
         val call = client.newCall(request)
-        val cancelHandle = coroutineContext[Job]?.invokeOnCompletion { cause ->
+        // At once: a blocking read would hold back the completion itself.
+        val cancelHandle = coroutineContext[Job]?.invokeOnCompletion(onCancelling = true) { cause ->
             if (cause is CancellationException) {
                 call.cancel()
             }
