@@ -99,6 +99,23 @@ class DownloadsSignOutTest {
     }
 
     @Test
+    fun aDownloadRemovedWhileItIsResumedIsNotStarted() {
+        start("a")
+        DownloadsRepository.pauseDownload("a")
+        val lock = DownloadsRepository.javaClass.getDeclaredField("lock").apply { isAccessible = true }.get(DownloadsRepository)
+        val resume = thread(start = false) { DownloadsRepository.resumeDownload("a") }
+        synchronized(lock) {
+            resume.start()
+            // It has found the item and waits to put it back on the list.
+            while (resume.state != Thread.State.BLOCKED) Thread.sleep(5)
+            DownloadsRepository.cancelDownload("a")
+        }
+        resume.join()
+        assertEquals(1, transfers.size, "started again")
+        assertEquals(emptyList(), DownloadsRepository.uiState.value.items)
+    }
+
+    @Test
     fun aLostTransferFails() {
         start("a")
         transfers.single().onFailure("lost")

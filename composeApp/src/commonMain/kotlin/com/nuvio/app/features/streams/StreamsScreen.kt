@@ -348,6 +348,7 @@ fun StreamsScreen(
                 }
             },
             onDownload = { stream ->
+                val account = DownloadsRepository.ticket()
                 fun enqueueDownload(downloadStream: StreamItem) {
                     val result = DownloadsRepository.enqueueFromStream(
                         contentType = type,
@@ -363,8 +364,9 @@ fun StreamsScreen(
                         episodeTitle = episodeTitle,
                         episodeThumbnail = episodeThumbnail,
                         stream = downloadStream,
+                        account = account,
                     )
-                    NuvioToastController.show(result.toastMessage())
+                    result?.let { NuvioToastController.show(it.toastMessage()) }
                 }
                 if (stream.needsServerPreparation) {
                     downloadScope.launch {
