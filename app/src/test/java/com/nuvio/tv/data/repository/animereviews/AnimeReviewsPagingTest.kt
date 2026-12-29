@@ -86,7 +86,15 @@ class AnimeReviewsPagingTest {
     fun episodeCommentsStayTraktOnlyWithAndWithoutTrakt() = runTest {
         var aniListCalled = false
         var traktConnected = false
-        val episode = Video(id = "tt2560140:1:1", title = "Ep 1", released = null, season = 1, episode = 1)
+        val episode = Video(
+            id = "tt2560140:1:1",
+            title = "Ep 1",
+            released = null,
+            thumbnail = null,
+            overview = null,
+            season = 1,
+            episode = 1
+        )
         val repo = AnimeCommentsRepositoryCore(
             isTraktConnected = { traktConnected },
             activeProfileId = { 1 },
