@@ -250,7 +250,8 @@ class TraktLoginSwitchTest {
         switchTo(1)
 
         assertTrue(auth.isAuthenticated.value)
-        assertNull(TraktLibraryRepository.headers())
+        // Not assertNull: its message would print the headers, with the app's Trakt key.
+        assertTrue(TraktLibraryRepository.headers() == null)
     }
 
     private fun switchTo(profileId: Int) {
