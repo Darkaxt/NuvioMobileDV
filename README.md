@@ -67,9 +67,10 @@ are consistently signed by the fork's dedicated release key and can be tracked
 by release-monitoring clients such as Obtainium or ObtainX. Every published build
 is a normal release so update clients see one monotonic release lineage.
 
-NuvioDV versions use `<upstream version>-nuviodv.<fork build>`. The semantic
-version on the left always matches the current upstream Nuvio release; only the
-final NuvioDV build counter advances while that upstream version is unchanged.
+NuvioDV versions are `<upstream version>.<fork build>`, like `1.1.0.54`. The first
+three numbers always match the current upstream Nuvio release; only the last one,
+the NuvioDV build counter, advances while that upstream version is unchanged.
+Releases up to `1.1.0-nuviodv.53` wrote the same number as `-nuviodv.53`.
 
 Future releases are produced by the Android-only
 `Publish NuvioDV Android Release` workflow. It builds, signs, verifies, and
@@ -90,11 +91,6 @@ Nuvio settings for the active profile; they do not require an AIOMetadata addon
 or a second Trakt login. Supported native rows are movie and series
 recommendations, movie and series watchlists, series Up Next, series Recently
 Aired, and a configurable series calendar window.
-
-The reconciled import that migrates the seven existing AIOMetadata-backed Trakt
-rows to these native sources is available locally at:
-
-`C:\Users\darka\Documents\Projects\Stremio Add-on Tester\output\nuvio-collections-kaptain-mega-hybrid-2026-09-18-nuviodv-trakt.reconciled.json`
 
 Connect Trakt in Nuvio settings before opening those rows. Existing imported
 public-list sources remain compatible and keep their list sorting controls.

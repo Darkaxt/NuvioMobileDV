@@ -35,7 +35,7 @@ It advances mpv to `8bc468896ec7` and libplacebo to `9fabf6d5057c` / API 387,
 retaining the existing FFmpeg/libdovi pins, RPU/P010 patches and wrapper API.
 
 The cross-repository authoritative ledger is
-`D:\Projects\mpv\DOCS\NUVIODV_WINDOWS_RUNTIME_SPEC.md`. Native qualification is
+`DOCS/NUVIODV_WINDOWS_RUNTIME_SPEC.md` in Darkaxt/mpv. Native qualification is
 COMPLETE; this application's integration/verification stage is COMPLETE. Consume
 the exact artifact, keep base version `0.6.10`, advance the fork counter to `2`
 and Android code to `12259`, pass existing contracts and the required integrated

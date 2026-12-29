@@ -76,7 +76,7 @@ Tracked deferrals: none.
 
 - Focused Android host tests passed for source serialization, public-list compatibility, account catalogue resolution, OAuth-header forwarding, and editor source construction.
 - `:androidApp:assembleFullDebug` completed successfully with package `com.darkaxt.nuviodv`, label `NuvioDV`, version `0.4.23-nuviodv.2`, and version code `12215`.
-- Reconciled collection: `C:\Users\darka\Documents\Projects\Stremio Add-on Tester\output\nuvio-collections-kaptain-mega-hybrid-2026-09-18-nuviodv-trakt.reconciled.json`.
+- Reconciled collection: `nuvio-collections-kaptain-mega-hybrid-2026-09-18-nuviodv-trakt.reconciled.json`.
 - Collection SHA-256: `08140C53D2842DAABD21D4DC5C219B73F0DD624FAB2D4CBE8EAB00D76DF1F3D8`.
 - Release workflow: `https://github.com/Darkaxt/NuvioMobile/actions/runs/35344780813`.
 - Release: `https://github.com/Darkaxt/NuvioMobile/releases/tag/v0.4.23-nuviodv.2`.

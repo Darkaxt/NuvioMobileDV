@@ -83,7 +83,7 @@ Authoritative specification: `PERSONAL_LIBMPV_FORK_SPEC.md`
   verification, successful public Android-only workflow, and independent
   verification of the downloaded GitHub release asset
 - Acceptance criteria satisfied: a dedicated 4096-bit RSA signing identity is
-  retained locally at `C:\Users\darka\.android\nuviodv-release.jks` with its
+  retained locally, outside this repository, with its
   password stored only as a DPAPI-protected recovery record; four required
   GitHub Actions secrets are configured; the Android-only workflow is defined;
   and a locally signed ARM64 release APK for `0.4.17-nuviodv.1`/`12201` passed

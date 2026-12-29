@@ -76,7 +76,8 @@ internal object AppUpdaterRepository {
                 ?: release.name.orEmpty()
             AppUpdate(
                 tag = tag,
-                title = release.name?.takeIf { it.isNotBlank() } ?: tag,
+                title = release.name?.takeIf { it.isNotBlank() && !VersionUtils.isSameVersion(it, tag) }
+                    ?: VersionUtils.normalize(tag),
                 notes = release.body.orEmpty(),
                 releaseUrl = release.htmlUrl,
                 assetName = asset.name,
