@@ -475,7 +475,7 @@ internal class ParallelRangeDataSource(
                     freeBuffer(pool.pollFirst() ?: break)
                 }
             }
-            globalBufferPool.clear()
+            // The empty queues stay: a download that ends now may already hold one, and its buffer must stay reachable.
             Log.d(TAG, "Cleared global buffer pool as all ParallelRangeDataSource instances are closed")
         }
     }

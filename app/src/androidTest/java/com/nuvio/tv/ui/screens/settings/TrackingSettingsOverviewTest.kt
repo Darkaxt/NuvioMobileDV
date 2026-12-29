@@ -12,6 +12,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performKeyInput
 import androidx.compose.ui.test.pressKey
@@ -23,6 +24,7 @@ import com.nuvio.tv.data.local.WatchProgressSource
 import com.nuvio.tv.data.simkl.SimklConnectionMode
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.ui.theme.NuvioTheme
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -114,10 +116,41 @@ class TrackingSettingsOverviewTest {
 
     @Test
     fun disconnectedTraktHidesItsProviderFeatures() {
-        setOverview()
+        var commentsChangedTo: Boolean? = null
+        composeRule.setContent {
+            NuvioTheme {
+                TrackingSettingsOverview(
+                    traktState = TraktUiState(showMetaComments = false),
+                    simklState = SimklSettingsUiState(),
+                    mdbListState = MdbListTrackerUiState(),
+                    trackingState = TrackingSettingsUiState(isReady = true),
+                    traktFocusRequester = remember { FocusRequester() },
+                    simklFocusRequester = remember { FocusRequester() },
+                    mdbListFocusRequester = remember { FocusRequester() },
+                    libraryFocusRequester = remember { FocusRequester() },
+                    watchProgressFocusRequester = remember { FocusRequester() },
+                    continueWatchingFocusRequester = remember { FocusRequester() },
+                    moreLikeThisFocusRequester = remember { FocusRequester() },
+                    onTraktClick = {},
+                    onSimklClick = {},
+                    onMdbListClick = {},
+                    onLibrarySourceClick = {},
+                    onWatchProgressClick = {},
+                    onContinueWatchingWindowClick = {},
+                    onCommentsChanged = { commentsChangedTo = it },
+                    onMoreLikeThisClick = {},
+                    onAnimeIdClick = {}
+                )
+            }
+        }
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.OVERVIEW_LIST).performScrollToIndex(1)
 
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.COMMENTS)
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .performClick()
+        assertEquals(true, commentsChangedTo)
         composeRule.onNodeWithTag(TrackingSettingsTestTags.CONTINUE_WATCHING).assertDoesNotExist()
-        composeRule.onNodeWithTag(TrackingSettingsTestTags.COMMENTS).assertDoesNotExist()
         composeRule.onNodeWithTag(TrackingSettingsTestTags.MORE_LIKE_THIS).assertDoesNotExist()
     }
 
@@ -131,14 +164,13 @@ class TrackingSettingsOverviewTest {
                 isReady = true
             )
         )
-        scrollToTraktFeatures()
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.OVERVIEW_LIST).performScrollToIndex(1)
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.COMMENTS).assertIsEnabled()
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.MORE_LIKE_THIS).assertIsEnabled()
 
+        scrollToTraktFeatures()
         composeRule.onNodeWithTag(TrackingSettingsTestTags.CONTINUE_WATCHING)
             .assertIsNotEnabled()
-        composeRule.onNodeWithTag(TrackingSettingsTestTags.COMMENTS)
-            .assertIsEnabled()
-        composeRule.onNodeWithTag(TrackingSettingsTestTags.MORE_LIKE_THIS)
-            .assertIsEnabled()
     }
 
     @Test
@@ -152,13 +184,12 @@ class TrackingSettingsOverviewTest {
                 isReady = true
             )
         )
-        scrollToTraktFeatures()
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.OVERVIEW_LIST).performScrollToIndex(1)
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.COMMENTS).assertIsEnabled()
+        composeRule.onNodeWithTag(TrackingSettingsTestTags.MORE_LIKE_THIS).assertIsEnabled()
 
+        scrollToTraktFeatures()
         composeRule.onNodeWithTag(TrackingSettingsTestTags.CONTINUE_WATCHING)
-            .assertIsEnabled()
-        composeRule.onNodeWithTag(TrackingSettingsTestTags.COMMENTS)
-            .assertIsEnabled()
-        composeRule.onNodeWithTag(TrackingSettingsTestTags.MORE_LIKE_THIS)
             .assertIsEnabled()
     }
 

@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.cancelChildren
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1360,6 +1361,21 @@ class ExternalPlaybackTracker @Inject constructor(
         isAutoLaunch = false
         ExternalPlaybackKeepAliveService.stop(appContext)
         Log.d(TAG, "Stopped tracking")
+    }
+
+    /**
+     * For a sign-out: forgets the title that was handed over, in memory and on disk, and stops everything that
+     * could still save or continue it. A result that comes later finds nothing and is ignored.
+     */
+    suspend fun forgetAccount() = withContext(Dispatchers.Main) {
+        scope.coroutineContext.cancelChildren()
+        dismissAutoNextOverlay()
+        autoPlayNextNavigationEvents.clear()
+        consumeAbortedAutoNextContinuation()
+        nextEpisodeSnapshot = ExternalNextEpisodeSnapshot.Unknown
+        autoNextEnabledForPendingLaunch = null
+        clearPersistedMetadata()
+        stopTracking()
     }
 
     /**

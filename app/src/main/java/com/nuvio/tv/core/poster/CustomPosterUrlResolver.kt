@@ -199,8 +199,8 @@ object CustomPosterUrlResolver {
         val prepared = Prepared(
             decoded = decoded,
             tokens = scanTokens(decoded),
-            rpdb = isRpdbFamily(decoded),
-            isRpdbHost = decoded.contains("ratingposterdb.com", ignoreCase = true),
+            rpdb = isKnownRatingHost(decoded),
+            isRpdbHost = hostMatchesDomain(decoded, "ratingposterdb.com"),
         )
         return preparedCache.putIfAbsent(pattern, prepared) ?: prepared
     }
@@ -375,8 +375,42 @@ object CustomPosterUrlResolver {
         "btttr.cc"
     )
 
-    private fun isRpdbFamily(pattern: String): Boolean =
-        RPDB_DOMAINS.any { domain -> domain in pattern }
+    /**
+     * Extracts the lowercased host of [url], ignoring path and query (whose case is preserved untouched).
+     * Works for both valid URLs and unparseable URL templates containing placeholders like `{id}`.
+     */
+    internal fun extractUrlHost(url: String): String? {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return null
+        val afterScheme = when {
+            "://" in trimmed -> trimmed.substringAfter("://")
+            trimmed.startsWith("//") -> trimmed.substring(2)
+            else -> trimmed
+        }
+        val authorityEnd = afterScheme.indexOfAny(charArrayOf('/', '?', '#'))
+        val authority = if (authorityEnd >= 0) afterScheme.substring(0, authorityEnd) else afterScheme
+        if (authority.isEmpty()) return null
+        val withoutUserInfo = authority.substringAfterLast('@')
+        val host = if (withoutUserInfo.startsWith("[")) {
+            withoutUserInfo.substringAfter('[').substringBefore(']')
+        } else {
+            withoutUserInfo.substringBefore(':')
+        }.trim().trimEnd('.')
+        return host.takeIf { it.isNotEmpty() }?.lowercase()
+    }
+
+    internal fun hostMatchesDomain(url: String, domain: String): Boolean {
+        val host = extractUrlHost(url) ?: return false
+        val target = domain.lowercase()
+        return host == target || host.endsWith(".$target")
+    }
+
+    internal fun isKnownRatingHost(url: String): Boolean {
+        val host = extractUrlHost(url) ?: return false
+        return RPDB_DOMAINS.any { domain -> host == domain || host.endsWith(".$domain") }
+    }
+
+    private fun isRpdbFamily(pattern: String): Boolean = isKnownRatingHost(pattern)
 
     private fun decodePatternPlaceholders(pattern: String): String {
         if ('%' !in pattern) return pattern

@@ -82,7 +82,7 @@ class ProviderCredentialSyncService @Inject constructor(
 
     suspend fun syncFromRemote(
         profileId: Int = profileManager.activeProfileId.value
-    ): Result<Boolean> = withContext(Dispatchers.IO) {
+    ): Result<Boolean> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         syncMutex.withLock {
             try {
                 val credentialScope = currentScope(profileId) ?: return@withLock Result.success(false)

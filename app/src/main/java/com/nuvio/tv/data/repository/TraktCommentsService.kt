@@ -5,6 +5,7 @@ import com.nuvio.tv.data.remote.dto.trakt.TraktCommentDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktIdsDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktSearchResultDto
 import com.nuvio.tv.data.repository.animereviews.RateLimitedException
+import com.nuvio.tv.data.repository.animereviews.toIdNumber
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.TraktCommentReview
@@ -53,8 +54,14 @@ class TraktCommentsService @Inject constructor(
         val pages: Map<Int, List<TraktCommentReview>>,
         val pageCount: Int,
         val itemCount: Int,
+        /** When its first page was fetched: all pages end together, as each begins where the one before ended. */
         val updatedAtMs: Long
     )
+
+    /** An age below 0 means that the clock was set back, and that nobody knows how old it is. */
+    private fun TimedCache.isFresh(): Boolean = nowMs() - updatedAtMs in 0..COMMENTS_CACHE_TTL_MS
+
+    internal var nowMs: () -> Long = { System.currentTimeMillis() }
 
     private val cacheMutex = Mutex()
     private val cache = mutableMapOf<String, TimedCache>()
@@ -65,9 +72,16 @@ class TraktCommentsService @Inject constructor(
         fallbackItemType: String? = null,
         targetEpisode: com.nuvio.tv.domain.model.Video? = null,
         page: Int = 1,
-        forceRefresh: Boolean = false
+        forceRefresh: Boolean = false,
+        allowBareNumericAsTrakt: Boolean = true
     ): TraktCommentsPage {
-        val target = resolveCommentsTarget(meta, fallbackItemId, fallbackItemType, targetEpisode)
+        val target = resolveCommentsTarget(
+            meta = meta,
+            fallbackItemId = fallbackItemId,
+            fallbackItemType = fallbackItemType,
+            targetEpisode = targetEpisode,
+            allowBareNumericAsTrakt = allowBareNumericAsTrakt
+        )
             ?: return TraktCommentsPage(
                 items = emptyList(),
                 currentPage = page,
@@ -97,7 +111,7 @@ class TraktCommentsService @Inject constructor(
                 val cached = cache[cacheKey]
                 if (
                     cached != null &&
-                    System.currentTimeMillis() - cached.updatedAtMs <= COMMENTS_CACHE_TTL_MS &&
+                    cached.isFresh() &&
                     cached.pages.containsKey(page)
                 ) {
                     return TraktCommentsPage(
@@ -157,16 +171,16 @@ class TraktCommentsService @Inject constructor(
         val selected = filterDisplayableComments(comments).map { toReviewModel(it, appContext) }
 
         cacheMutex.withLock {
-            val now = System.currentTimeMillis()
-            val cached = cache[cacheKey]
+            val now = nowMs()
+            // Pages after this one may no longer follow it, and expired ones must not count as new.
+            cache.keys.filterNot { cache.getValue(it).isFresh() }.forEach(cache::remove)
+            val kept = cache[cacheKey]
             cache[cacheKey] = TimedCache(
-                pages = (cached?.pages.orEmpty() + (page to selected)),
+                pages = kept?.pages.orEmpty().filterKeys { it < page } + (page to selected),
                 pageCount = pageCount,
                 itemCount = itemCount,
-                updatedAtMs = now
+                updatedAtMs = kept?.updatedAtMs ?: now
             )
-            val oldest = now - COMMENTS_CACHE_TTL_MS
-            cache.keys.filter { cache.getValue(it).updatedAtMs < oldest }.forEach(cache::remove)
             while (cache.size > COMMENTS_CACHE_MAX_TITLES) cache.remove(cache.keys.first())
         }
 
@@ -182,14 +196,19 @@ class TraktCommentsService @Inject constructor(
         meta: Meta,
         fallbackItemId: String?,
         fallbackItemType: String?,
-        targetEpisode: com.nuvio.tv.domain.model.Video?
+        targetEpisode: com.nuvio.tv.domain.model.Video?,
+        allowBareNumericAsTrakt: Boolean = true
     ): ResolvedCommentsTarget? {
         val type = resolveCommentsType(
             meta = meta,
             fallbackItemType = fallbackItemType,
             targetEpisode = targetEpisode
         ) ?: return null
-        val directPathId = resolveDirectPathId(meta = meta, fallbackItemId = fallbackItemId)
+        val directPathId = resolveDirectPathId(
+            meta = meta,
+            fallbackItemId = fallbackItemId,
+            allowBareNumericAsTrakt = allowBareNumericAsTrakt
+        )
         if (!directPathId.isNullOrBlank()) {
             return ResolvedCommentsTarget(
                 type = type,
@@ -271,10 +290,11 @@ class TraktCommentsService @Inject constructor(
         fallbackItemId: String? = null,
         fallbackItemType: String? = null,
         targetEpisode: com.nuvio.tv.domain.model.Video? = null,
-        page: Int = 1
+        page: Int = 1,
+        allowBareNumericAsTrakt: Boolean = true
     ): TraktCommentsPage? {
         val type = resolveCommentsType(meta, fallbackItemType, targetEpisode) ?: return null
-        val pathId = resolveDirectPathId(meta, fallbackItemId) ?: return null
+        val pathId = resolveDirectPathId(meta, fallbackItemId, allowBareNumericAsTrakt) ?: return null
         val cacheKey = buildString {
             append(type.apiValue)
             append('|')
@@ -287,27 +307,41 @@ class TraktCommentsService @Inject constructor(
             }
         }
         val cached = cacheMutex.withLock { cache[cacheKey] } ?: return null
-        if (System.currentTimeMillis() - cached.updatedAtMs > COMMENTS_CACHE_TTL_MS) return null
+        if (!cached.isFresh()) return null
         return cached.pages[page]?.let { TraktCommentsPage(it, page, cached.pageCount, cached.itemCount) }
     }
 
-    internal fun hasDirectOrTmdbId(meta: Meta, fallbackItemId: String?): Boolean {
-        return !resolveDirectPathId(meta, fallbackItemId).isNullOrBlank() ||
+    internal fun hasDirectOrTmdbId(
+        meta: Meta,
+        fallbackItemId: String?,
+        allowBareNumericAsTrakt: Boolean = true
+    ): Boolean {
+        return !resolveDirectPathId(meta, fallbackItemId, allowBareNumericAsTrakt).isNullOrBlank() ||
             resolveTmdbCandidate(meta, fallbackItemId) != null
     }
 
-    private fun resolveDirectPathId(meta: Meta, fallbackItemId: String?): String? {
+    private fun resolveDirectPathId(
+        meta: Meta,
+        fallbackItemId: String?,
+        allowBareNumericAsTrakt: Boolean = true
+    ): String? {
         meta.imdbId?.takeIf { it.isNotBlank() }?.let { return it }
+        meta.externalIds?.imdb?.takeIf { it.isNotBlank() }?.let { return it }
 
         val metaIds = parseContentIds(meta.id)
         metaIds.imdb?.takeIf { it.isNotBlank() }?.let { return it }
-        metaIds.trakt?.let { return it.toString() }
+        if (allowBareNumericAsTrakt || meta.id.trim().startsWith("trakt:", ignoreCase = true)) {
+            metaIds.trakt?.let { return it.toString() }
+        }
+        meta.externalIds?.trakt.toIdNumber()?.let { return it.toString() }
 
         meta.slug?.takeIf { it.isNotBlank() }?.let { return it }
 
         val fallbackIds = parseContentIds(fallbackItemId)
         fallbackIds.imdb?.takeIf { it.isNotBlank() }?.let { return it }
-        fallbackIds.trakt?.let { return it.toString() }
+        if (allowBareNumericAsTrakt || fallbackItemId?.trim()?.startsWith("trakt:", ignoreCase = true) == true) {
+            fallbackIds.trakt?.let { return it.toString() }
+        }
 
         return null
     }
@@ -315,6 +349,8 @@ class TraktCommentsService @Inject constructor(
     private fun resolveTmdbCandidate(meta: Meta, fallbackItemId: String?): Int? {
         val metaIds = parseContentIds(meta.id)
         if (metaIds.tmdb != null) return metaIds.tmdb
+
+        meta.externalIds?.tmdb.toIdNumber()?.let { return it }
 
         return parseContentIds(fallbackItemId).tmdb
     }

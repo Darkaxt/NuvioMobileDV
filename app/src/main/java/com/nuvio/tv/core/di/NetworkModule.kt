@@ -3,6 +3,7 @@ package com.nuvio.tv.core.di
 import android.content.Context
 import android.util.Log
 import com.nuvio.tv.BuildConfig
+import com.nuvio.tv.core.network.AccountHttpCaches
 import com.nuvio.tv.core.network.NoDelaySocketFactory
 import com.nuvio.tv.data.remote.api.AddonApi
 import com.nuvio.tv.data.remote.api.AniSkipApi
@@ -118,6 +119,7 @@ object NetworkModule {
                 chain.proceed(request)
             }
             .addInterceptor(SentryNetworkBreadcrumbInterceptor())
+            .addNetworkInterceptor(AccountHttpCaches.interceptor)
             // Prevent OkHttp from caching error responses (4xx/5xx).
             .addNetworkInterceptor { chain ->
                 val response = chain.proceed(chain.request())

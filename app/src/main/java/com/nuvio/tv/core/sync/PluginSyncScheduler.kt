@@ -5,7 +5,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import kotlin.coroutines.coroutineContext
 
 /**
@@ -37,7 +36,7 @@ internal class PluginSyncScheduler(
             }
             this.profileId = profileId
             val generation = currentGeneration()
-            job = scope.launch(PluginSyncProfile(profileId)) {
+            job = AccountWrites.launch(scope, PluginSyncProfile(profileId)) {
                 run(profileId, generation)
             }
             previous

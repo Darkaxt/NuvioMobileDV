@@ -5,6 +5,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AccountWrites
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -14,7 +15,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -51,11 +51,15 @@ class WatchedSeriesStateHolder @Inject constructor(
     private var revalidateAfterMap: Map<String, Long> = emptyMap()
     @Volatile
     private var loadedForProfileId: Int? = null
+    /** After a sign-out the next account has a profile of the same number. */
+    @Volatile
+    private var loadedForAccount: Long? = null
 
     private fun store(profileId: Int = profileManager.activeProfileId.value) = factory.get(profileId, FEATURE)
 
     suspend fun loadFromDisk(profileId: Int = profileManager.activeProfileId.value) {
-        if (loadedForProfileId == profileId) return
+        val account = AccountWrites.ticket().account
+        if (loadedForProfileId == profileId && loadedForAccount == account) return
         // Ids still in memory belong to the previously loaded profile.
         val switchingProfile = loadedForProfileId != null
         val prefs = store(profileId).data.first()
@@ -74,12 +78,13 @@ class WatchedSeriesStateHolder @Inject constructor(
             _fullyWatchedSeriesIds.value = persisted
         }
         loadedForProfileId = profileId
+        loadedForAccount = account
     }
 
     fun update(ids: Set<String>) {
         _fullyWatchedSeriesIds.value = ids
         val profileId = profileManager.activeProfileId.value
-        scope.launch {
+        AccountWrites.launch(scope) {
             store(profileId).edit { prefs -> prefs[KEY] = ids }
         }
     }
@@ -127,7 +132,7 @@ class WatchedSeriesStateHolder @Inject constructor(
 
         revalidateAfterMap = updated
         if (idsChanged || deadlinesChanged) {
-            scope.launch {
+            AccountWrites.launch(scope) {
                 store(profileId).edit { prefs ->
                     prefs[KEY] = ids
                     prefs[REVALIDATE_KEY] = gson.toJson(updated)
@@ -157,7 +162,7 @@ class WatchedSeriesStateHolder @Inject constructor(
      */
     fun clearValidationState(profileId: Int = profileManager.activeProfileId.value) {
         revalidateAfterMap = emptyMap()
-        scope.launch {
+        AccountWrites.launch(scope) {
             store(profileId).edit { prefs -> prefs.remove(REVALIDATE_KEY) }
         }
     }

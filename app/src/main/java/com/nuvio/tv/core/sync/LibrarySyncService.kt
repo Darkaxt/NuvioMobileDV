@@ -53,7 +53,7 @@ class LibrarySyncService @Inject constructor(
 
     suspend fun syncFromRemote(
         profileId: Int
-    ): Result<LibraryRemoteSyncResult> = withContext(Dispatchers.IO) {
+    ): Result<LibraryRemoteSyncResult> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         syncMutex.withLock {
             try {
                 var state = localStore.getSyncState(profileId)

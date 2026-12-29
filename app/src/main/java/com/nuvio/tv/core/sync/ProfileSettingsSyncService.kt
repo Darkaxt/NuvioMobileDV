@@ -244,7 +244,7 @@ class ProfileSettingsSyncService @Inject constructor(
         }
     }
 
-    suspend fun pullCurrentProfileFromRemote(): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun pullCurrentProfileFromRemote(): Result<Boolean> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         syncMutex.withLock {
             try {
                 val profileId = profileManager.activeProfileId.value
@@ -280,7 +280,7 @@ class ProfileSettingsSyncService @Inject constructor(
         targetProfileId: Int,
         copyProviderCredentials: Boolean = false
     ): Result<Unit> =
-        withContext(Dispatchers.IO) {
+        withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
             syncMutex.withLock {
                 try {
                     require(sourceProfileId != targetProfileId)

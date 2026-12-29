@@ -20,9 +20,12 @@ import kotlinx.coroutines.withTimeout
 import okhttp3.OkHttpClient
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeMark
+import kotlin.time.TimeSource
 
 private const val SOURCE_TIMEOUT_MS = 8_000L
-private const val DEFAULT_RATE_LIMIT_COOLDOWN_MS = 60_000L
+private val DEFAULT_RATE_LIMIT_COOLDOWN = 60.seconds
 private const val MAL_FALLBACK_THRESHOLD = 5
 
 // One hanging page can be that season's fault. After the second the service itself hangs.
@@ -32,17 +35,21 @@ internal class AnimeCommentsRepositoryCore(
     private val isTraktConnected: suspend () -> Boolean,
     private val activeProfileId: () -> Int,
     private val hasDirectTraktOrTmdbId: (Meta, String?) -> Boolean,
-    private val fetchTrakt: suspend (Meta, String?, String?, Video?, Int, Boolean) -> TraktCommentsPage,
-    private val cachedTrakt: suspend (Meta, String?, String?, Video?, Int) -> TraktCommentsPage? = { _, _, _, _, _ -> null },
-    private val resolveAnimeIds: suspend (Meta, String?, String?) -> ResolvedAnimeIds,
+    /** The last value: whether the title is an anime, as decided once for the whole request. */
+    private val fetchTrakt: suspend (Meta, String?, String?, Video?, Int, Boolean, Boolean) -> TraktCommentsPage,
+    private val cachedTrakt: suspend (Meta, String?, String?, Video?, Int, Boolean) -> TraktCommentsPage? = { _, _, _, _, _, _ -> null },
+    private val resolveAnimeIds: suspend (Meta, String?, String?, Boolean) -> ResolvedAnimeIds,
     private val fetchAniList: suspend (ResolvedAnimeIds, Int) -> SourceReviewsPage,
     private val fetchMyAnimeList: suspend (List<MalPage>, Map<Int, String>, Long) -> MalFetchResult,
     private val nowMs: () -> Long = { System.currentTimeMillis() },
+    /** For the pauses after a refusal: a change of the device's clock neither ends nor prolongs them. */
+    private val clock: TimeSource = TimeSource.Monotonic,
     private val sourceTimeoutMs: Long = SOURCE_TIMEOUT_MS
 ) {
     private val stateMutex = Mutex()
     private val cache = CommentsPageCache { nowMs() }
-    private val rateLimitUntilMs = mutableMapOf<CommentSource, Long>()
+    /** Until when a source that refused is left alone. */
+    private val rateLimits = mutableMapOf<CommentSource, TimeMark>()
 
     internal suspend fun cachedTitleCount(): Int = stateMutex.withLock { cache.titleCount }
 
@@ -53,11 +60,13 @@ internal class AnimeCommentsRepositoryCore(
         targetEpisode: Video? = null,
         page: Int = 1,
         forceRefresh: Boolean = false,
-        profileId: Int = activeProfileId()
+        profileId: Int = activeProfileId(),
+        forceAnimeCandidate: Boolean = false
     ): TraktCommentsPage {
+        val isAnime = forceAnimeCandidate || AnimeIdResolver.isAnimeCandidate(meta, fallbackItemId, fallbackItemType)
         // Episode comments stay Trakt-only; non-anime titles stay Trakt-only.
-        if (targetEpisode != null || !AnimeIdResolver.isAnimeCandidate(meta, fallbackItemId, fallbackItemType)) {
-            return getTraktOnlyPage(meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh)
+        if (targetEpisode != null || !isAnime) {
+            return getTraktOnlyPage(meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh, isAnime)
         }
 
         // Every page of MyAnimeList is tried once before one that failed is asked again by a retry.
@@ -79,17 +88,18 @@ internal class AnimeCommentsRepositoryCore(
         fallbackItemType: String?,
         targetEpisode: Video?,
         page: Int,
-        forceRefresh: Boolean
+        forceRefresh: Boolean,
+        isAnime: Boolean
     ): TraktCommentsPage {
         val none = TraktCommentsPage(emptyList(), page, 0, 0)
         if (!isTraktConnected()) return none
         checkRateLimitCooldown(CommentSource.TRAKT)?.let { pause ->
-            return (if (forceRefresh) null else cachedTrakt(meta, fallbackItemId, fallbackItemType, targetEpisode, page))
+            return (if (forceRefresh) null else cachedTrakt(meta, fallbackItemId, fallbackItemType, targetEpisode, page, isAnime))
                 ?: throw pause
         }
         return try {
             withTimeout(sourceTimeoutMs) {
-                fetchTrakt(meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh)
+                fetchTrakt(meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh, isAnime)
             }
         } catch (e: TimeoutCancellationException) {
             throw IllegalStateException("Trakt timed out", e)
@@ -134,7 +144,7 @@ internal class AnimeCommentsRepositoryCore(
     suspend fun clearCache() {
         stateMutex.withLock {
             cache.clear()
-            rateLimitUntilMs.clear()
+            rateLimits.clear()
         }
     }
 
@@ -164,14 +174,16 @@ internal class AnimeCommentsRepositoryCore(
         // The title's own AniList or MyAnimeList number needs no lookup.
         val directIds = AnimeIdResolver.directIds(meta, fallbackItemId)
 
-        val lookupDeferred = async { cursors.ids?.let { Lookup(it) } ?: lookUp(meta, fallbackItemId, fallbackItemType, directIds) }
+        val lookupDeferred = async {
+            cursors.ids?.let { Lookup(it) } ?: lookUp(meta, fallbackItemId, fallbackItemType, directIds, isRetry = forceRefresh)
+        }
         val traktDeferred = traktPageToAsk?.let { page ->
             async {
-                // If title only had an anime id, use ARM's matching IMDb id for Trakt (never a TMDB season link).
+                // If title only had an anime id, use the list's matching IMDb id for Trakt.
                 val target = if (hasDirectTraktId) meta else metaForTrakt(meta, fallbackItemType, lookupDeferred.await().ids)
                 target?.let {
                     runSource(CommentSource.TRAKT) {
-                        fetchTrakt(it, fallbackItemId, fallbackItemType, null, page, forceRefresh)
+                        fetchTrakt(it, fallbackItemId, fallbackItemType, null, page, forceRefresh, true)
                     }
                 }
             }
@@ -259,13 +271,14 @@ internal class AnimeCommentsRepositoryCore(
         meta: Meta,
         fallbackItemId: String?,
         fallbackItemType: String?,
-        directIds: ResolvedAnimeIds
+        directIds: ResolvedAnimeIds,
+        isRetry: Boolean
     ): Lookup =
         try {
-            val ids = withTimeout(sourceTimeoutMs) { resolveAnimeIds(meta, fallbackItemId, fallbackItemType) }
+            val ids = withTimeout(sourceTimeoutMs) { resolveAnimeIds(meta, fallbackItemId, fallbackItemType, isRetry) }
             Lookup(ids, ids.lookupError)
         } catch (e: TimeoutCancellationException) {
-            Lookup(directIds, IllegalStateException("ARM timed out", e))
+            Lookup(directIds, IllegalStateException("The anime list timed out", e))
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -355,13 +368,13 @@ internal class AnimeCommentsRepositoryCore(
     }
 
     private suspend fun checkRateLimitCooldown(source: CommentSource): RateLimitedException? {
-        val until = stateMutex.withLock { rateLimitUntilMs[source] } ?: return null
-        val remainingMs = until - nowMs()
-        if (remainingMs <= 0L) {
-            stateMutex.withLock { rateLimitUntilMs.remove(source) }
+        val end = stateMutex.withLock { rateLimits[source] } ?: return null
+        val remaining = -end.elapsedNow()
+        if (!remaining.isPositive()) {
+            stateMutex.withLock { rateLimits.remove(source) }
             return null
         }
-        val remainingSec = (remainingMs + 999L) / 1000L
+        val remainingSec = remaining.inWholeSeconds.let { if (remaining > it.seconds) it + 1 else it }
         return RateLimitedException(
             "${source.displayName} rate limit active (${remainingSec}s remaining)",
             retryAfterSeconds = remainingSec
@@ -369,9 +382,9 @@ internal class AnimeCommentsRepositoryCore(
     }
 
     private suspend fun recordRateLimit(source: CommentSource, retryAfterSeconds: Long?) {
-        val cooldownMs = (retryAfterSeconds?.takeIf { it > 0 }?.times(1000L)) ?: DEFAULT_RATE_LIMIT_COOLDOWN_MS
+        val cooldown = retryAfterSeconds?.takeIf { it > 0 }?.seconds ?: DEFAULT_RATE_LIMIT_COOLDOWN
         stateMutex.withLock {
-            rateLimitUntilMs[source] = nowMs() + cooldownMs
+            rateLimits[source] = clock.markNow() + cooldown
         }
     }
 }
@@ -381,33 +394,36 @@ class AnimeCommentsRepository @Inject constructor(
     private val traktCommentsService: TraktCommentsService,
     private val traktAuthDataStore: TraktAuthDataStore,
     private val profileManager: ProfileManager,
-    okHttpClient: OkHttpClient
+    okHttpClient: OkHttpClient,
+    animeListPlatform: AndroidAnimeListPlatform
 ) {
+    private val animeList = AnimeListStore(animeListPlatform)
     private val httpClient = AnimeReviewsHttpClient(okHttpClient)
 
     private val core = AnimeCommentsRepositoryCore(
         isTraktConnected = { traktAuthDataStore.isEffectivelyAuthenticated.first() },
         activeProfileId = { profileManager.activeProfileId.value },
         hasDirectTraktOrTmdbId = { meta, fallbackItemId ->
-            traktCommentsService.hasDirectOrTmdbId(meta, fallbackItemId)
+            traktCommentsService.hasDirectOrTmdbId(meta, fallbackItemId, allowBareNumericAsTrakt = false)
         },
-        fetchTrakt = { meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh ->
+        fetchTrakt = { meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh, isAnime ->
             traktCommentsService.getCommentsPage(
                 meta = meta,
                 fallbackItemId = fallbackItemId,
                 fallbackItemType = fallbackItemType,
                 targetEpisode = targetEpisode,
                 page = page,
-                forceRefresh = forceRefresh
+                forceRefresh = forceRefresh,
+                allowBareNumericAsTrakt = !isAnime
             )
         },
-        cachedTrakt = { meta, fallbackItemId, fallbackItemType, targetEpisode, page ->
-            traktCommentsService.cachedPage(meta, fallbackItemId, fallbackItemType, targetEpisode, page)
+        cachedTrakt = { meta, fallbackItemId, fallbackItemType, targetEpisode, page, isAnime ->
+            traktCommentsService.cachedPage(
+                meta, fallbackItemId, fallbackItemType, targetEpisode, page, allowBareNumericAsTrakt = !isAnime
+            )
         },
-        resolveAnimeIds = { meta, fallbackItemId, fallbackItemType ->
-            AnimeIdResolver.resolve(meta, fallbackItemId, fallbackItemType) { url ->
-                AnimeIdResolver.defaultArmFetch(httpClient, url)
-            }
+        resolveAnimeIds = { meta, fallbackItemId, fallbackItemType, isRetry ->
+            AnimeIdResolver.resolve(meta, fallbackItemId, fallbackItemType, animeList, isRetry)
         },
         fetchAniList = { ids, page ->
             AniListReviewsSource.fetchReviewsPage(
@@ -437,7 +453,8 @@ class AnimeCommentsRepository @Inject constructor(
         targetEpisode: Video? = null,
         page: Int = 1,
         forceRefresh: Boolean = false,
-        profileId: Int = profileManager.activeProfileId.value
+        profileId: Int = profileManager.activeProfileId.value,
+        forceAnimeCandidate: Boolean = false
     ): TraktCommentsPage = core.getCommentsPage(
         meta = meta,
         fallbackItemId = fallbackItemId,
@@ -445,7 +462,8 @@ class AnimeCommentsRepository @Inject constructor(
         targetEpisode = targetEpisode,
         page = page,
         forceRefresh = forceRefresh,
-        profileId = profileId
+        profileId = profileId,
+        forceAnimeCandidate = forceAnimeCandidate
     )
 
     fun isAnimeCandidate(

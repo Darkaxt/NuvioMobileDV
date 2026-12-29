@@ -2,6 +2,7 @@ package com.nuvio.tv.data.repository
 
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.sync.WatchProgressSyncService
 import com.nuvio.tv.core.sync.WatchStateMutationStore
 import com.nuvio.tv.core.sync.WatchedItemsSyncService
@@ -473,7 +474,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
                                     canAttemptMetadata(key)
                             }
                             if (needsArtwork.isNotEmpty()) {
-                                syncScope.launch { hydrateProgressArtwork(needsArtwork, profileId) }
+                                AccountWrites.launch(syncScope) { hydrateProgressArtwork(needsArtwork, profileId) }
                             }
                         }
                 }

@@ -11,6 +11,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TestTimeSource
 
 class AnimeReviewsPagingTest {
 
@@ -29,12 +31,12 @@ class AnimeReviewsPagingTest {
             isTraktConnected = { true },
             activeProfileId = { 1 },
             hasDirectTraktOrTmdbId = { meta, _ -> !meta.imdbId.isNullOrBlank() },
-            fetchTrakt = { meta, _, _, _, page, _ ->
+            fetchTrakt = { meta, _, _, _, page, _, _ ->
                 traktImdbs += meta.imdbId
                 TraktCommentsPage(listOf(review(1, CommentSource.TRAKT)), page, 1, 1)
             },
-            resolveAnimeIds = { _, _, _ ->
-                ResolvedAnimeIds(listOf(ArmEntry(anilist = 16498, myanimelist = 16498, kitsu = 7442, imdb = "tt9999999")))
+            resolveAnimeIds = { _, _, _, _ ->
+                ResolvedAnimeIds(listOf(AnimeEntry(anilist = 16498, myanimelist = 16498, kitsu = 7442, imdb = listOf("tt9999999"))))
             },
             fetchAniList = { _, _ -> SourceReviewsPage(listOf(review(2, CommentSource.ANILIST))) },
             fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) }
@@ -50,12 +52,13 @@ class AnimeReviewsPagingTest {
     fun underFiveRuleTriggersMalFallbackAndRespectsFourTwentyNineCooldown() = runTest {
         var now = 1_000L
         var malCalls = 0
+        val clock = TestTimeSource()
         val repo = AnimeCommentsRepositoryCore(
             isTraktConnected = { false },
             activeProfileId = { 1 },
             hasDirectTraktOrTmdbId = { _, _ -> false },
-            fetchTrakt = { _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
-            resolveAnimeIds = { _, _, _ -> ResolvedAnimeIds(listOf(ArmEntry(anilist = 10, myanimelist = 20))) },
+            fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+            resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10, myanimelist = 20))) },
             fetchAniList = { _, _ -> SourceReviewsPage(listOf(review(1, CommentSource.ANILIST))) },
             fetchMyAnimeList = { pending, _, _ ->
                 malCalls++
@@ -65,7 +68,8 @@ class AnimeReviewsPagingTest {
                     MalFetchResult(listOf(review(2, CommentSource.MYANIMELIST)))
                 }
             },
-            nowMs = { now }
+            nowMs = { now },
+            clock = clock
         )
 
         val p1 = repo.getCommentsPage(testMeta(id = "anilist:10"))
@@ -74,11 +78,13 @@ class AnimeReviewsPagingTest {
 
         // Different title during 30s cooldown must not call MAL again.
         now += 10_000L
+        clock += 10.seconds
         repo.getCommentsPage(testMeta(id = "anilist:11"))
         assertEquals(1, malCalls)
 
         // After cooldown expires, MAL is called again.
         now += 25_000L
+        clock += 25.seconds
         val p3 = repo.getCommentsPage(testMeta(id = "anilist:12"))
         assertEquals(2, malCalls)
         assertEquals(2, p3.items.size)
@@ -101,7 +107,7 @@ class AnimeReviewsPagingTest {
             isTraktConnected = { traktConnected },
             activeProfileId = { 1 },
             hasDirectTraktOrTmdbId = { _, _ -> true },
-            fetchTrakt = { _, _, _, ep, page, _ ->
+            fetchTrakt = { _, _, _, ep, page, _, _ ->
                 TraktCommentsPage(
                     items = listOf(review(if (ep != null) 99 else 1, CommentSource.TRAKT)),
                     currentPage = page,
@@ -109,7 +115,7 @@ class AnimeReviewsPagingTest {
                     itemCount = 1
                 )
             },
-            resolveAnimeIds = { _, _, _ -> ResolvedAnimeIds(listOf(ArmEntry(anilist = 10))) },
+            resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
             fetchAniList = { _, _ ->
                 aniListCalled = true
                 SourceReviewsPage(listOf(review(2, CommentSource.ANILIST)))
@@ -138,8 +144,8 @@ class AnimeReviewsPagingTest {
             isTraktConnected = { false },
             activeProfileId = { activeProfile },
             hasDirectTraktOrTmdbId = { _, _ -> false },
-            fetchTrakt = { _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
-            resolveAnimeIds = { _, _, _ -> ResolvedAnimeIds(listOf(ArmEntry(anilist = 10))) },
+            fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+            resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
             fetchAniList = { _, _ ->
                 aniListCalls++
                 activeProfile = 2
@@ -153,13 +159,71 @@ class AnimeReviewsPagingTest {
     }
 
     @Test
+    fun incompletePageIsNotKeptWhenTheClockIsSetBack() = runTest {
+        var now = 100 * 60_000L
+        var isListThere = false
+        val repo = AnimeCommentsRepositoryCore(
+            isTraktConnected = { false },
+            activeProfileId = { 1 },
+            hasDirectTraktOrTmdbId = { _, _ -> false },
+            fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+            resolveAnimeIds = { _, _, _, _ ->
+                ResolvedAnimeIds(
+                    listOf(AnimeEntry(anilist = if (isListThere) 5 else 4)),
+                    lookupError = if (isListThere) null else IllegalStateException("not there yet")
+                )
+            },
+            fetchAniList = { ids, _ -> SourceReviewsPage(List(5) { review(ids.anilistIds.single() * 10L + it, CommentSource.ANILIST) }) },
+            fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) },
+            nowMs = { now }
+        )
+        // With an AniList number of its own the title would always be asked for by that one.
+        assertEquals(40L, repo.getCommentsPage(testMeta("mal:4")).items.first().id)
+        isListThere = true
+        now -= 60 * 60_000L
+        assertEquals(50L, repo.getCommentsPage(testMeta("mal:4")).items.first().id)
+    }
+
+    @Test
+    fun refusalLastsItsTimeWhateverTheClockIsSetTo() = runTest {
+        for (change in listOf(-60 * 60_000L, 60 * 60_000L)) {
+            var now = 100 * 60_000L
+            var asked = 0
+            val clock = TestTimeSource()
+            val repo = AnimeCommentsRepositoryCore(
+                isTraktConnected = { false },
+                activeProfileId = { 1 },
+                hasDirectTraktOrTmdbId = { _, _ -> false },
+                fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+                resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
+                fetchAniList = { _, _ ->
+                    asked++
+                    if (asked == 1) throw RateLimitedException("429", retryAfterSeconds = 30)
+                    SourceReviewsPage(List(5) { review(it.toLong(), CommentSource.ANILIST) })
+                },
+                fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) },
+                nowMs = { now },
+                clock = clock
+            )
+            runCatching { repo.getCommentsPage(testMeta("anilist:10")) }
+            now += change
+            clock += 10.seconds
+            runCatching { repo.getCommentsPage(testMeta("anilist:10"), forceRefresh = true) }
+            assertEquals(1, asked)
+            clock += 20.seconds
+            assertEquals(5, repo.getCommentsPage(testMeta("anilist:10"), forceRefresh = true).items.size)
+            assertEquals(2, asked)
+        }
+    }
+
+    @Test
     fun cacheIsBoundedToTwentyTitles() = runTest {
         val repo = AnimeCommentsRepositoryCore(
             isTraktConnected = { false },
             activeProfileId = { 1 },
             hasDirectTraktOrTmdbId = { _, _ -> false },
-            fetchTrakt = { _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
-            resolveAnimeIds = { meta, _, _ -> ResolvedAnimeIds(listOf(ArmEntry(anilist = meta.id.substringAfter(":").toInt()))) },
+            fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+            resolveAnimeIds = { meta, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = meta.id.substringAfter(":").toInt()))) },
             fetchAniList = { _, _ -> SourceReviewsPage(List(5) { review(it.toLong() + 1, CommentSource.ANILIST) }) },
             fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) }
         )
@@ -176,13 +240,13 @@ class AnimeReviewsPagingTest {
             isTraktConnected = { false },
             activeProfileId = { 1 },
             hasDirectTraktOrTmdbId = { _, _ -> false },
-            fetchTrakt = { _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
-            resolveAnimeIds = { meta, _, _ ->
+            fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+            resolveAnimeIds = { meta, _, _, _ ->
                 calls++
                 if (meta.imdbId == "tt2222222") {
                     ResolvedAnimeIds(emptyList())
                 } else {
-                    ResolvedAnimeIds(listOf(ArmEntry(anilist = 10)))
+                    ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10)))
                 }
             },
             fetchAniList = { _, _ -> SourceReviewsPage(List(5) { review(it.toLong() + 1, CommentSource.ANILIST) }) },
@@ -214,8 +278,8 @@ class AnimeReviewsPagingTest {
         isTraktConnected = { false },
         activeProfileId = { 1 },
         hasDirectTraktOrTmdbId = { _, _ -> false },
-        fetchTrakt = { _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
-        resolveAnimeIds = { _, _, _ -> ResolvedAnimeIds((1..seasons).map { ArmEntry(myanimelist = it) }) },
+        fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+        resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds((1..seasons).map { AnimeEntry(myanimelist = it) }) },
         fetchAniList = { _, _ -> SourceReviewsPage(emptyList()) },
         fetchMyAnimeList = { pending, labels, timeout ->
             val asked = mutableListOf<Int>()
@@ -305,9 +369,9 @@ class AnimeReviewsPagingTest {
             isTraktConnected = { false },
             activeProfileId = { 1 },
             hasDirectTraktOrTmdbId = { _, _ -> false },
-            fetchTrakt = { _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
+            fetchTrakt = { _, _, _, _, _, _, _ -> TraktCommentsPage(emptyList(), 1, 0, 0) },
             // Three batches at AniList, of which only the last has a review.
-            resolveAnimeIds = { _, _, _ -> ResolvedAnimeIds((1..60).map { ArmEntry(anilist = it, myanimelist = it) }) },
+            resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds((1..60).map { AnimeEntry(anilist = it, myanimelist = it) }) },
             fetchAniList = { ids, _ ->
                 SourceReviewsPage(if (60 in ids.anilistIds) listOf(review(60, CommentSource.ANILIST)) else emptyList())
             },

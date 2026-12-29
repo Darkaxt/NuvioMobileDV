@@ -371,6 +371,13 @@ fun CommentsSection(
                     Button(
                         onClick = onRetry,
                         modifier = Modifier
+                            .then(
+                                if (rowEntryFocusRequester != null) {
+                                    Modifier.focusRequester(rowEntryFocusRequester)
+                                } else {
+                                    Modifier
+                                }
+                            )
                             .focusRequester(firstItemFocusRequester)
                             .then(
                                 if (canToggleEpisodeComments) {

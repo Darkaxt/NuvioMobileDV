@@ -4,6 +4,7 @@ import android.content.Context
 import android.util.Log
 import android.widget.Toast
 import com.nuvio.tv.R
+import com.nuvio.tv.core.sync.AccountWrites
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -55,7 +56,7 @@ class ServerWatched internal constructor(
     fun apply(marks: List<ServerWatchMark>, played: Boolean, onFailed: suspend (List<ServerWatchMark>) -> Unit): Job? {
         val targets = marks.mapNotNull { mark -> mark.serverRef()?.let { it to mark } }.distinctBy { it.first }
         if (targets.isEmpty()) return null
-        return scope.launch {
+        return AccountWrites.launch(scope) {
             val failed = write(targets, played)
             if (failed.isEmpty()) {
                 Log.i(TAG, "Marked ${targets.size} server items played=$played")

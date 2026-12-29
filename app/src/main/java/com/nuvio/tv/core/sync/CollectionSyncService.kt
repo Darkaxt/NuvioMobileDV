@@ -83,7 +83,7 @@ class CollectionSyncService @Inject constructor(
      * Pull remote collections JSON and apply locally.
      * Returns true if local state was updated.
      */
-    suspend fun pullFromRemote(): Result<Boolean> = withContext(Dispatchers.IO) {
+    suspend fun pullFromRemote(): Result<Boolean> = withContext(Dispatchers.IO + AccountWrites.currentTicket()) {
         try {
             val profileId = profileManager.activeProfileId.value
 
