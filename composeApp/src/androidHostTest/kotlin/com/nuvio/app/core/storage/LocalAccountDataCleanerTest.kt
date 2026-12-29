@@ -7,15 +7,22 @@ import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.CustomPosterUrlStorage
 import com.nuvio.app.features.debrid.DebridSettingsStorage
 import com.nuvio.app.features.downloads.DownloadsStorage
+import com.nuvio.app.features.mdblist.MdbListScoresStorage
+import com.nuvio.app.features.mdblist.MdbListServer
+import com.nuvio.app.features.mdblist.MdbListServerStorage
 import com.nuvio.app.features.mdblist.MdbListSettingsRepository
 import com.nuvio.app.features.mdblist.MdbListSettingsStorage
 import com.nuvio.app.features.mdblist.PlatformMdbListAuthPersistence
+import com.nuvio.app.features.mdblist.PlatformMdbListScoresStorage
 import com.nuvio.app.features.mdblist.PlatformMdbListSyncStorage
+import com.nuvio.app.features.mdblist.initializeScoresStorages
+import com.nuvio.app.features.mdblist.scoresAccess
 import com.nuvio.app.features.playback.classification.AndroidAnimationToggles
 import com.nuvio.app.features.playback.classification.AnimationToggleSurface
 import com.nuvio.app.features.playback.classification.CanonicalTitle
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileStorage
+import com.nuvio.app.features.rpdb.PosterScoresChoice
 import com.nuvio.app.features.rpdb.RpdbSettingsRepository
 import com.nuvio.app.features.rpdb.RpdbSettingsStorage
 import com.nuvio.app.features.search.SearchHistoryRepository
@@ -151,6 +158,35 @@ class LocalAccountDataCleanerTest {
             assertNull(CustomPosterUrlStorage.loadPattern(), account)
             assertNull(SearchHistoryStorage.loadPayload(), account)
             assertNotNull(DownloadsStorage.loadPayload(), account)
+        }
+    }
+
+    @Test
+    fun everySignOutForgetsTheScoresTheirNumbersAndTheirServer() {
+        val context = RuntimeEnvironment.getApplication()
+        initializeScoresStorages()
+        SearchHistoryStorage.initialize(context)
+        AndroidAnimationToggles.initialize(context)
+        for (account in listOf("one", "two", "three")) {
+            ProfileRepository.selectProfile(1)
+            MdbListSettingsRepository.setEnabled(true)
+            MdbListSettingsRepository.setServer("https://$account.example", "made-up-key-$account")
+            assertEquals(
+                MdbListServer.of("https://$account.example", "made-up-key-$account"),
+                assertNotNull(MdbListSettingsRepository.snapshot().scoresAccess()).server,
+            )
+            RpdbSettingsRepository.setChoice(PosterScoresChoice.OWN_LABELS)
+            val files = listOf(MdbListScoresStorage.TITLES, MdbListScoresStorage.QUOTA, MdbListScoresStorage.SERVER_TITLES)
+            files.forEach { PlatformMdbListScoresStorage.write(it, account) }
+
+            LocalAccountDataCleaner.wipe()
+            assertNull(MdbListSettingsRepository.snapshot().scoresAccess(), account)
+            assertNull(MdbListSettingsRepository.snapshot().server, account)
+            assertEquals("", MdbListSettingsRepository.serverAddress.value, account)
+            assertNull(MdbListServerStorage.loadKey(), account)
+            assertNull(MdbListSettingsStorage.loadEnabled(), account)
+            assertNull(RpdbSettingsStorage.loadChoice(), account)
+            files.forEach { assertNull(PlatformMdbListScoresStorage.read(it), "$it $account") }
         }
     }
 
