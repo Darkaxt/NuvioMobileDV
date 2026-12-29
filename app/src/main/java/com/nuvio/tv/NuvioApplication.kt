@@ -10,6 +10,7 @@ import coil3.SingletonImageLoader
 import com.nuvio.tv.core.image.CustomPosterFallbackInterceptor
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
+import coil3.network.okhttp.asNetworkClient
 import coil3.gif.GifDecoder
 import coil3.gif.AnimatedImageDecoder
 import coil3.svg.SvgDecoder
@@ -20,12 +21,14 @@ import coil3.bitmapFactoryMaxParallelism
 
 import okio.Path.Companion.toOkioPath
 import com.nuvio.tv.core.diagnostics.SentryInitializer
+import com.nuvio.tv.core.image.addRatingPosterRefresh
 import com.nuvio.tv.core.image.StaleWhileRevalidateCacheStrategy
 import com.nuvio.tv.core.runtime.PluginRuntimeHooks
 import com.nuvio.tv.core.sync.StartupSyncService
 import com.nuvio.tv.core.sync.androidtv.AndroidTvChannelSyncService
 import com.nuvio.tv.core.network.IPv4FirstDns
 import com.nuvio.tv.core.network.NoDelaySocketFactory
+import com.nuvio.tv.core.network.imageConnectivityChecker
 import com.nuvio.tv.core.network.imageNetworkFetcherFactory
 import com.nuvio.tv.data.local.ImagePerformancePreferences
 import com.nuvio.tv.data.local.SentrySettingsDataStore
@@ -136,6 +139,10 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
                     add(GifDecoder.Factory())
                 }
                 add(SvgDecoder.Factory())
+                addRatingPosterRefresh(
+                    networkClient = { imageOkHttpClient.asNetworkClient() },
+                    connectivityChecker = ::imageConnectivityChecker,
+                )
                 add(
                     imageNetworkFetcherFactory(
                         callFactory = { imageOkHttpClient },
