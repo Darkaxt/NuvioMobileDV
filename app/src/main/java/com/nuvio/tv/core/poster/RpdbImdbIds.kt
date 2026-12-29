@@ -55,14 +55,38 @@ class RpdbImdbIds internal constructor(
 
     fun known(title: RpdbTmdbTitle): Answer? = answers.value[title]?.takeIf { it.isValid }
 
-    /** Returns the IMDb ID, or null when TMDB lists none or does not answer in time. */
-    suspend fun find(title: RpdbTmdbTitle): String? {
+    /**
+     * Returns the IMDb ID, or null when TMDB lists none or does not answer in time.
+     *
+     * When [timeoutIncludesQueue] is true (waiting screens), [WAIT_LIMIT_MS] covers both waiting
+     * for a concurrency slot and the request itself; a title that never got a slot is NOT stored
+     * as a miss so it can be looked up on the next load.
+     * When [timeoutIncludesQueue] is false (background paths), the caller waits for a slot and
+     * [WAIT_LIMIT_MS] applies only to the request itself.
+     */
+    suspend fun find(title: RpdbTmdbTitle, timeoutIncludesQueue: Boolean = true): String? {
         known(title)?.let { return it.imdbId }
         // A blocked HTTP call cannot be cancelled, so it runs in [scope] and only the wait is limited.
         // A caller that leaves while waiting for its turn sends nothing.
-        withTimeoutOrNull(WAIT_LIMIT_MS) {
+        var started = false
+        if (timeoutIncludesQueue) {
+            withTimeoutOrNull(WAIT_LIMIT_MS) {
+                requests.acquire()
+                started = true
+                scope.async {
+                    try {
+                        if (known(title) == null) {
+                            store(title, runCatching { lookup(title) }.getOrNull()?.takeIf { it.isNotBlank() })
+                        }
+                    } finally {
+                        requests.release()
+                    }
+                }.await()
+            }
+        } else {
             requests.acquire()
-            scope.async {
+            started = true
+            val request = scope.async {
                 try {
                     if (known(title) == null) {
                         store(title, runCatching { lookup(title) }.getOrNull()?.takeIf { it.isNotBlank() })
@@ -70,20 +94,64 @@ class RpdbImdbIds internal constructor(
                 } finally {
                     requests.release()
                 }
-            }.await()
+            }
+            withTimeoutOrNull(WAIT_LIMIT_MS) { request.await() }
         }
-        // No answer in time counts as none, so a screen does not wait again each time it comes back.
-        if (known(title) == null) store(title, null)
+        // Only a request that actually started and timed out counts as a miss; a title that never
+        // got its turn in the queue is left uncached so it will be asked next time.
+        if (started && known(title) == null) store(title, null)
         return known(title)?.imdbId
     }
 
-    /** Resolves a batch of TMDB titles in parallel, deduplicating and reusing cached session results. */
+    /**
+     * Resolves a batch of TMDB titles in parallel for a waiting screen, capped at [WAIT_LIMIT_MS]
+     * in total. Titles that never got a slot are not stored as misses.
+     */
     suspend fun resolveAll(titles: Collection<RpdbTmdbTitle>): Map<RpdbTmdbTitle, String> {
+        val unique = titles.distinct()
+        if (unique.isEmpty()) return emptyMap()
+        withTimeoutOrNull(WAIT_LIMIT_MS) {
+            coroutineScope {
+                unique.map { title ->
+                    async { find(title, timeoutIncludesQueue = true) }
+                }.awaitAll()
+            }
+        }
+        return unique.mapNotNull { title -> known(title)?.imdbId?.let { title to it } }.toMap()
+    }
+
+    /**
+     * Resolves the entire list in background batches without a queue timeout; [WAIT_LIMIT_MS]
+     * applies only to each individual request. Calls [onBatch] after each non-empty batch.
+     */
+    suspend fun resolveInBackground(
+        titles: Collection<RpdbTmdbTitle>,
+        batchSize: Int = BACKGROUND_BATCH_SIZE,
+        onBatch: suspend (Map<RpdbTmdbTitle, String>) -> Unit,
+    ) {
+        val unique = titles.distinct()
+        if (unique.isEmpty()) return
+        for (chunk in unique.chunked(batchSize.coerceAtLeast(1))) {
+            val resolved = coroutineScope {
+                chunk.map { title ->
+                    async { title to find(title, timeoutIncludesQueue = false) }
+                }.awaitAll()
+                    .mapNotNull { (title, imdbId) -> imdbId?.let { title to it } }
+                    .toMap()
+            }
+            if (resolved.isNotEmpty()) {
+                onBatch(resolved)
+            }
+        }
+    }
+
+    /** Resolves the entire list in the background without a queue timeout. */
+    suspend fun resolveAllInBackground(titles: Collection<RpdbTmdbTitle>): Map<RpdbTmdbTitle, String> {
         val unique = titles.distinct()
         if (unique.isEmpty()) return emptyMap()
         return coroutineScope {
             unique.map { title ->
-                async { title to find(title) }
+                async { title to find(title, timeoutIncludesQueue = false) }
             }.awaitAll()
                 .mapNotNull { (title, imdbId) -> imdbId?.let { title to it } }
                 .toMap()
@@ -99,6 +167,7 @@ class RpdbImdbIds internal constructor(
     companion object {
         private const val MAX_REQUESTS = 8
         private const val WAIT_LIMIT_MS = 3_000L
+        private const val BACKGROUND_BATCH_SIZE = 16
 
         fun disabled(): RpdbImdbIds = RpdbImdbIds(CoroutineScope(SupervisorJob())) { null }
     }
@@ -171,7 +240,7 @@ suspend fun WatchProgress.withCustomPosterArt(
     if (!CustomPosterUrlResolver.isRpdbPattern(pattern)) return withCustomPosterArt(pattern)
     val type = if (contentType.equals("movie", ignoreCase = true)) "movie" else "series"
     val title = CustomPosterUrlResolver.tmdbTitle(contentId, type)
-    val resolved = title?.let { rpdbImdbIds.find(it) }
+    val resolved = title?.let { rpdbImdbIds.find(it, timeoutIncludesQueue = false) }
     return withCustomPosterArt(pattern) { if (it == title) resolved else null }
 }
 
@@ -186,7 +255,7 @@ suspend fun List<WatchProgress>.withCustomPosterArt(
         val type = if (progress.contentType.equals("movie", ignoreCase = true)) "movie" else "series"
         CustomPosterUrlResolver.tmdbTitle(progress.contentId, type)
     }
-    val resolved = rpdbImdbIds.resolveAll(titles)
+    val resolved = rpdbImdbIds.resolveAllInBackground(titles)
     return withCustomPosterArt(pattern) { resolved[it] }
 }
 

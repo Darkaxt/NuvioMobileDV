@@ -204,8 +204,7 @@ class HomeViewModel @Inject constructor(
                 .distinctUntilChanged()
                 .collectLatest { titles ->
                     if (titles.isEmpty()) return@collectLatest
-                    val resolved = rpdbImdbIds.resolveAll(titles)
-                    if (resolved.isNotEmpty()) {
+                    rpdbImdbIds.resolveInBackground(titles) { resolved ->
                         _uiState.update { current ->
                             val merged = current.rpdbImdbIds + resolved
                             if (merged == current.rpdbImdbIds) current else current.copy(rpdbImdbIds = merged)

@@ -243,8 +243,7 @@ class LibraryViewModel @Inject constructor(
                 .collectLatest { titles ->
                     val missing = titles.filter { rpdbImdbIds.known(it) == null }
                     if (missing.isEmpty()) return@collectLatest
-                    val resolved = rpdbImdbIds.resolveAll(missing)
-                    if (resolved.isNotEmpty()) {
+                    rpdbImdbIds.resolveInBackground(missing) {
                         _uiState.update { it.withVisibleItems() }
                     }
                 }

@@ -124,9 +124,48 @@ class RpdbImdbIdsTest {
 
         assertNull(ids.find(RpdbTmdbTitle(1, "series")))
         assertEquals(3_000, currentTime)
+        // Title 20 never got a semaphore slot, so it must not be stored as a miss.
+        assertNull(ids.known(RpdbTmdbTitle(20, "series")))
         advanceTimeBy(60_000)
         assertEquals("tt41278592", ids.find(RpdbTmdbTitle(1, "series")))
-        assertNull(ids.find(RpdbTmdbTitle(20, "series")))
+    }
+
+    @Test
+    fun `100 titles with 8 slots and slow answers are all asked once with no queue misses`() = runTest {
+        val lookupCounts = mutableMapOf<RpdbTmdbTitle, Int>()
+        val ids = RpdbImdbIds(backgroundScope, testTimeSource) { title ->
+            lookupCounts[title] = (lookupCounts[title] ?: 0) + 1
+            delay(500)
+            "tt${title.tmdbId.toString().padStart(7, '0')}"
+        }
+        val titles = (1..100).map { RpdbTmdbTitle(it, "series") }
+        val batches = mutableListOf<Map<RpdbTmdbTitle, String>>()
+
+        ids.resolveInBackground(titles) { batch ->
+            batches += batch
+        }
+
+        val allResolved = batches.fold(emptyMap<RpdbTmdbTitle, String>()) { acc, b -> acc + b }
+        assertEquals(100, allResolved.size)
+        assertTrue(batches.size in 2..10)
+        assertEquals(100, lookupCounts.size)
+        assertTrue(lookupCounts.values.all { it == 1 })
+        assertTrue(titles.all { ids.known(it)?.imdbId != null })
+    }
+
+    @Test
+    fun `waiting batch stops at three seconds without storing unqueued titles as misses`() = runTest {
+        val ids = RpdbImdbIds(backgroundScope, testTimeSource) { title ->
+            delay(2_000)
+            "tt${title.tmdbId.toString().padStart(7, '0')}"
+        }
+        val titles = (1..20).map { RpdbTmdbTitle(it, "series") }
+
+        val firstPass = ids.resolveAll(titles)
+        assertEquals(3_000, currentTime)
+        assertEquals(8, firstPass.size)
+        // Titles 17..20 never got a slot during the 3s budget, so they are not cached as misses.
+        assertNull(ids.known(RpdbTmdbTitle(20, "series")))
     }
 
     @Test

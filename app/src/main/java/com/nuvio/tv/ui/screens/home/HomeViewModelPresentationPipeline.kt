@@ -281,6 +281,7 @@ private data class ContinueWatchingPosterInput(
     val screens: Set<CustomPosterScreen>,
     val continueWatchingItems: List<ContinueWatchingItem>,
     val upcomingItems: List<ContinueWatchingItem>,
+    val rpdbImdbIds: Map<com.nuvio.tv.core.poster.RpdbTmdbTitle, String>,
 )
 
 private data class ContinueWatchingPosterOverlay(
@@ -302,6 +303,7 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                     screens = state.customPosterEnabledScreens,
                     continueWatchingItems = state.continueWatchingItems,
                     upcomingItems = state.upcomingItems,
+                    rpdbImdbIds = state.rpdbImdbIds,
                 )
             }
             .distinctUntilChanged()
@@ -315,8 +317,8 @@ internal fun HomeViewModel.observeModernHomePresentationPipeline() {
                         input.screens,
                     )
                     ContinueWatchingPosterOverlay(
-                        continueWatchingItems = input.continueWatchingItems.withCustomPosterUrls(pattern, rpdbImdbIds),
-                        upcomingItems = input.upcomingItems.withCustomPosterUrls(pattern, rpdbImdbIds),
+                        continueWatchingItems = input.continueWatchingItems.withCustomPosterUrls(pattern) { input.rpdbImdbIds[it] },
+                        upcomingItems = input.upcomingItems.withCustomPosterUrls(pattern) { input.rpdbImdbIds[it] },
                     )
                 }
             }
