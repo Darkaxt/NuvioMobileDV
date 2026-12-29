@@ -40,8 +40,11 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.ConscryptMode
 
 @RunWith(RobolectricTestRunner::class)
+// The app ships the Android build of Conscrypt, which has no native library for the host.
+@ConscryptMode(ConscryptMode.Mode.OFF)
 @Config(sdk = [34], application = Application::class)
 class RatingPosterRefreshTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
