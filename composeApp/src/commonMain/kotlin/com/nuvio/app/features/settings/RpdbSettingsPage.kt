@@ -32,10 +32,7 @@ import nuvio.composeapp.generated.resources.settings_rpdb_section_api_key
 import nuvio.composeapp.generated.resources.settings_rpdb_section_title
 import org.jetbrains.compose.resources.stringResource
 
-internal fun LazyListScope.rpdbSettingsContent(
-    isTablet: Boolean,
-    settings: RpdbSettings,
-) {
+internal fun LazyListScope.rpdbSettingsContent(isTablet: Boolean, settings: RpdbSettings) {
     item {
         SettingsSection(
             title = stringResource(Res.string.settings_rpdb_section_title),
@@ -137,10 +134,7 @@ private fun RpdbApiKeyRow(
 }
 
 @Composable
-private fun RpdbInfoRow(
-    isTablet: Boolean,
-    text: String,
-) {
+private fun RpdbInfoRow(isTablet: Boolean, text: String) {
     Text(
         text = text,
         modifier = Modifier
@@ -153,4 +147,3 @@ private fun RpdbInfoRow(
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }
-

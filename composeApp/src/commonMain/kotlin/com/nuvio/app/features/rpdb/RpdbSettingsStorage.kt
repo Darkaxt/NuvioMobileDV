@@ -17,4 +17,3 @@ internal expect object RpdbSettingsStorage {
     fun replaceFromSyncPayload(payload: JsonObject)
     fun removeProfile(profileId: Int)
 }
-

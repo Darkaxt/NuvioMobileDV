@@ -14,4 +14,3 @@ data class RpdbSettings(
 }
 
 internal const val RPDB_PUBLIC_API_KEY = "t0-free-rpdb"
-
