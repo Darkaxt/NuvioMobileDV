@@ -53,10 +53,14 @@ internal class AnimeCommentsRepositoryCore(
         targetEpisode: Video? = null,
         page: Int = 1,
         forceRefresh: Boolean = false,
-        profileId: Int = activeProfileId()
+        profileId: Int = activeProfileId(),
+        forceAnimeCandidate: Boolean = false
     ): TraktCommentsPage {
         // Episode comments stay Trakt-only; non-anime titles stay Trakt-only.
-        if (targetEpisode != null || !AnimeIdResolver.isAnimeCandidate(meta, fallbackItemId, fallbackItemType)) {
+        if (
+            targetEpisode != null ||
+            (!forceAnimeCandidate && !AnimeIdResolver.isAnimeCandidate(meta, fallbackItemId, fallbackItemType))
+        ) {
             return getTraktOnlyPage(meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh)
         }
 
@@ -389,16 +393,18 @@ class AnimeCommentsRepository @Inject constructor(
         isTraktConnected = { traktAuthDataStore.isEffectivelyAuthenticated.first() },
         activeProfileId = { profileManager.activeProfileId.value },
         hasDirectTraktOrTmdbId = { meta, fallbackItemId ->
-            traktCommentsService.hasDirectOrTmdbId(meta, fallbackItemId)
+            traktCommentsService.hasDirectOrTmdbId(meta, fallbackItemId, allowBareNumericAsTrakt = false)
         },
         fetchTrakt = { meta, fallbackItemId, fallbackItemType, targetEpisode, page, forceRefresh ->
+            val isAnimePath = targetEpisode == null && AnimeIdResolver.isAnimeCandidate(meta, fallbackItemId, fallbackItemType)
             traktCommentsService.getCommentsPage(
                 meta = meta,
                 fallbackItemId = fallbackItemId,
                 fallbackItemType = fallbackItemType,
                 targetEpisode = targetEpisode,
                 page = page,
-                forceRefresh = forceRefresh
+                forceRefresh = forceRefresh,
+                allowBareNumericAsTrakt = !isAnimePath
             )
         },
         cachedTrakt = { meta, fallbackItemId, fallbackItemType, targetEpisode, page ->
@@ -437,7 +443,8 @@ class AnimeCommentsRepository @Inject constructor(
         targetEpisode: Video? = null,
         page: Int = 1,
         forceRefresh: Boolean = false,
-        profileId: Int = profileManager.activeProfileId.value
+        profileId: Int = profileManager.activeProfileId.value,
+        forceAnimeCandidate: Boolean = false
     ): TraktCommentsPage = core.getCommentsPage(
         meta = meta,
         fallbackItemId = fallbackItemId,
@@ -445,7 +452,8 @@ class AnimeCommentsRepository @Inject constructor(
         targetEpisode = targetEpisode,
         page = page,
         forceRefresh = forceRefresh,
-        profileId = profileId
+        profileId = profileId,
+        forceAnimeCandidate = forceAnimeCandidate
     )
 
     fun isAnimeCandidate(

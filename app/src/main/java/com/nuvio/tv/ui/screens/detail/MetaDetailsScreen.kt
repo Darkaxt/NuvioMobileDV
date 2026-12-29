@@ -2049,9 +2049,23 @@ private fun MetaDetailsContent(
         isSeries -> seasonDownFocusRequester ?: heroPlayFocusRequester
         else -> heroPlayFocusRequester
     }
-    val canToggleEpisodeComments = isSeries && episodesForSeason.isNotEmpty() && canShowEpisodeComments
+    val canToggleEpisodeComments = isSeries && canShowEpisodeComments && hasRealEpisodesForComments(meta)
     val commentsSelectedModeFocusRequester =
         if (commentsMode == CommentsMode.EPISODE) commentsEpisodeModeFocusRequester else commentsTitleModeFocusRequester
+    val commentsBelowUpFocusRequester = when (
+        resolveCommentsRowFocusTarget(
+            shouldShowCommentsSection = shouldShowCommentsSection,
+            isLoading = isCommentsLoading,
+            hasError = !commentsError.isNullOrBlank(),
+            hasComments = comments.isNotEmpty(),
+            canToggleEpisodeComments = canToggleEpisodeComments
+        )
+    ) {
+        CommentsRowFocusTarget.REVIEW_CARD,
+        CommentsRowFocusTarget.RETRY -> commentsRowEntryFocusRequester
+        CommentsRowFocusTarget.MODE_CONTROLS -> commentsSelectedModeFocusRequester
+        CommentsRowFocusTarget.SKIP_TO_ABOVE -> commentsUpFocusRequester
+    }
 
     val visiblePeopleTabsList = visiblePeopleTabItems.map { it.tab }
     LaunchedEffect(visiblePeopleTabsList, pendingRestoreType, shouldSplitCollection) {
@@ -2940,11 +2954,7 @@ private fun MetaDetailsContent(
                             onLastFocusedCompanyIdChange = { lastFocusedNetworkCompanyId = it },
                             onRestoreFocusHandled = { clearPendingRestore() },
                             onCompanyFocused = { overflow -> onCompanyRowFocused(overflow) },
-                            upFocusRequester = if (shouldShowCommentsSection) {
-                                commentsRowEntryFocusRequester
-                            } else {
-                                commentsUpFocusRequester
-                            },
+                            upFocusRequester = commentsBelowUpFocusRequester,
                             sectionFocusRequester = networkSectionFocusRequester,
                             allowPageScroll = ::allowCompanyPageScroll,
                             windowResetKey = meta.id,
@@ -2970,11 +2980,7 @@ private fun MetaDetailsContent(
                             onLastFocusedCompanyIdChange = { lastFocusedProductionCompanyId = it },
                             onRestoreFocusHandled = { clearPendingRestore() },
                             onCompanyFocused = { overflow -> onCompanyRowFocused(overflow) },
-                            upFocusRequester = when {
-                                shouldShowCommentsSection && meta.networks.isEmpty() -> commentsRowEntryFocusRequester
-                                meta.networks.isEmpty() -> commentsUpFocusRequester
-                                else -> null
-                            },
+                            upFocusRequester = if (meta.networks.isEmpty()) commentsBelowUpFocusRequester else null,
                             sectionFocusRequester = productionSectionFocusRequester,
                             allowPageScroll = ::allowCompanyPageScroll,
                             windowResetKey = meta.id,
@@ -3000,11 +3006,7 @@ private fun MetaDetailsContent(
                             onLastFocusedCompanyIdChange = { lastFocusedProductionCompanyId = it },
                             onRestoreFocusHandled = { clearPendingRestore() },
                             onCompanyFocused = { overflow -> onCompanyRowFocused(overflow) },
-                            upFocusRequester = if (shouldShowCommentsSection) {
-                                commentsRowEntryFocusRequester
-                            } else {
-                                commentsUpFocusRequester
-                            },
+                            upFocusRequester = commentsBelowUpFocusRequester,
                             sectionFocusRequester = productionSectionFocusRequester,
                             allowPageScroll = ::allowCompanyPageScroll,
                             windowResetKey = meta.id,
@@ -3030,11 +3032,7 @@ private fun MetaDetailsContent(
                             onLastFocusedCompanyIdChange = { lastFocusedNetworkCompanyId = it },
                             onRestoreFocusHandled = { clearPendingRestore() },
                             onCompanyFocused = { overflow -> onCompanyRowFocused(overflow) },
-                            upFocusRequester = when {
-                                shouldShowCommentsSection && meta.productionCompanies.isEmpty() -> commentsRowEntryFocusRequester
-                                meta.productionCompanies.isEmpty() -> commentsUpFocusRequester
-                                else -> null
-                            },
+                            upFocusRequester = if (meta.productionCompanies.isEmpty()) commentsBelowUpFocusRequester else null,
                             sectionFocusRequester = networkSectionFocusRequester,
                             allowPageScroll = ::allowCompanyPageScroll,
                             windowResetKey = meta.id,

@@ -45,7 +45,8 @@ data class Meta(
     val hasLandscapePoster: Boolean? = null,
     val hasLogo: Boolean? = null,
     val hasLinks: Boolean? = null,
-    val hasVideos: Boolean? = null
+    val hasVideos: Boolean? = null,
+    val externalIds: com.nuvio.tv.core.tracking.TrackingExternalIds? = null
 ) {
     val apiType: String
         get() = type.toApiString(rawType)

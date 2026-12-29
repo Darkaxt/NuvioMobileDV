@@ -221,6 +221,7 @@ class TmdbMetadataService(
                 val genres = details?.genres?.mapNotNull { genre ->
                     genre.name.trim().takeIf { name -> name.isNotBlank() }
                 } ?: emptyList()
+                val genreIds = details?.genres?.map { it.id } ?: emptyList()
                 val description = details?.overview?.takeIf { it.isNotBlank() }
                 val status = details?.status?.trim()?.takeIf { it.isNotBlank() }
                 val releaseInfo = if (tmdbType == "tv") {
@@ -470,6 +471,7 @@ class TmdbMetadataService(
                     localizedTitle = localizedTitle,
                     description = description,
                     genres = genres,
+                    genreIds = genreIds,
                     backdrop = backdrop,
                     logo = logo,
                     poster = poster,
@@ -1650,6 +1652,7 @@ data class TmdbEnrichment(
     val localizedTitle: String?,
     val description: String?,
     val genres: List<String>,
+    val genreIds: List<Int> = emptyList(),
     val backdrop: String?,
     val logo: String?,
     val poster: String?,

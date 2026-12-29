@@ -104,7 +104,8 @@ internal class MediaBrowserMapper(
             language = null,
             links = emptyList(),
             imdbId = item.externalIds().imdb,
-            released = item.premiereDate?.take(10)
+            released = item.premiereDate?.take(10),
+            externalIds = item.externalIds().takeIf { it.hasAny }
         )
     }
 

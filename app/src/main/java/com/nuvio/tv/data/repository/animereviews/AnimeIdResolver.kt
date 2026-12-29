@@ -78,6 +78,7 @@ internal data class KnownIds(
 
 // AniList gives at most this many seasons in one answer.
 private const val ANILIST_SEASONS_PER_BATCH = 25
+private const val DEFAULT_ARM_RATE_LIMIT_COOLDOWN_MS = 60_000L
 
 internal data class ResolvedAnimeIds(
     val entries: List<ArmEntry>,
@@ -131,6 +132,8 @@ internal object AnimeIdResolver {
 
     /** ARM's answers as they came: whether an entry fits is decided for each title. */
     private val sessionCache = mutableMapOf<String, List<ArmEntry>>()
+    private var armRateLimitUntilMs: Long = 0L
+    internal var nowMs: () -> Long = { System.currentTimeMillis() }
 
     fun isAnimeCandidate(
         meta: Meta,
@@ -148,6 +151,10 @@ internal object AnimeIdResolver {
             ) {
                 return true
             }
+        }
+        val ext = meta.externalIds
+        if (ext != null && (ext.kitsu != null || ext.mal != null || ext.anilist != null)) {
+            return true
         }
         val rawTypes = listOfNotNull(meta.apiType, meta.rawType, fallbackItemType)
         if (rawTypes.any { it.trim().equals("anime", ignoreCase = true) }) return true
@@ -237,13 +244,26 @@ internal object AnimeIdResolver {
                     }
                 }
             }
-            if (tmdbCandidate == null && parts.size == 1 && id.all { it.isDigit() }) {
-                id.toIntOrNull()?.let { tmdbCandidate = MediaExternalId.Tmdb(it) }
-            }
         }
 
         inspectId(meta.id)
         inspectId(fallbackItemId)
+
+        val ext = meta.externalIds
+        if (ext != null) {
+            ext.kitsu?.toInt()?.let { candidates += MediaExternalId.Kitsu(it) }
+            ext.mal?.toInt()?.let { candidates += MediaExternalId.MyAnimeList(it) }
+            ext.anilist?.toInt()?.let { candidates += MediaExternalId.AniList(it) }
+            if (imdbCandidate == null) {
+                val extImdb = ext.imdb?.trim()
+                if (!extImdb.isNullOrBlank() && extImdb.startsWith("tt") && extImdb.length >= 7) {
+                    imdbCandidate = MediaExternalId.Imdb(extImdb)
+                }
+            }
+            if (tmdbCandidate == null) {
+                ext.tmdb?.toInt()?.let { tmdbCandidate = MediaExternalId.Tmdb(it) }
+            }
+        }
 
         if (imdbCandidate == null) {
             val imdb = meta.imdbId?.trim()
@@ -339,10 +359,15 @@ internal object AnimeIdResolver {
         val known = knownIds(meta, fallbackItemId)
         var lastError: Throwable? = null
         for (externalId in parseExternalIds(meta, fallbackItemId)) {
+            var rateLimited = false
             val entries = try {
                 lookUp(externalId, fetcher)
             } catch (e: CancellationException) {
                 throw e
+            } catch (e: RateLimitedException) {
+                lastError = e
+                rateLimited = true
+                emptyList()
             } catch (e: Exception) {
                 lastError = e
                 emptyList()
@@ -351,17 +376,31 @@ internal object AnimeIdResolver {
             val selected = selectArmEntries(entries, isMovie, externalId, known)
                 .ifEmpty { listOfNotNull(directEntry(externalId)) }
             if (selected.isNotEmpty()) return ResolvedAnimeIds(selected, lookupError = lastError)
+            if (rateLimited) break
         }
         if (lastError != null) throw lastError
         return ResolvedAnimeIds(emptyList())
     }
 
     internal suspend fun clearCache() {
-        cacheMutex.withLock { sessionCache.clear() }
+        cacheMutex.withLock {
+            sessionCache.clear()
+            armRateLimitUntilMs = 0L
+        }
     }
 
     private suspend fun lookUp(externalId: MediaExternalId, fetcher: suspend (String) -> String?): List<ArmEntry> {
-        cacheMutex.withLock { sessionCache[externalId.cacheKey] }?.let { return it }
+        cacheMutex.withLock {
+            sessionCache[externalId.cacheKey]?.let { return it }
+            val remainingMs = armRateLimitUntilMs - nowMs()
+            if (remainingMs > 0L) {
+                val remainingSec = (remainingMs + 999L) / 1000L
+                throw RateLimitedException(
+                    "ARM rate limit active (${remainingSec}s remaining)",
+                    retryAfterSeconds = remainingSec
+                )
+            }
+        }
         val url = when (externalId) {
             is MediaExternalId.Kitsu -> "https://arm.haglund.dev/api/v2/ids?source=kitsu&id=${externalId.id}"
             is MediaExternalId.MyAnimeList -> "https://arm.haglund.dev/api/v2/ids?source=myanimelist&id=${externalId.id}"
@@ -369,7 +408,14 @@ internal object AnimeIdResolver {
             is MediaExternalId.Imdb -> "https://arm.haglund.dev/api/v2/imdb?id=${externalId.id}"
             is MediaExternalId.Tmdb -> "https://arm.haglund.dev/api/v2/themoviedb?id=${externalId.id}"
         }
-        val body = fetcher(url)
+        val body = try {
+            fetcher(url)
+        } catch (e: RateLimitedException) {
+            val cooldownMs = (e.retryAfterSeconds?.takeIf { it > 0 }?.times(1000L))
+                ?: DEFAULT_ARM_RATE_LIMIT_COOLDOWN_MS
+            cacheMutex.withLock { armRateLimitUntilMs = nowMs() + cooldownMs }
+            throw e
+        }
         val entries = if (body.isNullOrBlank()) emptyList() else parseArmBody(body, externalId.isDirectAnimeId)
         // Only real answers (200 or 404/empty) are kept, never failures.
         cacheMutex.withLock { sessionCache[externalId.cacheKey] = entries }
@@ -397,6 +443,12 @@ internal object AnimeIdResolver {
             headers = mapOf("Accept" to "application/json")
         )
         if (response.status == 404) return null
+        if (response.status == 429) {
+            throw RateLimitedException(
+                "ARM rate limit exceeded (HTTP 429)",
+                retryAfterSeconds = parseRetryAfterSeconds(response.headers)
+            )
+        }
         if (response.status !in 200..299) {
             throw IllegalStateException("ARM request failed with HTTP ${response.status}")
         }
