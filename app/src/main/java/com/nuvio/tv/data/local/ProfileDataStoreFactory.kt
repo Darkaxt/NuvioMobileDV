@@ -61,17 +61,8 @@ class ProfileDataStoreFactory @Inject constructor(
     private val cache = ConcurrentHashMap<String, ScopedDataStore>()
     private val deletedProfileIds = ConcurrentHashMap.newKeySet<Int>()
     private val lock = Any()
-    private val retainedStandaloneDataStoreNames = setOf(
-        "app_onboarding",
-        "auth_session_notice_store",
-        "debug_settings",
-        "device_local_player_prefs",
-        "profile_lock_state",
-        "profile_settings",
-        "sentry_settings",
-        "torrent_settings",
-        "tv_channel_prefs"
-    )
+    /** Held while a shadow copy is written, so that none is under way while the copies are deleted. */
+    private val shadowLock = Any()
 
     /** Set of DataStore file names that were reset due to corruption during this session. */
     val corruptedFileNames: MutableSet<String> = ConcurrentHashMap.newKeySet()
@@ -103,21 +94,30 @@ class ProfileDataStoreFactory @Inject constructor(
     }
 
     suspend fun clearProfileScopedData() = withContext(Dispatchers.IO) {
-        val cachedStores = synchronized(lock) { cache.toMap() }
-        cachedStores.values.forEach { scoped ->
-            runCatching { scoped.store.edit { it.clear() } }
+        val emptied = mutableSetOf<ScopedDataStore>()
+        while (true) {
+            // A store opened in the meantime has read its old file: empty it too, before the files go.
+            val opened = synchronized(lock) {
+                cache.values.filter { it !in emptied }.also { if (it.isEmpty()) deleteProfileScopedFiles() }
+            }
+            if (opened.isEmpty()) break
+            opened.forEach { scoped -> runCatching { scoped.store.edit { it.clear() } } }
+            emptied += opened
         }
         deletedProfileIds.clear()
         corruptedFileNames.clear()
+    }
 
-        val cachedFileNames = cachedStores.keys.mapTo(mutableSetOf()) { "$it.preferences_pb" }
-        val dataStoreDir = File(context.filesDir, "datastore")
-        if (!dataStoreDir.exists()) return@withContext
-        dataStoreDir.listFiles()?.forEach { file ->
-            if (file.name !in cachedFileNames && isProfileScopedDataStoreFile(file.name)) {
-                file.delete()
-            }
-        }
+    /**
+     * Call with [lock] held and every open store emptied. The shadow copies go first: nothing can be restored from
+     * them then. A writer that comes later copies the store as it is now, and an empty one is not copied.
+     */
+    private fun deleteProfileScopedFiles() {
+        val openFileNames = cache.keys.mapTo(mutableSetOf()) { "$it.preferences_pb" }
+        val files = File(context.filesDir, "datastore").listFiles().orEmpty()
+            .filter { isProfileScopedDataStoreFile(it.name.removeSuffix(".bak")) }
+        synchronized(shadowLock) { files.filter { it.name.endsWith(".bak") }.forEach { it.delete() } }
+        files.filter { !it.name.endsWith(".bak") && it.name !in openFileNames }.forEach { it.delete() }
     }
 
     fun isProfileDeleted(profileId: Int): Boolean = profileId in deletedProfileIds
@@ -129,7 +129,8 @@ class ProfileDataStoreFactory @Inject constructor(
     private fun isProfileScopedDataStoreFile(fileName: String): Boolean {
         if (!fileName.endsWith(".preferences_pb")) return false
         val dataStoreName = fileName.removeSuffix(".preferences_pb")
-        return dataStoreName !in retainedStandaloneDataStoreNames
+        return dataStoreName !in AccountStores.staysOnTheDevice &&
+            dataStoreName !in setOf("profile_lock_state", "profile_settings")
     }
 
     private fun createAndCache(fileName: String): ScopedDataStore {
@@ -185,8 +186,10 @@ class ProfileDataStoreFactory @Inject constructor(
         val sourceFile = File(File(context.filesDir, "datastore"), "$fileName.preferences_pb")
         val backupFile = File(File(context.filesDir, "datastore"), "$fileName.preferences_pb.bak")
         try {
-            if (sourceFile.exists() && sourceFile.length() > 0) {
-                sourceFile.copyTo(backupFile, overwrite = true)
+            synchronized(shadowLock) {
+                if (sourceFile.exists() && sourceFile.length() > 0) {
+                    sourceFile.copyTo(backupFile, overwrite = true)
+                }
             }
         } catch (e: Exception) {
             Log.w("ProfileDataStoreFactory", "Failed to write shadow copy for $fileName: ${e.message}")

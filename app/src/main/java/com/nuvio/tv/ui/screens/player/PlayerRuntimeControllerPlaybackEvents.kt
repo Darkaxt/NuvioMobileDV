@@ -1021,6 +1021,8 @@ private fun PlayerRuntimeController.saveCloudLibraryProgress(
     if (!completed && position < 1_000L) return
     val playbackContext = cloudPlaybackContext ?: return
     val file = playbackContext.fileForVideoId(currentVideoId) ?: return
+    // A sign-out during playback ends the session: what still plays belongs to nobody.
+    if (cloudPlaybackSessionStore.load(cloudSessionToken) == null) return
     cloudPlaybackProgressStore.save(
         item = playbackContext.item,
         file = file,

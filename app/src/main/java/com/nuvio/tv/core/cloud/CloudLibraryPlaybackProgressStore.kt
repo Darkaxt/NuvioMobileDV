@@ -63,6 +63,11 @@ class CloudLibraryPlaybackProgressStore @Inject constructor(
         preferences.edit().putString(progressKey(item, file), value.toString()).apply()
     }
 
+    /** For a sign-out. */
+    fun clear() {
+        preferences.edit().clear().commit()
+    }
+
     private fun progressKey(item: CloudLibraryItem, file: CloudLibraryFile): String {
         val identity = "${item.stableKey}\u0000${file.stableKey}"
         return Base64.encodeToString(

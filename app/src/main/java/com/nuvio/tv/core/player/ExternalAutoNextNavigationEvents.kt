@@ -18,6 +18,11 @@ internal class ExternalAutoNextNavigationEvents(
     }
 
     @Synchronized
+    fun clear() {
+        pending.value = null
+    }
+
+    @Synchronized
     fun claim(event: ExternalAutoNextEpisode): Boolean {
         if (pending.value !== event) return false
         pending.value = null

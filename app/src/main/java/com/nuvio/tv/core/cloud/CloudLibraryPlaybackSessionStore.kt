@@ -15,6 +15,7 @@ class CloudLibraryPlaybackSessionStore @Inject constructor(
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, CloudLibraryPlaybackContext>()
 
+    @Synchronized
     fun create(context: CloudLibraryPlaybackContext): String {
         val token = UUID.randomUUID().toString()
         sessions[token] = context
@@ -26,6 +27,7 @@ class CloudLibraryPlaybackSessionStore @Inject constructor(
         return token
     }
 
+    @Synchronized
     fun load(token: String?): CloudLibraryPlaybackContext? {
         if (token.isNullOrBlank()) return null
         sessions[token]?.let { return it }
@@ -35,12 +37,22 @@ class CloudLibraryPlaybackSessionStore @Inject constructor(
             ?.also { sessions[token] = it }
     }
 
+    /** Does nothing for a session that is gone, for example with the account it belonged to. */
+    @Synchronized
     fun update(token: String, context: CloudLibraryPlaybackContext) {
+        if (load(token) == null) return
         sessions[token] = context
         preferences.edit()
             .putString(sessionKey(token), context.toJson().toString())
             .putLong(timestampKey(token), System.currentTimeMillis())
             .apply()
+    }
+
+    /** For a sign-out. */
+    @Synchronized
+    fun clear() {
+        sessions.clear()
+        preferences.edit().clear().commit()
     }
 
     private fun trimOldSessions() {

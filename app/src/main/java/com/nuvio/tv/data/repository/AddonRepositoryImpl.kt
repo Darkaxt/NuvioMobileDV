@@ -128,6 +128,10 @@ class AddonRepositoryImpl(
     private val gson = Gson()
     private val manifestCache = mutableMapOf<String, Addon>()
     private val manifestCacheLock = Any()
+    /** Guarded by [manifestCacheLock]. A manifest asked for before a sign-out is not kept after it. */
+    private var manifestGeneration = 0
+    /** Taken before [manifestCacheLock]: a snapshot reaches the disk before a newer one is taken. */
+    private val manifestDiskLock = Any()
     private val manifestCacheRevision = MutableStateFlow(0L)
     @Volatile
     private var lastManifestRefreshAttemptTime = 0L
@@ -135,7 +139,8 @@ class AddonRepositoryImpl(
     private val manifestRefreshLock = Any()
 
     init {
-        syncScope.launch { loadManifestCacheFromDisk() }
+        val generation = currentManifestGeneration()
+        syncScope.launch { loadManifestCacheFromDisk(generation) }
     }
 
     private fun isCacheStale(): Boolean =
@@ -157,7 +162,7 @@ class AddonRepositoryImpl(
      * eligible to run again as soon as it finished. Do not "fix" that by moving the assignment to
      * completion: on an all-failed sweep that reinstates the bug this exists to prevent.
      */
-    private fun scheduleManifestRefresh(urls: List<String>) {
+    private fun scheduleManifestRefresh(urls: List<String>, generation: Int) {
         if (urls.isEmpty()) {
             // Nothing to attempt, so nothing is recorded - otherwise enabling an addon straight
             // afterwards inherits a full TTL window it never had.
@@ -172,7 +177,7 @@ class AddonRepositoryImpl(
             manifestRefreshJob = syncScope.launch {
                 val refreshed = urls.map { url ->
                     async {
-                        fetchAddon(url)
+                        fetchAddon(url, generation)
                     }
                 }.awaitAll()
                 // isCacheStale() is re-evaluated every time installedAddonsFlow's combine emits -
@@ -192,7 +197,7 @@ class AddonRepositoryImpl(
         }
     }
 
-    private suspend fun loadManifestCacheFromDisk() = kotlinx.coroutines.withContext(dispatcher) {
+    private suspend fun loadManifestCacheFromDisk(generation: Int) = kotlinx.coroutines.withContext(dispatcher) {
         try {
             val prefs = context.getSharedPreferences(MANIFEST_CACHE_PREFS, Context.MODE_PRIVATE)
             if (prefs.contains(LEGACY_MANIFEST_CACHE_KEY)) {
@@ -202,6 +207,7 @@ class AddonRepositoryImpl(
             val type = object : TypeToken<Map<String, Addon>>() {}.type
             val cached: Map<String, Addon> = gson.fromJson(json, type) ?: return@withContext
             synchronized(manifestCacheLock) {
+                if (generation != manifestGeneration) return@withContext
                 manifestCache.putAll(cached)
             }
             bumpManifestCacheRevision()
@@ -214,12 +220,28 @@ class AddonRepositoryImpl(
     private fun persistManifestCacheToDisk() {
         syncScope.launch {
             try {
-                val snapshot = synchronized(manifestCacheLock) { manifestCache.toMap() }
-                val prefs = context.getSharedPreferences(MANIFEST_CACHE_PREFS, Context.MODE_PRIVATE)
-                prefs.edit().putString(MANIFEST_CACHE_KEY, gson.toJson(snapshot)).apply()
+                synchronized(manifestDiskLock) {
+                    val snapshot = synchronized(manifestCacheLock) { manifestCache.toMap() }
+                    val prefs = context.getSharedPreferences(MANIFEST_CACHE_PREFS, Context.MODE_PRIVATE)
+                    prefs.edit().putString(MANIFEST_CACHE_KEY, gson.toJson(snapshot)).apply()
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to persist manifest cache to disk", e)
             }
+        }
+    }
+
+    private fun currentManifestGeneration(): Int = synchronized(manifestCacheLock) { manifestGeneration }
+
+    /** For a sign-out, once the addresses are cleared: forgets every manifest, in memory and on disk. */
+    fun forgetAccount() {
+        synchronized(manifestRefreshLock) { manifestRefreshJob?.cancel() }
+        synchronized(manifestDiskLock) {
+            synchronized(manifestCacheLock) {
+                manifestGeneration++
+                manifestCache.clear()
+            }
+            context.getSharedPreferences(MANIFEST_CACHE_PREFS, Context.MODE_PRIVATE).edit().clear().commit()
         }
     }
 
@@ -230,8 +252,9 @@ class AddonRepositoryImpl(
             preferences.userSetNames,
             preferences.addonEnabledStates,
             manifestCacheRevision
-        ) { urls, names, enabledStates, _ -> Triple(urls, names, enabledStates) }
-        .flatMapLatest { (urls, userNames, enabledStates) ->
+        ) { urls, names, enabledStates, _ -> Triple(urls, names, enabledStates) to currentManifestGeneration() }
+        .flatMapLatest { (settings, generation) ->
+            val (urls, userNames, enabledStates) = settings
             flow {
                 if (urls.isEmpty()) {
                     emit(emptyList())
@@ -273,7 +296,7 @@ class AddonRepositoryImpl(
                                 // A placeholder carries no resources or catalogs, so it is not queried
                                 // for streams and contributes no catalog rows until a real manifest
                                 // arrives.
-                                (getCachedManifest(canonical) ?: when (val result = fetchAddon(url)) {
+                                (getCachedManifest(canonical) ?: when (val result = fetchAddon(url, generation)) {
                                     is NetworkResult.Success -> result.data
                                     else -> placeholderAddon(canonical, userNames, enabled)
                                 }).copy(enabled = enabled)
@@ -286,7 +309,8 @@ class AddonRepositoryImpl(
                     }
                 } else if (isCacheStale() && urls.isNotEmpty()) {
                     scheduleManifestRefresh(
-                        urls.filter { url -> enabledByUrl[canonicalizeUrl(url)] ?: true }
+                        urls.filter { url -> enabledByUrl[canonicalizeUrl(url)] ?: true },
+                        generation
                     )
                 }
             }.flowOn(dispatcher)
@@ -295,7 +319,10 @@ class AddonRepositoryImpl(
 
     override fun getInstalledAddons(): Flow<List<Addon>> = installedAddonsFlow
 
-    override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> {
+    override suspend fun fetchAddon(baseUrl: String): NetworkResult<Addon> =
+        fetchAddon(baseUrl, currentManifestGeneration())
+
+    private suspend fun fetchAddon(baseUrl: String, generation: Int): NetworkResult<Addon> {
         val cleanBaseUrl = canonicalizeUrl(baseUrl)
         val queryStart = cleanBaseUrl.indexOf('?')
         val basePath = if (queryStart >= 0) cleanBaseUrl.substring(0, queryStart).trimEnd('/') else cleanBaseUrl
@@ -305,7 +332,7 @@ class AddonRepositoryImpl(
         return when (val result = safeApiCall(context) { api.getManifest(manifestUrl) }) {
             is NetworkResult.Success -> {
                 val addon = result.data.toDomain(cleanBaseUrl)
-                if (putCachedManifestIfChanged(cleanBaseUrl, addon)) {
+                if (putCachedManifestIfChanged(cleanBaseUrl, addon, generation)) {
                     Log.d(TAG, "Updated addon manifest cache url=$cleanBaseUrl version=${addon.version} configVersion=${addon.configVersion}")
                 }
                 NetworkResult.Success(addon)
@@ -474,10 +501,12 @@ class AddonRepositoryImpl(
     private fun getCachedManifest(url: String): Addon? =
         synchronized(manifestCacheLock) { manifestCache[url] }
 
-    private fun putCachedManifestIfChanged(url: String, addon: Addon): Boolean {
+    private fun putCachedManifestIfChanged(url: String, addon: Addon, generation: Int): Boolean {
         val changed = synchronized(manifestCacheLock) {
             val existing = manifestCache[url]
-            if (existing == null || hasManifestChanged(existing, addon)) {
+            if (generation != manifestGeneration) {
+                false
+            } else if (existing == null || hasManifestChanged(existing, addon)) {
                 manifestCache[url] = addon
                 true
             } else {
