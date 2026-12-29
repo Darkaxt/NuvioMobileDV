@@ -2,6 +2,18 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-28 larger media labels at the top left of the player, 1.1.0-nuviodv.53 (COMPLETE)
+
+5d9d93275, 97dc6c8f6, 7e4ed93d0, 9db5abd29: the labels share the top row with the buttons, at the stream cards' size, wrap,
+and leave out rows that would reach the centre controls. PlayerTopRow.kt decides where the labels, the party's pill and the
+parental guide go; the pill covers no button (#100 to #104). The classic layout has no labels; the folded one keeps its panel.
+Version 1.1.0-nuviodv.53 / 12322. Complete host suite passed at 02e6bb90d (run 52308316086) and in the release run.
+Audited by Astra at 02e6bb90d: AUTHORIZE after three rounds (5 findings fixed, 0 declined).
+Release run 52309653049 (attempt 2; attempt 1 failed on the episode focus test, #32) published normal Latest
+v1.1.0-nuviodv.53 from 0b9baa2c7: arm64 81ed735236042b5d66de2553d01e000e8d2e703cfba9b5fb282fe66949211c57, armv7
+3891a3cf3b47a752f161a7b743e583873e5af61c8adbc5f54efdf06a89aaa464; signer 1fb94424...57d571.
+No device test. Upstream was 0 commits ahead at release.
+
 ### 2026-12-28 Stable update channel offers our releases, 1.1.0-nuviodv.52 (COMPLETE)
 
 0633e9135: the updater took the nuviodv.N ending for a beta, so the Stable channel never offered a release; new installs now
