@@ -20,6 +20,12 @@ object RpdbSettingsRepository {
         loadFromDisk()
     }
 
+    fun clearLocalState() {
+        hasLoaded = false
+        apiKey = ""
+        _uiState.value = RpdbSettings()
+    }
+
     fun snapshot(): RpdbSettings {
         ensureLoaded()
         return _uiState.value

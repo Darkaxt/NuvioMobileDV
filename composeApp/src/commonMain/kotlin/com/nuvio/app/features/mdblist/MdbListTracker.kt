@@ -83,6 +83,7 @@ object MdbListTracker : TrackingAuthProvider {
         account.stopPolling()
         store.clearAllProfiles()
         PlatformMdbListSyncStorage.clearAll()
+        MdbListSettingsRepository.onProfileChanged()
         authenticated.value = false
     }
 

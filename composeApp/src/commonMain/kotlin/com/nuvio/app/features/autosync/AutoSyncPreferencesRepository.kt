@@ -55,6 +55,13 @@ internal object AutoSyncPreferencesRepository {
         lastStartupPlaybackKey = null
     }
 
+    /** The next account can have the same profile number. */
+    fun clearLocalState() {
+        loadedProfileId = null
+        _preferredSubtitleAutoSyncOnStart.value = true
+        _syncToleranceMs.value = DEFAULT_SYNC_TOLERANCE_MS
+    }
+
     fun setPreferredSubtitleAutoSyncOnStart(enabled: Boolean) {
         ensureLoaded()
         if (_preferredSubtitleAutoSyncOnStart.value == enabled) return
