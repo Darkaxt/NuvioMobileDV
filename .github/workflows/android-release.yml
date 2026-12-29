@@ -47,6 +47,10 @@ jobs:
         run: free -m
       - name: Verify TV host behavior
         if: ${{ !inputs.focused_revalidation }}
+        env:
+          # Maven Central refuses the runners' download of Robolectric's Android runtime (HTTP 429).
+          # This is Google's mirror of it; Robolectric checks the file's checksum.
+          JAVA_TOOL_OPTIONS: -Drobolectric.dependency.repo.url=https://maven-central.storage-download.googleapis.com/maven2
         run: >-
           ./gradlew :app:testFullReleaseUnitTest
           --no-daemon --max-workers=2 --no-parallel
