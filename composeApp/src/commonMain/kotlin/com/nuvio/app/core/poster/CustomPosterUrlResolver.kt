@@ -35,7 +35,7 @@ import kotlinx.atomicfu.locks.synchronized
  * If the content's ID type is not in the list, the pattern returns `null` - no request is made,
  * avoiding unnecessary network traffic for unsupported ID types.
  *
- * **RPDB-family auto-detection:** URLs containing "ratingposterdb.com", "aioratings.com",
+ * **RPDB-family auto-detection:** URLs on the hosts "ratingposterdb.com", "aioratings.com",
  * "top-posters.com", or "btttr.cc" automatically try alternative ID types when the primary ID
  * is unavailable (imdb -> tmdb -> tvdb), matching the behaviour of aiometadata.
  */
@@ -328,8 +328,17 @@ object CustomPosterUrlResolver {
         "btttr.cc"
     )
 
-    private fun isRpdbFamily(pattern: String): Boolean =
-        RPDB_DOMAINS.any { domain -> domain in pattern }
+    private fun isRpdbFamily(pattern: String): Boolean {
+        val host = hostOf(pattern)
+        return RPDB_DOMAINS.any { domain -> host == domain || host.endsWith(".$domain") }
+    }
+
+    /** Read by hand, as an address with placeholders is not a valid URL. */
+    private fun hostOf(address: String): String = address.trim()
+        .substringAfter("://")
+        .substringBefore('/').substringBefore('?').substringBefore('#')
+        .substringAfterLast('@').substringBefore(':')
+        .lowercase()
 
     private fun decodePatternPlaceholders(pattern: String): String {
         if ('%' !in pattern) return pattern
