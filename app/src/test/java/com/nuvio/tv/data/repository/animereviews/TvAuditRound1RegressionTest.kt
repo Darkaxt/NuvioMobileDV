@@ -400,8 +400,7 @@ class TvAuditRound1RegressionTest {
             listOf(MediaExternalId.Imdb("tt2560140"), MediaExternalId.Tmdb(1429)),
             AnimeIdResolver.parseExternalIds(imdbAndTmdb)
         )
-        val idFirst = testMeta(
-            id = "anilist:100",
+        val idFirst = testMeta(id = "anilist:100").copy(
             externalIds = TrackingExternalIds(anilist = 200L, imdb = "tt2560140", tmdb = 1429L)
         )
         assertEquals(MediaExternalId.AniList(100), AnimeIdResolver.parseExternalIds(idFirst).first())
