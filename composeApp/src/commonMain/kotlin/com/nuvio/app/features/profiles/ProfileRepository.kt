@@ -7,6 +7,7 @@ import com.nuvio.app.core.auth.isAnonymous
 import com.nuvio.app.core.network.SupabaseProvider
 import com.nuvio.app.core.poster.CustomPosterUrlRepository
 import com.nuvio.app.core.poster.CustomPosterUrlStorage
+import com.nuvio.app.core.sync.AccountWrites
 import com.nuvio.app.core.sync.ProfileSettingsSync
 import com.nuvio.app.core.sync.putSyncOriginClientId
 import com.nuvio.app.core.tracking.ensureTrackingProvidersRegistered
@@ -53,7 +54,6 @@ import io.github.jan.supabase.postgrest.rpc
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,7 +63,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
@@ -149,6 +148,7 @@ object ProfileRepository {
     }
 
     suspend fun pullProfiles(): List<NuvioProfile>? {
+        val ticket = AccountWrites.ticket()
         val authState = AuthRepository.state.value
         if (authState.isAnonymous) {
             if (!_state.value.isLoaded) {
@@ -163,8 +163,7 @@ object ProfileRepository {
             if (AuthRepository.state.value != authState) return null
             val left = saved.map { it.profileIndex }
             val deleted = if (left.isEmpty()) emptyList() else _state.value.profiles.map { it.profileIndex } - left.toSet()
-            applyProfiles(profiles, deleted)
-            profiles
+            if (applyProfiles(profiles, deleted, ticket)) profiles else null
         } catch (e: CancellationException) {
             throw e
         } catch (e: Throwable) {
@@ -185,8 +184,9 @@ object ProfileRepository {
     /**
      * Shows the [profiles] that are left. A [deleted] one, here or on another device, is switched away from
      * first: whatever still runs for it then has no profile to write to, and its accounts can go.
+     * False if the account of the [ticket] has signed out: nothing is changed then.
      */
-    private suspend fun applyProfiles(profiles: List<NuvioProfile>, deleted: List<Int>) = withContext(NonCancellable) {
+    private fun applyProfiles(profiles: List<NuvioProfile>, deleted: List<Int>, ticket: Long) = AccountWrites.write(ticket) {
         val hasEverSelectedProfile = _state.value.hasEverSelectedProfile
         val active = profiles.find { it.profileIndex == activeProfileIndex } ?: profiles.firstOrNull()
         _state.value = _state.value.copy(profiles = profiles, isLoaded = true, activeProfile = active)
@@ -198,7 +198,7 @@ object ProfileRepository {
         }
         deleted.forEach(::removeStoredAccounts)
         persist()
-    }
+    } != null
 
     suspend fun preload(profileIndex: Int) {
         coroutineScope {
@@ -372,9 +372,10 @@ object ProfileRepository {
     }
 
     suspend fun deleteProfile(profileIndex: Int) {
+        val ticket = AccountWrites.ticket()
         if (AuthRepository.state.value.isAnonymous) {
             val remaining = _state.value.profiles.filter { it.profileIndex != profileIndex }
-            applyProfiles(remaining, listOf(profileIndex))
+            applyProfiles(remaining, listOf(profileIndex), ticket)
             return
         }
         try {
@@ -383,7 +384,7 @@ object ProfileRepository {
                 putSyncOriginClientId()
             }
             SupabaseProvider.client.postgrest.rpc("sync_delete_profile_data", params)
-            applyProfiles(_state.value.profiles.filter { it.profileIndex != profileIndex }, listOf(profileIndex))
+            applyProfiles(_state.value.profiles.filter { it.profileIndex != profileIndex }, listOf(profileIndex), ticket)
             pullProfiles()
         } catch (e: Throwable) {
             if (AuthRepository.signOutIfSessionInvalid(e, "Profile delete")) return
