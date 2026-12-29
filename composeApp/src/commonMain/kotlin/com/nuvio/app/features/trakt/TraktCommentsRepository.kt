@@ -27,6 +27,8 @@ private val INLINE_SPOILER_REGEX = Regex(
     "(?is)\\[spoiler\\].*?\\[/spoiler\\]"
 )
 private val INLINE_SPOILER_TAG_REGEX = Regex("\\[/?spoiler\\]", RegexOption.IGNORE_CASE)
+private val SPACES_IN_LINE_REGEX = Regex("[^\\S\\n]+")
+private val EXTRA_BLANK_LINES_REGEX = Regex("\\n{3,}")
 
 private val commentsJson = Json { ignoreUnknownKeys = true }
 
@@ -272,11 +274,15 @@ private fun stripInlineSpoilerMarkup(comment: String?): String {
     if (comment.isNullOrBlank()) return ""
     return comment
         .replace(INLINE_SPOILER_TAG_REGEX, "")
-        .replace(Regex("\\s+"), " ")
+        .replace("\r\n", "\n")
+        .replace('\r', '\n')
+        .lines()
+        .joinToString("\n") { it.replace(SPACES_IN_LINE_REGEX, " ").trim() }
+        .replace(EXTRA_BLANK_LINES_REGEX, "\n\n")
         .trim()
 }
 
-private fun toReviewModel(dto: TraktCommentDto): TraktCommentReview {
+internal fun toReviewModel(dto: TraktCommentDto): TraktCommentReview {
     val authorDisplayName = dto.user?.name
         ?.takeIf { it.isNotBlank() }
         ?: dto.user?.username?.takeIf { it.isNotBlank() }
@@ -294,5 +300,6 @@ private fun toReviewModel(dto: TraktCommentDto): TraktCommentReview {
         rating = dto.userStats?.rating,
         createdAt = dto.createdAt,
         updatedAt = dto.updatedAt,
+        language = dto.language,
     )
 }
