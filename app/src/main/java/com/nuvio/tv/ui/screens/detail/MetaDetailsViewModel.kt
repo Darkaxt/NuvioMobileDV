@@ -116,7 +116,6 @@ class MetaDetailsViewModel @Inject constructor(
     private val profileManager: ProfileManager,
     private val metaDetailsSessionState: MetaDetailsSessionState,
     private val watchedSeriesStateHolder: com.nuvio.tv.data.local.WatchedSeriesStateHolder,
-    private val serverRepository: com.nuvio.tv.data.mediaserver.ServerRepository,
     val posterOptions: com.nuvio.tv.ui.components.posteroptions.PosterOptionsController,
     savedStateHandle: SavedStateHandle
 ) : ViewModel() {
@@ -1105,8 +1104,6 @@ class MetaDetailsViewModel @Inject constructor(
         commentsEnabled = traktCommentsEnabled,
         traktAuthenticated = traktAuthenticated,
         isServerItem = isServerItem,
-        allowServerExternalMetadata = !isServerItem ||
-            (ServerItemRef.parse(itemId)?.let { serverRepository.connection(it.connectionId)?.useCatalogMetadata } == true),
         rawAnimeCandidate = rawAnimeCandidate,
         tmdbAnimationGenre = tmdbAnimationGenre
     )

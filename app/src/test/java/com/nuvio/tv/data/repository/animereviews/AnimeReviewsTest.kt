@@ -58,10 +58,10 @@ class AnimeReviewsTest {
     @Test
     fun tmdbMovieDropsSeasonLinksAndKeepsRealMovie() {
         val entries = listOf(
-            ArmEntry(anilist = 100465, myanimelist = 36702, themoviedb = 1429, media = "MOVIE", tmdbSeason = 0),
-            ArmEntry(anilist = 21519, myanimelist = 32281, themoviedb = 1429, media = "MOVIE", tmdbSeason = null)
+            AnimeEntry(anilist = 100465, myanimelist = 36702, tmdbSeries = listOf(1429), kind = AnimeKind.MOVIE, tmdbSeason = 0),
+            AnimeEntry(anilist = 21519, myanimelist = 32281, tmdbFilms = listOf(1429), kind = AnimeKind.MOVIE)
         )
-        val selected = AnimeIdResolver.selectArmEntries(
+        val selected = AnimeIdResolver.selectEntries(
             entries = entries,
             isMovie = true,
             externalId = MediaExternalId.Tmdb(1429),
@@ -73,12 +73,12 @@ class AnimeReviewsTest {
     @Test
     fun tmdbSeriesDropsMoviesAndPrefersNonSpecials() {
         val entries = listOf(
-            ArmEntry(anilist = 100, myanimelist = 100, themoviedb = 1429, media = "MOVIE", tmdbSeason = null),
-            ArmEntry(anilist = 101, myanimelist = 101, themoviedb = 1429, media = "SPECIAL", tmdbSeason = 0),
-            ArmEntry(anilist = 102, myanimelist = 102, themoviedb = 1429, media = "TV", tmdbSeason = 1),
-            ArmEntry(anilist = 103, myanimelist = 103, themoviedb = 1429, media = "TV", tmdbSeason = 2)
+            AnimeEntry(anilist = 100, myanimelist = 100, tmdbSeries = listOf(1429), kind = AnimeKind.MOVIE),
+            AnimeEntry(anilist = 101, myanimelist = 101, tmdbSeries = listOf(1429), kind = AnimeKind.SPECIAL, tmdbSeason = 0),
+            AnimeEntry(anilist = 102, myanimelist = 102, tmdbSeries = listOf(1429), kind = AnimeKind.TV, tmdbSeason = 1),
+            AnimeEntry(anilist = 103, myanimelist = 103, tmdbSeries = listOf(1429), kind = AnimeKind.TV, tmdbSeason = 2)
         )
-        val selected = AnimeIdResolver.selectArmEntries(
+        val selected = AnimeIdResolver.selectEntries(
             entries = entries,
             isMovie = false,
             externalId = MediaExternalId.Tmdb(1429),
@@ -91,15 +91,15 @@ class AnimeReviewsTest {
     fun directKitsuLookupKeepsEntryWhenImdbOrTmdbDiffersButDropsOtherKitsu() {
         val kitsuMeta = testMeta(id = "kitsu:7442", imdbId = "tt2560140")
         val known = AnimeIdResolver.knownIds(kitsuMeta)
-        val differingImdbEntry = ArmEntry(
+        val differingImdbEntry = AnimeEntry(
             anilist = 16498,
             myanimelist = 16498,
             kitsu = 7442,
-            imdb = "tt9999999",
-            themoviedb = 99999,
-            media = "TV"
+            imdb = listOf("tt9999999"),
+            tmdbSeries = listOf(99999),
+            kind = AnimeKind.TV
         )
-        val selected = AnimeIdResolver.selectArmEntries(
+        val selected = AnimeIdResolver.selectEntries(
             entries = listOf(differingImdbEntry),
             isMovie = false,
             externalId = MediaExternalId.Kitsu(7442),
@@ -108,7 +108,7 @@ class AnimeReviewsTest {
         assertEquals(listOf(16498), selected.mapNotNull { it.anilist })
 
         val otherKitsuEntry = differingImdbEntry.copy(kitsu = 8888)
-        val dropped = AnimeIdResolver.selectArmEntries(
+        val dropped = AnimeIdResolver.selectEntries(
             entries = listOf(otherKitsuEntry),
             isMovie = false,
             externalId = MediaExternalId.Kitsu(7442),
@@ -118,10 +118,9 @@ class AnimeReviewsTest {
     }
 
     @Test
-    fun directAniListIdWorksWhenArmLookupFails() = runTest {
-        AnimeIdResolver.clearCache()
+    fun directAniListIdWorksWhenTheListIsMissing() = runTest {
         val meta = testMeta(id = "anilist:16498")
-        val resolved = AnimeIdResolver.resolve(meta) { throw IllegalStateException("ARM down") }
+        val resolved = AnimeIdResolver.resolve(meta, list = FakeAnimeListPlatform().apply { status = 503 }.store())
         assertEquals(listOf(16498), resolved.anilistIds)
         assertNotNull(resolved.lookupError)
     }
@@ -200,10 +199,10 @@ class AnimeReviewsTest {
     fun aniListBatchesKeepsMalOnlySeasonsInSeparateBatch() {
         val resolved = ResolvedAnimeIds(
             entries = listOf(
-                ArmEntry(anilist = 10, myanimelist = 100),
-                ArmEntry(anilist = null, myanimelist = 200),
-                ArmEntry(anilist = 20, myanimelist = 300),
-                ArmEntry(anilist = null, myanimelist = 400)
+                AnimeEntry(anilist = 10, myanimelist = 100),
+                AnimeEntry(anilist = null, myanimelist = 200),
+                AnimeEntry(anilist = 20, myanimelist = 300),
+                AnimeEntry(anilist = null, myanimelist = 400)
             )
         )
         val batches = resolved.aniListBatches()

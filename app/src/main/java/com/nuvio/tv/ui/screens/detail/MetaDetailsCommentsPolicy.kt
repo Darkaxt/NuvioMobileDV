@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.detail
 
 import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.data.repository.animereviews.AnimeIdResolver
+import com.nuvio.tv.data.repository.animereviews.toIdNumber
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.NextToWatch
@@ -13,7 +14,6 @@ internal data class CommentsAudienceContext(
     val commentsEnabled: Boolean,
     val traktAuthenticated: Boolean,
     val isServerItem: Boolean,
-    val allowServerExternalMetadata: Boolean,
     val rawAnimeCandidate: Boolean,
     val tmdbAnimationGenre: Boolean
 )
@@ -33,9 +33,9 @@ internal enum class CommentsRowFocusTarget {
 
 internal fun extractTrustedPublicId(meta: Meta): String? {
     val ext = meta.externalIds
-    ext?.kitsu?.let { return "kitsu:$it" }
-    ext?.mal?.let { return "mal:$it" }
-    ext?.anilist?.let { return "anilist:$it" }
+    ext?.anilist.toIdNumber()?.let { return "anilist:$it" }
+    ext?.mal.toIdNumber()?.let { return "mal:$it" }
+    ext?.kitsu.toIdNumber()?.let { return "kitsu:$it" }
     val extImdb = ext?.imdb?.trim()
     if (!extImdb.isNullOrBlank() && extImdb.startsWith("tt", ignoreCase = true) && extImdb.length >= 7) {
         return extImdb
@@ -44,8 +44,8 @@ internal fun extractTrustedPublicId(meta: Meta): String? {
     if (!imdb.isNullOrBlank() && imdb.startsWith("tt", ignoreCase = true) && imdb.length >= 7) {
         return imdb
     }
-    ext?.tmdb?.let { return "tmdb:$it" }
-    ext?.trakt?.let { return "trakt:$it" }
+    ext?.tmdb.toIdNumber()?.let { return "tmdb:$it" }
+    ext?.trakt.toIdNumber()?.let { return "trakt:$it" }
     val rawId = meta.id.trim()
     if (rawId.isEmpty() || ServerItemRef.isServerId(rawId)) return null
     val lower = rawId.lowercase()
@@ -71,7 +71,6 @@ internal fun resolveCommentsRequestMeta(
     val effectiveMeta: Meta
     val effectiveFallbackId: String?
     if (ctx.isServerItem) {
-        if (!ctx.allowServerExternalMetadata) return null
         val publicId = extractTrustedPublicId(meta) ?: return null
         effectiveMeta = meta.copy(id = publicId)
         effectiveFallbackId = null

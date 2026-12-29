@@ -23,7 +23,6 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
-import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 
@@ -93,7 +92,6 @@ class TvAuditRound1RegressionTest {
                 commentsEnabled = true,
                 traktAuthenticated = false,
                 isServerItem = false,
-                allowServerExternalMetadata = true,
                 rawAnimeCandidate = false,
                 tmdbAnimationGenre = false
             )
@@ -109,7 +107,6 @@ class TvAuditRound1RegressionTest {
                 commentsEnabled = true,
                 traktAuthenticated = false,
                 isServerItem = false,
-                allowServerExternalMetadata = true,
                 rawAnimeCandidate = false,
                 tmdbAnimationGenre = true
             )
@@ -126,7 +123,6 @@ class TvAuditRound1RegressionTest {
                 commentsEnabled = true,
                 traktAuthenticated = false,
                 isServerItem = false,
-                allowServerExternalMetadata = true,
                 rawAnimeCandidate = true,
                 tmdbAnimationGenre = false
             )
@@ -160,7 +156,7 @@ class TvAuditRound1RegressionTest {
             isTraktConnected = { true },
             activeProfileId = { 1 },
             hasDirectTraktOrTmdbId = { _, _ -> true },
-            fetchTrakt = { _, _, _, ep, page, _ ->
+            fetchTrakt = { _, _, _, ep, page, _, _ ->
                 TraktCommentsPage(
                     items = listOf(
                         TraktCommentReview(
@@ -175,7 +171,7 @@ class TvAuditRound1RegressionTest {
                     itemCount = 1
                 )
             },
-            resolveAnimeIds = { _, _, _ -> ResolvedAnimeIds(listOf(ArmEntry(anilist = 10))) },
+            resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
             fetchAniList = { _, _ ->
                 aniListCalls++
                 SourceReviewsPage(
@@ -227,40 +223,23 @@ class TvAuditRound1RegressionTest {
     }
 
     @Test
-    fun issue136_serverItemAllowsCommentsOnlyWhenExternalMetadataEnabledAndPublicIdPresent() {
-        val serverMetaWithImdb = testMeta(
+    fun issue136_serverItemHasCommentsWhenItHasAPublicIdAndNeverSendsTheServerReference() {
+        val withImdb = testMeta(
             id = "srv1:conn1:item1",
             type = ContentType.SERIES,
             genres = listOf("Animation"),
             imdbId = "tt2560140"
         )
-        val serverMetaWithoutPublicId = serverMetaWithImdb.copy(imdbId = null)
+        val context = CommentsAudienceContext(
+            commentsEnabled = true,
+            traktAuthenticated = false,
+            isServerItem = true,
+            rawAnimeCandidate = false,
+            tmdbAnimationGenre = false
+        )
+        assertNull(resolveCommentsRequestMeta(withImdb.copy(imdbId = null), "srv1:conn1:item1", "series", context))
 
-        // Native-only (external metadata disabled): excluded.
-        assertNull(
-            resolveCommentsRequestMeta(
-                meta = serverMetaWithImdb,
-                fallbackItemId = "srv1:conn1:item1",
-                fallbackItemType = "series",
-                ctx = CommentsAudienceContext(true, false, isServerItem = true, allowServerExternalMetadata = false, false, false)
-            )
-        )
-        // External metadata enabled, but no trusted public ID: excluded.
-        assertNull(
-            resolveCommentsRequestMeta(
-                meta = serverMetaWithoutPublicId,
-                fallbackItemId = "srv1:conn1:item1",
-                fallbackItemType = "series",
-                ctx = CommentsAudienceContext(true, false, isServerItem = true, allowServerExternalMetadata = true, false, false)
-            )
-        )
-        // External metadata enabled with trusted IMDb ID: allowed, and server reference is never sent.
-        val resolved = resolveCommentsRequestMeta(
-            meta = serverMetaWithImdb,
-            fallbackItemId = "srv1:conn1:item1",
-            fallbackItemType = "series",
-            ctx = CommentsAudienceContext(true, false, isServerItem = true, allowServerExternalMetadata = true, false, false)
-        )
+        val resolved = resolveCommentsRequestMeta(withImdb, "srv1:conn1:item1", "series", context)
         assertNotNull(resolved)
         assertEquals("tt2560140", resolved!!.meta.id)
         assertNull(resolved.fallbackItemId)
@@ -296,68 +275,6 @@ class TvAuditRound1RegressionTest {
     }
 
     @Test
-    fun issue140_armRateLimitStopsSecondIdAndOtherTitlesWhileKeepingCacheAndDirectIds() = runTest {
-        var now = 1_000L
-        AnimeIdResolver.nowMs = { now }
-        AnimeIdResolver.clearCache()
-        try {
-            // Prime one cached entry before cooldown.
-            val cached = AnimeIdResolver.resolve(testMeta(id = "tt0000001", genres = listOf("Animation"))) {
-                """[{"anilist":101,"myanimelist":201,"imdb":"tt0000001","media":"TV"}]"""
-            }
-            assertEquals(listOf(101), cached.anilistIds)
-
-            val askedUrls = mutableListOf<String>()
-            val metaWithImdbAndTmdb = testMeta(
-                id = "tmdb:1429",
-                imdbId = "tt2560140",
-                genres = listOf("Animation")
-            )
-            try {
-                AnimeIdResolver.resolve(metaWithImdbAndTmdb) { url ->
-                    askedUrls += url
-                    throw RateLimitedException("ARM 429", retryAfterSeconds = 60)
-                }
-                fail("Expected RateLimitedException")
-            } catch (_: RateLimitedException) {
-                // Expected
-            }
-            assertEquals("Must not try TMDB after IMDb got 429", 1, askedUrls.size)
-
-            // Another uncached title during cooldown must not hit ARM network either.
-            try {
-                AnimeIdResolver.resolve(testMeta(id = "tt0988824", genres = listOf("Animation"))) { url ->
-                    askedUrls += url
-                    "[]"
-                }
-                fail("Expected RateLimitedException during ARM cooldown")
-            } catch (_: RateLimitedException) {
-                // Expected
-            }
-            assertEquals("Must not call ARM for another title during cooldown", 1, askedUrls.size)
-
-            // Cached translation still works during cooldown.
-            val fromCache = AnimeIdResolver.resolve(testMeta(id = "tt0000001", genres = listOf("Animation"))) { url ->
-                askedUrls += url
-                "[]"
-            }
-            assertEquals(listOf(101), fromCache.anilistIds)
-            assertEquals(1, askedUrls.size)
-
-            // Direct AniList ID still works during cooldown without hitting ARM.
-            val direct = AnimeIdResolver.resolve(testMeta(id = "anilist:16498")) { url ->
-                askedUrls += url
-                "[]"
-            }
-            assertEquals(listOf(16498), direct.anilistIds)
-            assertEquals(1, askedUrls.size)
-        } finally {
-            AnimeIdResolver.nowMs = { System.currentTimeMillis() }
-            AnimeIdResolver.clearCache()
-        }
-    }
-
-    @Test
     fun mediaServerExternalIdsSupportEveryIdKindAndPriorityWithoutReadingOpaqueServerId() {
         val base = testMeta(id = "srv1:conn1:99999", type = ContentType.SERIES, genres = emptyList())
 
@@ -371,13 +288,13 @@ class TvAuditRound1RegressionTest {
         assertEquals(listOf(MediaExternalId.Kitsu(7442)), AnimeIdResolver.parseExternalIds(kitsuMeta))
         assertEquals(7442, AnimeIdResolver.knownIds(kitsuMeta).kitsu)
 
-        // MyAnimeList via externalIds: anime candidate + direct MAL id without ARM.
+        // MyAnimeList via externalIds: anime candidate + direct MAL id without the list.
         val malMeta = base.copy(externalIds = TrackingExternalIds(mal = 16498L))
         assertTrue(AnimeIdResolver.isAnimeCandidate(malMeta))
         assertEquals(listOf(MediaExternalId.MyAnimeList(16498)), AnimeIdResolver.parseExternalIds(malMeta))
         assertEquals(listOf(16498), AnimeIdResolver.directIds(malMeta).malIds)
 
-        // AniList via externalIds: anime candidate + direct AniList id without ARM.
+        // AniList via externalIds: anime candidate + direct AniList id without the list.
         val aniListMeta = base.copy(externalIds = TrackingExternalIds(anilist = 16498L))
         assertTrue(AnimeIdResolver.isAnimeCandidate(aniListMeta))
         assertEquals(listOf(MediaExternalId.AniList(16498)), AnimeIdResolver.parseExternalIds(aniListMeta))
@@ -410,7 +327,7 @@ class TvAuditRound1RegressionTest {
             meta = tmdbMeta,
             fallbackItemId = "srv1:conn1:99999",
             fallbackItemType = "series",
-            ctx = CommentsAudienceContext(true, false, isServerItem = true, allowServerExternalMetadata = true, false, false)
+            ctx = CommentsAudienceContext(true, false, isServerItem = true, false, false)
         )
         assertNotNull(resolvedTmdb)
         assertEquals("tmdb:1429", resolvedTmdb!!.meta.id)

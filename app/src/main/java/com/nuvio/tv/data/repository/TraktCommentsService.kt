@@ -5,6 +5,7 @@ import com.nuvio.tv.data.remote.dto.trakt.TraktCommentDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktIdsDto
 import com.nuvio.tv.data.remote.dto.trakt.TraktSearchResultDto
 import com.nuvio.tv.data.repository.animereviews.RateLimitedException
+import com.nuvio.tv.data.repository.animereviews.toIdNumber
 import com.nuvio.tv.domain.model.ContentType
 import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.TraktCommentReview
@@ -283,10 +284,11 @@ class TraktCommentsService @Inject constructor(
         fallbackItemId: String? = null,
         fallbackItemType: String? = null,
         targetEpisode: com.nuvio.tv.domain.model.Video? = null,
-        page: Int = 1
+        page: Int = 1,
+        allowBareNumericAsTrakt: Boolean = true
     ): TraktCommentsPage? {
         val type = resolveCommentsType(meta, fallbackItemType, targetEpisode) ?: return null
-        val pathId = resolveDirectPathId(meta, fallbackItemId) ?: return null
+        val pathId = resolveDirectPathId(meta, fallbackItemId, allowBareNumericAsTrakt) ?: return null
         val cacheKey = buildString {
             append(type.apiValue)
             append('|')
@@ -325,7 +327,7 @@ class TraktCommentsService @Inject constructor(
         if (allowBareNumericAsTrakt || meta.id.trim().startsWith("trakt:", ignoreCase = true)) {
             metaIds.trakt?.let { return it.toString() }
         }
-        meta.externalIds?.trakt?.let { return it.toString() }
+        meta.externalIds?.trakt.toIdNumber()?.let { return it.toString() }
 
         meta.slug?.takeIf { it.isNotBlank() }?.let { return it }
 
@@ -342,7 +344,7 @@ class TraktCommentsService @Inject constructor(
         val metaIds = parseContentIds(meta.id)
         if (metaIds.tmdb != null) return metaIds.tmdb
 
-        meta.externalIds?.tmdb?.toInt()?.let { return it }
+        meta.externalIds?.tmdb.toIdNumber()?.let { return it }
 
         return parseContentIds(fallbackItemId).tmdb
     }

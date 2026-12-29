@@ -104,11 +104,11 @@ class AnimeReviewsHttpCancelTest {
                 isTraktConnected = { true },
                 activeProfileId = { 1 },
                 hasDirectTraktOrTmdbId = { _, _ -> true },
-                fetchTrakt = { _, _, _, _, _, _ ->
+                fetchTrakt = { _, _, _, _, _, _, _ ->
                     client.request("GET", server.url)
                     TraktCommentsPage(emptyList(), 1, 0, 0)
                 },
-                resolveAnimeIds = { _, _, _ -> ResolvedAnimeIds(listOf(ArmEntry(anilist = 10))) },
+                resolveAnimeIds = { _, _, _, _ -> ResolvedAnimeIds(listOf(AnimeEntry(anilist = 10))) },
                 fetchAniList = { _, _ -> SourceReviewsPage(listOf(ready)) },
                 fetchMyAnimeList = { _, _, _ -> MalFetchResult(emptyList()) },
                 sourceTimeoutMs = 1_000
