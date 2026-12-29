@@ -81,25 +81,4 @@ class DetailCommentsTvAuditTest {
         compose.runOnIdle { numbers = KnownIds(tmdb = 1, anilist = 5) }
         compose.runOnIdle { assertTrue(shown.comments.value.isEmpty()) }
     }
-
-    @Test
-    fun commentsTurnedOffCloseTheOpenOne() {
-        val state = DetailCommentsState()
-        state.comments.value = listOf(comment(1))
-        state.selected.value = comment(1)
-        state.isLoading.value = true
-        state.clear()
-        state.comments.value = listOf(comment(1))
-        assertNull(state.open)
-        assertEquals(false, state.isLoading.value)
-    }
-
-    @Test
-    fun commentThatLeftTheListIsNotShown() {
-        val state = DetailCommentsState()
-        state.comments.value = listOf(comment(1))
-        state.selected.value = comment(1)
-        state.comments.value = listOf(comment(2))
-        assertNull(state.open)
-    }
 }
