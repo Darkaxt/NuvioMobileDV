@@ -720,8 +720,7 @@ private fun ExoPlayerSurface(
 
     val pendingSubtitleTrackIndex = remember { mutableListOf<Int>() }
     val pendingAudioTrackSelection = remember { mutableListOf<TrackSelectionSnapshot>() }
-    // Ids of the audio tracks that were last known, which are still listed while the media loads.
-    val listedAudioTrackIds = remember { mutableListOf<String?>() }
+    val listedAudioTracks = remember { ListedAudioTracks() }
     var subtitleSelectionJob by remember { mutableStateOf<Job?>(null) }
     var addonSubtitleToReattach by remember { mutableStateOf<Pair<String, List<CuesWithTiming>>?>(null) }
     val isInPip = rememberIsInPictureInPicture()
@@ -1003,11 +1002,7 @@ private fun ExoPlayerSurface(
                         return
                     }
                 }
-                val audioGroups = tracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
-                if (audioGroups.isNotEmpty()) {
-                    listedAudioTrackIds.clear()
-                    audioGroups.mapTo(listedAudioTrackIds) { it.mediaTrackGroup.getFormat(0).id }
-                }
+                listedAudioTracks.update(sourceUrl, tracks)
                 pendingAudioTrackSelection.firstOrNull()?.let { selection ->
                     if (tracks.groups.any { it.type == C.TRACK_TYPE_AUDIO }) {
                         pendingAudioTrackSelection.clear()
@@ -1257,9 +1252,7 @@ private fun ExoPlayerSurface(
                     if (exoPlayer.currentTracks.groups.none { it.type == C.TRACK_TYPE_AUDIO }) {
                         // The media is still loading: select it once its tracks are known.
                         pendingAudioTrackSelection.clear()
-                        val uniqueId = listedAudioTrackIds.getOrNull(index)
-                            ?.takeIf { id -> listedAudioTrackIds.count { it == id } == 1 }
-                        val format = Format.Builder().setId(uniqueId).build()
+                        val format = listedAudioTracks.formatAt(sourceUrl, index)
                         pendingAudioTrackSelection.add(TrackSelectionSnapshot(C.TRACK_TYPE_AUDIO, index, format))
                         return
                     }
