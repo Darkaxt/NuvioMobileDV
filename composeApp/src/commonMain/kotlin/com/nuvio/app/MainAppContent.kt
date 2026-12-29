@@ -200,6 +200,7 @@ import com.nuvio.app.features.watching.application.canMarkWatched
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
 import com.nuvio.app.features.watchprogress.ContinueWatchingPreferencesRepository
 import com.nuvio.app.features.watchprogress.ResumePromptRepository
+import com.nuvio.app.features.watchprogress.WatchProgressPlaybackSession
 import com.nuvio.app.features.watchprogress.WatchProgressRepository
 import com.nuvio.app.features.watchprogress.WatchProgressSourceCoordinator
 import com.nuvio.app.features.watchprogress.continueWatchingItemKey
@@ -720,6 +721,8 @@ internal fun MainAppContent(
     }
     var resumePromptItem by remember { mutableStateOf<ContinueWatchingItem?>(null) }
     var lastExternalPlayerLaunch by remember { mutableStateOf<PlayerLaunch?>(null) }
+    // Made when the player starts, so that it belongs to the account that started it.
+    var lastExternalSession by remember { mutableStateOf<WatchProgressPlaybackSession?>(null) }
     var lastExternalContentEndSeconds by remember { mutableStateOf<Double?>(null) }
     val activePlaybackProfileId = activeProfileIndex ?: ProfileRepository.activeProfileId
     PreloadAnimationToggles(activePlaybackProfileId)
@@ -727,7 +730,7 @@ internal fun MainAppContent(
         // Back from the external player: nothing plays its Usenet session any more.
         UsenetPlayback.release(lastExternalPlayerLaunch?.sourceUrl)
         if (result != null) {
-            val fallbackSession = lastExternalPlayerLaunch?.externalPlaybackSession()
+            val fallbackSession = lastExternalSession
             coroutineScope.launch {
                 recordExternalPlaybackProgress(
                     result = result,
@@ -840,13 +843,14 @@ internal fun MainAppContent(
 
         suspend fun openExternalPlayback(launch: PlayerLaunch, account: Long = AccountWrites.ticket()): Boolean {
             lastExternalPlayerLaunch = launch
+            lastExternalSession = launch.externalPlaybackSession(account)
 
             val bingeGroup = launch.bingeGroup
             if (bingeGroup != null && launch.parentMetaId.isNotBlank()) {
                 AccountWrites.write(account) { BingeGroupCacheRepository.save(launch.parentMetaId, bingeGroup) }
             }
 
-            val baseRequest = launch.toExternalPlayerPlaybackRequest()
+            val baseRequest = launch.toExternalPlayerPlaybackRequest(account)
             val shouldForwardSubtitles = playerSettingsUiState.externalPlayerForwardSubtitles &&
                 !playerSettingsUiState.preferredSubtitleLanguage.equals(SubtitleLanguageOption.NONE, ignoreCase = true)
             val shouldSendSkipSegments = playerSettingsUiState.externalPlayerSendSkipSegments
@@ -1715,6 +1719,7 @@ internal fun MainAppContent(
                         externalPlayerFailedText = externalPlayerFailedText,
                         onExternalPlayerLaunch = { launch, contentEndSeconds ->
                             lastExternalPlayerLaunch = launch
+                            lastExternalSession = launch.externalPlaybackSession()
                             lastExternalContentEndSeconds = contentEndSeconds
                         },
                         launchExternalPlayer = launchExternalPlayer,
