@@ -242,6 +242,18 @@ class TraktLoginSwitchTest {
         assertFalse(auth.uiState.value.isLoading)
     }
 
+    @Test
+    fun `a library refresh left over from one test gets no headers from the next one`() = runBlocking {
+        tearDown()
+        auth.loadPayload = { payloads[it] }
+        auth.savePayload = { profileId, payload -> payloads[profileId] = payload }
+        auth.credentialsConfigured = { true }
+        switchTo(1)
+
+        assertTrue(auth.isAuthenticated.value)
+        assertNull(TraktLibraryRepository.headers())
+    }
+
     private fun switchTo(profileId: Int) {
         auth.activeProfileId = { profileId }
         auth.onProfileChanged(profileId)
