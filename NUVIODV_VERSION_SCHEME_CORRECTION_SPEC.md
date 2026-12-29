@@ -2,6 +2,8 @@
 
 Authorization: `already_authorized` by the user's correction on 2026-09-12.
 
+Since December 2026 the fork number is the fourth number, `1.1.0.54` instead of `1.1.0-nuviodv.54`; V1 to V4 apply to it unchanged. The current rule is in `NUVIODV_MAINTENANCE.md`.
+
 ## Requirements
 
 - V1: The semantic core before `-nuviodv` must exactly represent the current upstream Nuvio release version.

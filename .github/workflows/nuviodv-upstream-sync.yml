@@ -129,6 +129,7 @@ jobs:
         run: |
           set -euo pipefail
           python .github/scripts/test_advance_nuviodv_version.py
+          python .github/scripts/test_nuviodv_release_title.py
           python .github/scripts/test_nuviodv_upstream_sync_workflow.py
           python .github/scripts/test_rpdb_android_icon.py
           python .github/scripts/test_rpdb_portrait_coverage.py

@@ -54,11 +54,12 @@ jobs:
           version="$(sed -nE 's/^MARKETING_VERSION[[:space:]]*=[[:space:]]*(.+)$/\1/p' iosApp/Configuration/Version.xcconfig)"
           version_code="$(sed -nE 's/^CURRENT_PROJECT_VERSION[[:space:]]*=[[:space:]]*([0-9]+)$/\1/p' iosApp/Configuration/Version.xcconfig)"
           tag="v${version}"
+          title="$(python .github/scripts/nuviodv_release_title.py "${version}")"
 
           if [[ -n "${REQUESTED_SOURCE_SHA}" ]]; then
             [[ "${source_sha}" == "${REQUESTED_SOURCE_SHA}" ]]
           fi
-          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+-nuviodv\.[0-9]+$ ]]
+          [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[1-9][0-9]*$ ]]
           [[ "${version_code}" =~ ^[0-9]+$ ]]
           if gh release view "${tag}" >/dev/null 2>&1; then
             echo "Release ${tag} already exists." >&2
@@ -68,6 +69,7 @@ jobs:
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
           echo "version_code=${version_code}" >> "${GITHUB_OUTPUT}"
           echo "tag=${tag}" >> "${GITHUB_OUTPUT}"
+          echo "title=${title}" >> "${GITHUB_OUTPUT}"
           echo "source_sha=${source_sha}" >> "${GITHUB_OUTPUT}"
 
       - name: Validate release secrets
@@ -189,6 +191,7 @@ jobs:
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
           RELEASE_VERSION: ${{ steps.release.outputs.version }}
+          RELEASE_TITLE: ${{ steps.release.outputs.title }}
           SIGNER_SHA256: ${{ steps.apk.outputs.signer_sha256 }}
           SOURCE_SHA: ${{ steps.release.outputs.source_sha }}
         run: |
@@ -216,5 +219,5 @@ jobs:
           EOF
           gh release create "${RELEASE_TAG}" "${apk_paths[@]}" \
             --target "${SOURCE_SHA}" \
-            --title "NuvioDV ${RELEASE_VERSION}" \
+            --title "${RELEASE_TITLE}" \
             --notes-file release-notes.md

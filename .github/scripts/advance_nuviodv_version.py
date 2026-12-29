@@ -4,8 +4,9 @@ import re
 from pathlib import Path
 
 
+# <upstream version>.<n>, like 1.1.0.54. Up to 1.1.0-nuviodv.53 it was <upstream version>-nuviodv.<n>.
 NUVIODV_VERSION = re.compile(
-    r"^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)-nuviodv\.(?P<fork>0|[1-9]\d*)$"
+    r"^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)(?:-nuviodv)?\.(?P<fork>0|[1-9]\d*)$"
 )
 UPSTREAM_VERSION = re.compile(
     r"^(?P<major>0|[1-9]\d*)\.(?P<minor>0|[1-9]\d*)\.(?P<patch>0|[1-9]\d*)"
@@ -46,7 +47,7 @@ def compute_next_version(
             f"{'.'.join(str(component) for component in current_core)}"
         )
 
-    next_name = ".".join(str(component) for component in next_core) + f"-nuviodv.{next_fork}"
+    next_name = ".".join(str(component) for component in (*next_core, next_fork))
     next_code = max(current_code, upstream_code) + 1
     return next_name, next_code
 

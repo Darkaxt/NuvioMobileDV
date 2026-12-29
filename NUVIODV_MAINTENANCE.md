@@ -14,9 +14,10 @@ How to test, release and merge upstream in this fork, and the traps found so far
 
 1. The daily workflow "Sync NuvioDV with upstream" may already have merged and bumped the version. Fetch origin first and fast-forward. Never force-push.
 2. Get the audit's AUTHORIZE for the commit.
-3. Raise version and code in `iosApp/Configuration/Version.xcconfig`, commit and push. The version is `<upstream version>-nuviodv.<n>`; `<n>` restarts at 1 with every new upstream version, the code never does. Before each commit, check that the staged diff adds no key.
+3. Raise version and code in `iosApp/Configuration/Version.xcconfig`, commit and push. The version is `<upstream version>.<n>`, like `1.1.0.54`; `<n>` restarts at 1 with every new upstream version and has no upper limit, the code never restarts. Up to `1.1.0-nuviodv.53` the form was `<upstream version>-nuviodv.<n>`; the app reads both as the same version. The release workflow refuses the old form. Before each commit, check that the staged diff adds no key.
 4. `gh workflow run nuviodv-android-release.yml -R Darkaxt/NuvioMobileDV --ref cmp-rewrite -f source_sha=<sha>` (15 to 25 minutes). It runs the full test suite too.
 5. Verify: the release is normal and Latest and targets the bump commit; both APKs (arm64-v8a and armeabi-v7a) match their digests; the log's "V2 Signer: certificate SHA-256" is `1fb94424753a90f993c678b6fa4322579253bb303f22c335db395a9e2557d571`.
+   The tag (`v1.1.0.54`) and the file names carry the new number, the title the old form (`1.1.0-nuviodv.54`, nothing around it), because installed apps up to `1.1.0-nuviodv.53` cannot read the new tag. The title keeps the old form until the owner's Desktop, phone and tablet run a four-number version; then remove it: set `OLD_FORM_TITLE = False` in `.github/scripts/nuviodv_release_title.py`, here and in Darkaxt/NuvioDesktopDV, and delete `ReleasedUpdater.kt` with the tests that use it. Never give a TV release a bare version as its title: the Beta channel here would offer it.
 6. Record it below "## Requirements" in the maintenance spec and move the entry before it to the history file.
 
 ## Where our code goes
