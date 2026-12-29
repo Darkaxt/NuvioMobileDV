@@ -2,6 +2,7 @@ package com.nuvio.tv.data.mediaserver
 
 import android.util.Log
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AccountSignedOutException
 import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.data.local.WatchProgressPreferences
 import com.nuvio.tv.data.local.WatchedItemsPreferences
@@ -45,8 +46,13 @@ class ServerUserStateProjection @Inject constructor(
         }
     }
 
-    /** Finds no connection after a sign-out, and saves nothing more if the sign-out comes meanwhile. */
-    suspend fun apply(details: ServerItemDetails) = withContext(AccountWrites.currentTicket()) { project(details) }
+    /** Finds no connection after a sign-out, and just ends if the sign-out comes meanwhile. */
+    suspend fun apply(details: ServerItemDetails) {
+        try {
+            withContext(AccountWrites.currentTicket()) { project(details) }
+        } catch (_: AccountSignedOutException) {
+        }
+    }
 
     private suspend fun project(details: ServerItemDetails) {
         val meta = details.meta

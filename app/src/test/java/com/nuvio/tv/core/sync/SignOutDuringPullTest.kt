@@ -28,13 +28,17 @@ import io.mockk.mockk
 import java.io.File
 import java.nio.file.Files
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -221,6 +225,32 @@ class SignOutDuringPullTest {
         badges.loadFromDisk(1)
 
         assertEquals(emptySet<String>(), badges.fullyWatchedSeriesIds.value)
+    }
+
+    @Test
+    fun `a job that saves on its own after the sign-out just ends`() = runBlocking {
+        val uncaught = mutableListOf<Throwable>()
+        val scope = CoroutineScope(
+            SupervisorJob() + Dispatchers.IO + CoroutineExceptionHandler { _, error -> uncaught += error }
+        )
+        val ended = CompletableDeferred<Unit>()
+        val scheduler = PluginSyncScheduler(scope) { profileId, _ ->
+            currentCoroutineContext().job.invokeOnCompletion { ended.complete(Unit) }
+            asked.complete(Unit)
+            mayAnswer.await()
+            factory.get(profileId, "theme_settings").edit { it[theme] = MARK }
+        }
+        scheduler.enqueue(1)
+        withTimeout(20_000) { asked.await() }
+
+        signOut()
+        mayAnswer.complete(Unit)
+        withTimeout(20_000) { ended.await() }
+
+        assertNull(factory.get(1, "theme_settings").data.first()[theme])
+        delay(200)
+        assertEquals(emptyList<Throwable>(), uncaught)
+        scope.cancel()
     }
 
     private fun watchedItemsService(

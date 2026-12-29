@@ -2,6 +2,7 @@ package com.nuvio.tv.core.sync
 
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
+import kotlin.coroutines.EmptyCoroutineContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -39,7 +40,11 @@ internal object AccountWrites {
     suspend fun currentTicket(): Ticket = currentCoroutineContext()[Ticket] ?: ticket()
 
     /** Starts [block] in [scope] for the account of now. When a save finds that account gone, [block] just ends. */
-    fun launch(scope: CoroutineScope, block: suspend CoroutineScope.() -> Unit): Job = scope.launch(ticket()) {
+    fun launch(
+        scope: CoroutineScope,
+        context: CoroutineContext = EmptyCoroutineContext,
+        block: suspend CoroutineScope.() -> Unit
+    ): Job = scope.launch(context + ticket()) {
         try {
             block()
         } catch (_: AccountSignedOutException) {
