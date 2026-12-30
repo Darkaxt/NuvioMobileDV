@@ -2,6 +2,7 @@ package com.nuvio.app.features.streams
 
 import android.app.Application
 import android.content.Context
+import com.nuvio.app.core.sync.AccountWrites
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +33,7 @@ class StreamLinkCacheTokenTest {
             streamName = "1080p",
             addonName = "Test",
             addonId = "addon:test",
+            account = AccountWrites.ticket(),
         )
 
         assertEquals(tokenUrl, StreamLinkCacheRepository.getValid(key, ONE_HOUR_MS)?.url)
