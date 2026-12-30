@@ -29,7 +29,11 @@ A poster that has scores printed on it already, from an add-on or a saved entry,
 - Each card follows its own title only: an answer composes the cards it concerns, not their row. Logos are decoded once for all
   cards, and the numbers of a row are read once, both off the interface thread (L7).
 - The size follows the poster's width as in the other apps: the usual card (126 dp) has room for two labels.
-- TV reads the title, then each site with its score (L9).
+- TV reads the title, then each site with its score (L9). Continue watching, poster and wide style: title, episode and what is left
+  or next, then the scores.
+- A title is saved to the library with its original picture, never the generated one of the rating service; pictures saved that way
+  earlier are replaced by the original one of the add-on. A media server title is saved with its IMDb and TMDB numbers, which stay
+  on the device.
 
 ## Settings
 
@@ -42,7 +46,12 @@ A poster that has scores printed on it already, from an add-on or a saved entry,
   Up and Down leave a field of the dialog with every remote, also one that does not report a D-pad.
   They are kept per profile on this device: not synchronised, in no log, and in no backup (`allowBackup` is off).
 - The phone page is a plain http page of the TV in the home network, like the ones for the poster address and for add-ons, open as
-  long as its QR code is shown. It says that a key is stored, never the key, and takes only requests from itself.
+  long as its QR code is shown and the settings are on the screen. It says that a key is stored, never the key, and takes only
+  requests from itself.
+- In the dialog and on the phone page a typed key belongs to its address: it goes when the address becomes another one, not with
+  another spelling. It is masked, and key and Save wait for an address that can be used.
+- A check ends when the settings are left or the pair changes, and then changes nothing. Check without a key opens the key field.
+- Checking an MDBList key counts for the same daily limit as the posters, and is not done while MDBList says to stop.
 - Signing out clears the scores, the daily limits, the numbers of server titles, and the server's address and key.
 
 ## Differences from the phone app
