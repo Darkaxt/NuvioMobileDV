@@ -88,7 +88,7 @@ internal data class PosterActionTarget(
     val libraryListKey: String? = null,
 )
 
-internal fun PlayerLaunch.toExternalPlayerPlaybackRequest(): ExternalPlayerPlaybackRequest =
+internal fun PlayerLaunch.toExternalPlayerPlaybackRequest(account: Long): ExternalPlayerPlaybackRequest =
     ExternalPlayerPlaybackRequest(
         sourceUrl = sourceUrl,
         title = title,
@@ -101,7 +101,7 @@ internal fun PlayerLaunch.toExternalPlayerPlaybackRequest(): ExternalPlayerPlayb
             seasonNumber = seasonNumber,
             episodeNumber = episodeNumber,
         )?.durationMs?.takeIf { it > 0L },
-        playbackSession = externalPlaybackSession(),
+        playbackSession = externalPlaybackSession(account),
         season = seasonNumber,
         episode = episodeNumber,
         episodeTitle = episodeTitle,

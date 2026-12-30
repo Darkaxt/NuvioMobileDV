@@ -2,6 +2,7 @@ package com.nuvio.app.features.usenet
 
 import android.app.Application
 import android.content.Context
+import com.nuvio.app.core.sync.AccountWrites
 import com.nuvio.app.features.streams.StreamLinkCacheRepository
 import com.nuvio.app.features.streams.StreamLinkCacheStorage
 import org.junit.Before
@@ -42,6 +43,7 @@ class UsenetReuseTest {
             nzbUrl = "https://indexer.test/getnzb/1.nzb?r={indexer-key:idx-a}",
             releaseTitle = "Show.S01E02.1080p.WEB-DL-GRP",
             publishedAt = 1_700_000_000_000,
+            account = AccountWrites.ticket(),
         )
         val cached = assertNotNull(StreamLinkCacheRepository.getValid(key, ONE_HOUR_MS))
         assertEquals("", cached.url)

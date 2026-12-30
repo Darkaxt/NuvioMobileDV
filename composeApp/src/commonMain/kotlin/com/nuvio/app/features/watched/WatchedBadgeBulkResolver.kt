@@ -31,8 +31,8 @@ suspend fun resolveWatchedBadgesBulk(
     watchedItems: List<WatchedItem>,
     progressEntries: List<WatchProgressEntry>,
     todayIsoDate: String = CurrentDateProvider.todayIsoDate(),
+    account: Long = AccountWrites.ticket(),
 ): Boolean = withContext(Dispatchers.Default) {
-    val account = AccountWrites.ticket()
     val touchedSeriesIds = buildSet {
         watchedItems.forEach { item ->
             if (item.type.isEpisodicType() && item.season != null && item.episode != null) {
@@ -100,16 +100,16 @@ suspend fun resolveWatchedBadgesBulk(
         yield()
     }
 
-    AccountWrites.write(account) { WatchedRepository.updateFullyWatchedSeriesStates(resolvedStates) }
-        ?: return@withContext false
+    AccountWrites.write(account) {
+        WatchedRepository.updateFullyWatchedSeriesStates(resolvedStates)
+        expandFullyWatchedWithSiblings()
+    } ?: return@withContext false
     log.i { "Bulk badge resolution complete: resolved ${resolvedIds.size}/${touchedSeriesIds.size}" }
 
-    // Sibling expansion
-    expandFullyWatchedWithSiblings()
     resolvedIds.size == touchedSeriesIds.size
 }
 
-fun expandFullyWatchedWithSiblings() {
+private fun expandFullyWatchedWithSiblings() {
     val siblingMap = getActiveProviderSiblingMap()
     if (siblingMap.isEmpty()) {
         WatchedRepository.setExpandedFullyWatchedSeriesKeys(emptySet())
