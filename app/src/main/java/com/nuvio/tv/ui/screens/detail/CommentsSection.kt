@@ -203,7 +203,7 @@ fun CommentsSection(
             selectedEpisode.episode ?: 0
         )
     } else {
-        stringResource(R.string.detail_comments_subtitle)
+        stringResource(R.string.reviews_subtitle)
     }
 
     LaunchedEffect(listState, comments.size, canLoadMore, isLoadingMore, isLoading, error) {
@@ -402,7 +402,7 @@ fun CommentsSection(
 
             comments.isEmpty() -> {
                 Text(
-                    text = stringResource(R.string.detail_comments_empty),
+                    text = stringResource(R.string.reviews_empty),
                     style = MaterialTheme.typography.bodyMedium,
                     color = NuvioTheme.colors.TextSecondary,
                     modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl)

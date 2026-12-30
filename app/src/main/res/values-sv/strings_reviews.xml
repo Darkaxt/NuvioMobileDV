@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Recensioner från Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Inga Trakt, AniList, MyAnimeList-recensioner tillgängliga ännu.</string>
+    <string name="reviews_error">Kunde inte ladda Trakt, AniList, MyAnimeList-recensioner just nu.</string>
+    <string name="reviews_setting_subtitle">Visa Trakt, AniList, MyAnimeList-recensioner på metadatasidor</string>
+    <string name="reviews_setting_dialog_subtitle">Välj om metadatasidor ska visa Trakt, AniList, MyAnimeList-recensioner när ditt konto är anslutet.</string>
+    <string name="reviews_now_shown">Trakt, AniList, MyAnimeList-recensioner på metadatasidor visas nu</string>
+    <string name="reviews_now_hidden">Trakt, AniList, MyAnimeList-recensioner på metadatasidor är nu dolda</string>
+</resources>

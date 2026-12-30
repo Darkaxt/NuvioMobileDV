@@ -239,7 +239,7 @@
     <string name="detail_more_like_this_powered_by_trakt">Pokreće Trakt</string>
     <string name="detail_more_like_this_powered_by_simkl">Pokreće Simkl</string>
     <string name="detail_comments_title">Komentari</string>
-    <string name="detail_comments_subtitle">Recenzije s Trakt, AniList, MyAnimeLista</string>
+    <string name="detail_comments_subtitle">Recenzije s Trakta</string>
     <string name="detail_comments_subtitle_episode">Recenzije s Trakta za S%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Serija</string>
     <string name="detail_comments_mode_episode">Epizoda</string>
@@ -248,8 +248,8 @@
     <string name="detail_comments_episode_picker_subtitle">Odaberi epizodu za prikaz njezinih Trakt recenzija</string>
     <string name="detail_section_network">Mreža</string>
     <string name="detail_section_production">Produkcija</string>
-    <string name="detail_comments_empty">Još nema dostupnih Trakt, AniList, MyAnimeList recenzija.</string>
-    <string name="detail_comments_error">Trenutno nije moguće učitati Trakt, AniList, MyAnimeList recenzije.</string>
+    <string name="detail_comments_empty">Još nema dostupnih Trakt recenzija.</string>
+    <string name="detail_comments_error">Trenutno nije moguće učitati Trakt recenzije.</string>
     <string name="detail_trailer_loading">Učitavanje trailera...</string>
     <string name="detail_trailer_error">Trenutno nije moguće učitati trailer.</string>
     <string name="detail_comments_spoiler_hidden">Recenzija sa spojlerom. Pritisni OK za prikaz.</string>
@@ -1463,11 +1463,11 @@
     <string name="trakt_unaired_now_shown">Neemitirane sljedeće epizode sada se prikazuju</string>
     <string name="trakt_unaired_now_hidden">Neemitirane sljedeće epizode sada su skrivene</string>
     <string name="trakt_comments_title">Komentari</string>
-    <string name="trakt_comments_subtitle">Prikaži Trakt, AniList, MyAnimeList recenzije na stranicama metapodataka</string>
+    <string name="trakt_comments_subtitle">Prikaži Trakt recenzije na stranicama metapodataka</string>
     <string name="trakt_comments_dialog_title">Komentari</string>
-    <string name="trakt_comments_dialog_subtitle">Odaberi trebaju li stranice metapodataka prikazivati Trakt, AniList, MyAnimeList recenzije kada je tvoj račun povezan.</string>
-    <string name="trakt_comments_now_shown">Trakt, AniList, MyAnimeList recenzije na stranicama metapodataka sada se prikazuju</string>
-    <string name="trakt_comments_now_hidden">Trakt, AniList, MyAnimeList recenzije na stranicama metapodataka sada su skrivene</string>
+    <string name="trakt_comments_dialog_subtitle">Odaberi trebaju li stranice metapodataka prikazivati Trakt recenzije kada je tvoj račun povezan.</string>
+    <string name="trakt_comments_now_shown">Trakt recenzije na stranicama metapodataka sada se prikazuju</string>
+    <string name="trakt_comments_now_hidden">Trakt recenzije na stranicama metapodataka sada su skrivene</string>
     <string name="trakt_more_like_this_source_title">Izvor za Slično ovome</string>
     <string name="trakt_more_like_this_source_subtitle">Odaberi odakle dolaze preporuke na zaslonima detalja i nakon gledanja</string>
     <string name="trakt_more_like_this_source_dialog_title">Izvor za Slično ovome</string>

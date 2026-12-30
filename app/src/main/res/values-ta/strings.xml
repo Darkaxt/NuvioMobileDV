@@ -224,7 +224,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">TMDB வழங்கியது</string>
     <string name="detail_more_like_this_powered_by_trakt">Trakt வழங்கியது</string>
     <string name="detail_comments_title">கருத்துகள்</string>
-    <string name="detail_comments_subtitle">Trakt, AniList, MyAnimeList விமர்சனங்கள்</string>
+    <string name="detail_comments_subtitle">Trakt விமர்சனங்கள்</string>
     <string name="detail_comments_subtitle_episode">S%1$dE%2$d க்கான Trakt விமர்சனங்கள்</string>
     <string name="detail_comments_mode_show">காட்டு</string>
     <string name="detail_comments_mode_episode">அத்தியாயம்</string>
@@ -233,8 +233,8 @@
     <string name="detail_comments_episode_picker_subtitle">அத்தியாய விமர்சனங்களை காண ஒரு அத்தியாயத்தை தேர்வு செய்</string>
     <string name="detail_section_network">நெட்வொர்க்</string>
     <string name="detail_section_production">தயாரிப்பு</string>
-    <string name="detail_comments_empty">Trakt, AniList, MyAnimeList விமர்சனங்கள் இன்னும் இல்லை.</string>
-    <string name="detail_comments_error">Trakt, AniList, MyAnimeList விமர்சனங்களை இப்போது ஏற்ற முடியவில்லை.</string>
+    <string name="detail_comments_empty">Trakt விமர்சனங்கள் இன்னும் இல்லை.</string>
+    <string name="detail_comments_error">Trakt விமர்சனங்களை இப்போது ஏற்ற முடியவில்லை.</string>
     <string name="detail_trailer_loading">ட்ரெய்லர் ஏற்றப்படுகிறது...</string>
     <string name="detail_trailer_error">ட்ரெய்லரை இப்போது ஏற்ற முடியவில்லை.</string>
     <string name="detail_comments_spoiler_hidden">ஸ்பாய்லர் விமர்சனம். காண OK அழுத்தவும்.</string>
@@ -938,11 +938,11 @@
     <string name="trakt_unaired_now_shown">ஒளிபரப்பாகாத அடுத்த அத்தியாயங்கள் இப்போது காட்டப்படுகின்றன</string>
     <string name="trakt_unaired_now_hidden">ஒளிபரப்பாகாத அடுத்த அத்தியாயங்கள் இப்போது மறைக்கப்படுகின்றன</string>
     <string name="trakt_comments_title">கருத்துகள்</string>
-    <string name="trakt_comments_subtitle">மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்களை காட்டு</string>
+    <string name="trakt_comments_subtitle">மெட்டாடேட்டா பக்கங்களில் ட்ராக்ட் விமர்சனங்களை காட்டு</string>
     <string name="trakt_comments_dialog_title">கருத்துகள்</string>
-    <string name="trakt_comments_dialog_subtitle">உங்கள் கணக்கு இணைக்கப்பட்டிருக்கும் போது, மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்களை காட்ட வேண்டுமா என்பதை தேர்வு செய்யவும்.</string>
-    <string name="trakt_comments_now_shown">மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்கள் இப்போது காட்டப்படுகின்றன</string>
-    <string name="trakt_comments_now_hidden">மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்கள் இப்போது மறைக்கப்படுகின்றன</string>
+    <string name="trakt_comments_dialog_subtitle">உங்கள் கணக்கு இணைக்கப்பட்டிருக்கும் போது, மெட்டாடேட்டா பக்கங்களில் ட்ராக்ட் விமர்சனங்களை காட்ட வேண்டுமா என்பதை தேர்வு செய்யவும்.</string>
+    <string name="trakt_comments_now_shown">மெட்டாடேட்டா பக்கங்களில் ட்ராக்ட் விமர்சனங்கள் இப்போது காட்டப்படுகின்றன</string>
+    <string name="trakt_comments_now_hidden">மெட்டாடேட்டா பக்கங்களில் ட்ராக்ட் விமர்சனங்கள் இப்போது மறைக்கப்படுகின்றன</string>
     <string name="trakt_more_like_this_source_title">இதுபோன்றவை மூலம்</string>
     <string name="trakt_more_like_this_source_subtitle">விவரப் பக்கங்களில் பரிந்துரைகள் எங்கிருந்து வர வேண்டும் என்பதை தேர்வு செய்யவும்</string>
     <string name="trakt_more_like_this_source_dialog_title">இதுபோன்றவை மூலம்</string>

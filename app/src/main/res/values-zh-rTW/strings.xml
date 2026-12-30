@@ -235,7 +235,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">由 TMDB 提供</string>
     <string name="detail_more_like_this_powered_by_trakt">由 Trakt 提供</string>
     <string name="detail_comments_title">評論</string>
-    <string name="detail_comments_subtitle">來自 Trakt, AniList, MyAnimeList 的評論</string>
+    <string name="detail_comments_subtitle">來自 Trakt 的評論</string>
     <string name="detail_comments_subtitle_episode">來自 Trakt 對 S%1$dE%2$d 的評論</string>
     <string name="detail_comments_mode_show">顯示</string>
     <string name="detail_comments_mode_episode">集數</string>
@@ -244,8 +244,8 @@
     <string name="detail_comments_episode_picker_subtitle">選擇一集以檢視其 Trakt 評論</string>
     <string name="detail_section_network">頻道</string>
     <string name="detail_section_production">製作公司</string>
-    <string name="detail_comments_empty">尚無 Trakt, AniList, MyAnimeList 評論。</string>
-    <string name="detail_comments_error">目前無法載入 Trakt, AniList, MyAnimeList 評論。</string>
+    <string name="detail_comments_empty">尚無 Trakt 評論。</string>
+    <string name="detail_comments_error">目前無法載入 Trakt 評論。</string>
     <string name="detail_trailer_loading">正在載入預告片…</string>
     <string name="detail_trailer_error">目前無法載入預告片。</string>
     <string name="detail_comments_spoiler_hidden">此評論包含劇透。按下確認鍵以顯示。</string>
@@ -1431,11 +1431,11 @@
     <string name="trakt_unaired_now_shown">現在顯示未播出的下一集</string>
     <string name="trakt_unaired_now_hidden">現在隱藏未播出的下一集</string>
     <string name="trakt_comments_title">評論</string>
-    <string name="trakt_comments_subtitle">在中繼資料頁面上顯示 Trakt, AniList, MyAnimeList 評論</string>
+    <string name="trakt_comments_subtitle">在中繼資料頁面上顯示 Trakt 評論</string>
     <string name="trakt_comments_dialog_title">評論</string>
-    <string name="trakt_comments_dialog_subtitle">選擇當您的帳戶已連線時，中繼資料頁面是否應顯示 Trakt, AniList, MyAnimeList 評論。</string>
-    <string name="trakt_comments_now_shown">現在顯示中繼資料頁面上的 Trakt, AniList, MyAnimeList 評論</string>
-    <string name="trakt_comments_now_hidden">現在隱藏中繼資料頁面上的 Trakt, AniList, MyAnimeList 評論</string>
+    <string name="trakt_comments_dialog_subtitle">選擇當您的帳戶已連線時，中繼資料頁面是否應顯示 Trakt 評論。</string>
+    <string name="trakt_comments_now_shown">現在顯示中繼資料頁面上的 Trakt 評論</string>
+    <string name="trakt_comments_now_hidden">現在隱藏中繼資料頁面上的 Trakt 評論</string>
     <string name="trakt_more_like_this_source_title">更多類似內容來源</string>
     <string name="trakt_more_like_this_source_subtitle">選擇詳情和播放後畫面上推薦內容的來源</string>
     <string name="trakt_more_like_this_source_dialog_title">更多類似內容來源</string>

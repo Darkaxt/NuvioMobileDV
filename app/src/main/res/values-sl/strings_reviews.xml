@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Ocene s Trakt, AniList, MyAnimeLista</string>
+    <string name="reviews_empty">Na voljo še ni nobenih ocen s Trakt, AniList, MyAnimeLista.</string>
+    <string name="reviews_error">Trenutno ni bilo mogoče naložiti ocen s Trakt, AniList, MyAnimeLista.</string>
+    <string name="reviews_setting_subtitle">Prikaži ocene s Trakt, AniList, MyAnimeLista na straneh z metapodatki</string>
+    <string name="reviews_setting_dialog_subtitle">Izberite, ali naj strani z metapodatki prikazujejo ocene s Trakt, AniList, MyAnimeLista, ko je vaš račun povezan.</string>
+    <string name="reviews_now_shown">Ocene s Trakt, AniList, MyAnimeLista na straneh z metapodatki so zdaj prikazane</string>
+    <string name="reviews_now_hidden">Ocene s Trakt, AniList, MyAnimeLista na straneh z metapodatki so zdaj skrite</string>
+</resources>

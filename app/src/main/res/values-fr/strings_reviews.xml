@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Critiques de Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Aucune critique Trakt, AniList, MyAnimeList n’est encore disponible.</string>
+    <string name="reviews_error">Impossible de charger les critiques Trakt, AniList, MyAnimeList pour le moment.</string>
+    <string name="reviews_setting_subtitle">Afficher les critiques Trakt, AniList, MyAnimeList sur les pages de métadonnées</string>
+    <string name="reviews_setting_dialog_subtitle">Choisissez si les pages de métadonnées doivent afficher les critiques Trakt, AniList, MyAnimeList lorsque votre compte est connecté.</string>
+    <string name="reviews_now_shown">Les critiques Trakt, AniList, MyAnimeList sont désormais affichées sur les pages de métadonnées</string>
+    <string name="reviews_now_hidden">Les critiques Trakt, AniList, MyAnimeList sont désormais masquées sur les pages de métadonnées</string>
+</resources>

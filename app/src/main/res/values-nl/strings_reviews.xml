@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Recensies van Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Nog geen Trakt, AniList, MyAnimeList-recensies beschikbaar.</string>
+    <string name="reviews_error">Trakt, AniList, MyAnimeList-recensies konden nu niet worden geladen.</string>
+    <string name="reviews_setting_subtitle">Toon Trakt, AniList, MyAnimeList-recensies op metadatapagina\'s</string>
+    <string name="reviews_setting_dialog_subtitle">Kies of metadatapagina\'s Trakt, AniList, MyAnimeList-recensies tonen wanneer je account is verbonden.</string>
+    <string name="reviews_now_shown">Trakt, AniList, MyAnimeList-recensies op metadatapagina\'s worden nu getoond</string>
+    <string name="reviews_now_hidden">Trakt, AniList, MyAnimeList-recensies op metadatapagina\'s worden nu verborgen</string>
+</resources>

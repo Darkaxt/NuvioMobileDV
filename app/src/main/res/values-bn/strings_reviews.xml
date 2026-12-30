@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Trakt, AniList, MyAnimeList থেকে রিভিউ</string>
+    <string name="reviews_empty">কোনো Trakt, AniList, MyAnimeList পর্যালোচনা এখনও উপলব্ধ।</string>
+    <string name="reviews_error">এই মুহূর্তে Trakt, AniList, MyAnimeList রিভিউ লোড করা যাচ্ছে না।</string>
+    <string name="reviews_setting_subtitle">মেটাডেটা পৃষ্ঠাগুলিতে Trakt, AniList, MyAnimeList পর্যালোচনা দেখান</string>
+    <string name="reviews_setting_dialog_subtitle">আপনার অ্যাকাউন্ট কানেক্ট করা থাকলে মেটাডেটা পেজে Trakt, AniList, MyAnimeList রিভিউ দেখানো হবে কিনা তা বেছে নিন।</string>
+    <string name="reviews_now_shown">মেটাডেটা পেজে Trakt, AniList, MyAnimeList রিভিউ এখন দেখানো হচ্ছে</string>
+    <string name="reviews_now_hidden">মেটাডেটা পেজে Trakt, AniList, MyAnimeList রিভিউ এখন হাইড করা হয়েছে</string>
+</resources>

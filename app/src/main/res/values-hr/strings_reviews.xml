@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Recenzije s Trakt, AniList, MyAnimeLista</string>
+    <string name="reviews_empty">Još nema dostupnih Trakt, AniList, MyAnimeList recenzija.</string>
+    <string name="reviews_error">Trenutno nije moguće učitati Trakt, AniList, MyAnimeList recenzije.</string>
+    <string name="reviews_setting_subtitle">Prikaži Trakt, AniList, MyAnimeList recenzije na stranicama metapodataka</string>
+    <string name="reviews_setting_dialog_subtitle">Odaberi trebaju li stranice metapodataka prikazivati Trakt, AniList, MyAnimeList recenzije kada je tvoj račun povezan.</string>
+    <string name="reviews_now_shown">Trakt, AniList, MyAnimeList recenzije na stranicama metapodataka sada se prikazuju</string>
+    <string name="reviews_now_hidden">Trakt, AniList, MyAnimeList recenzije na stranicama metapodataka sada su skrivene</string>
+</resources>

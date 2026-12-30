@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Vlerësime nga Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Ende nuk ka vlerësime të disponueshme nga Trakt, AniList, MyAnimeList.</string>
+    <string name="reviews_error">Nuk mund të ngarkohen vlerësimet nga Trakt, AniList, MyAnimeList tani.</string>
+    <string name="reviews_setting_subtitle">Shfaq vlerësimet Trakt, AniList, MyAnimeList në faqet e metadata-ve</string>
+    <string name="reviews_setting_dialog_subtitle">Zgjidh nëse faqet e metadata-ve duhet të shfaqin vlerësimet Trakt, AniList, MyAnimeList kur llogaria juaj është e lidhur.</string>
+    <string name="reviews_now_shown">Vlerësimet Trakt, AniList, MyAnimeList në faqet e metadata-ve tani shfaqen</string>
+    <string name="reviews_now_hidden">Vlerësimet Trakt, AniList, MyAnimeList në faqet e metadata-ve tani fshihen</string>
+</resources>

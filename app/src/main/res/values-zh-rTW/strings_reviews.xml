@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">來自 Trakt, AniList, MyAnimeList 的評論</string>
+    <string name="reviews_empty">尚無 Trakt, AniList, MyAnimeList 評論。</string>
+    <string name="reviews_error">目前無法載入 Trakt, AniList, MyAnimeList 評論。</string>
+    <string name="reviews_setting_subtitle">在中繼資料頁面上顯示 Trakt, AniList, MyAnimeList 評論</string>
+    <string name="reviews_setting_dialog_subtitle">選擇當您的帳戶已連線時，中繼資料頁面是否應顯示 Trakt, AniList, MyAnimeList 評論。</string>
+    <string name="reviews_now_shown">現在顯示中繼資料頁面上的 Trakt, AniList, MyAnimeList 評論</string>
+    <string name="reviews_now_hidden">現在隱藏中繼資料頁面上的 Trakt, AniList, MyAnimeList 評論</string>
+</resources>

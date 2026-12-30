@@ -240,7 +240,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Disediakan oleh TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Disediakan oleh Trakt</string>
     <string name="detail_comments_title">Komentar</string>
-    <string name="detail_comments_subtitle">Ulasan dari Trakt, AniList, MyAnimeList</string>
+    <string name="detail_comments_subtitle">Ulasan dari Trakt</string>
     <string name="detail_comments_subtitle_episode">Ulasan dari Trakt untuk M%1$dE%2$d</string>
     <string name="detail_comments_mode_show">Serial</string>
     <string name="detail_comments_mode_episode">Episode</string>
@@ -249,8 +249,8 @@
     <string name="detail_comments_episode_picker_subtitle">Pilih episode untuk melihat ulasan Trakt-nya</string>
     <string name="detail_section_network">Jaringan</string>
     <string name="detail_section_production">Produksi</string>
-    <string name="detail_comments_empty">Belum ada ulasan Trakt, AniList, MyAnimeList tersedia.</string>
-    <string name="detail_comments_error">Tidak dapat memuat ulasan Trakt, AniList, MyAnimeList saat ini.</string>
+    <string name="detail_comments_empty">Belum ada ulasan Trakt tersedia.</string>
+    <string name="detail_comments_error">Tidak dapat memuat ulasan Trakt saat ini.</string>
     <string name="detail_trailer_loading">Memuat trailer...</string>
     <string name="detail_trailer_error">Tidak dapat memuat trailer saat ini.</string>
     <string name="detail_comments_spoiler_hidden">Ulasan mengandung spoiler. Tekan OK untuk menampilkan.</string>
@@ -1084,11 +1084,11 @@
     <string name="trakt_unaired_now_shown">Episode Selanjutnya yang belum tayang kini ditampilkan</string>
     <string name="trakt_unaired_now_hidden">Episode Selanjutnya yang belum tayang kini disembunyikan</string>
     <string name="trakt_comments_title">Komentar</string>
-    <string name="trakt_comments_subtitle">Tampilkan ulasan Trakt, AniList, MyAnimeList di halaman metadata</string>
+    <string name="trakt_comments_subtitle">Tampilkan ulasan Trakt di halaman metadata</string>
     <string name="trakt_comments_dialog_title">Komentar</string>
-    <string name="trakt_comments_dialog_subtitle">Pilih apakah halaman metadata harus menampilkan ulasan Trakt, AniList, MyAnimeList saat akun Anda terhubung.</string>
-    <string name="trakt_comments_now_shown">Ulasan Trakt, AniList, MyAnimeList di halaman metadata kini ditampilkan</string>
-    <string name="trakt_comments_now_hidden">Ulasan Trakt, AniList, MyAnimeList di halaman metadata kini disembunyikan</string>
+    <string name="trakt_comments_dialog_subtitle">Pilih apakah halaman metadata harus menampilkan ulasan Trakt saat akun Anda terhubung.</string>
+    <string name="trakt_comments_now_shown">Ulasan Trakt di halaman metadata kini ditampilkan</string>
+    <string name="trakt_comments_now_hidden">Ulasan Trakt di halaman metadata kini disembunyikan</string>
     <string name="trakt_more_like_this_source_title">Sumber Konten Yang Serupa</string>
     <string name="trakt_more_like_this_source_subtitle">Pilih darimana rekomendasi berasal di halaman detail</string>
     <string name="trakt_more_like_this_source_dialog_title">Sumber Konten Yang Serupa</string>

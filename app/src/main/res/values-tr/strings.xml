@@ -245,7 +245,7 @@
     <string name="detail_more_like_this_powered_by_trakt">Trakt tarafından desteklenmektedir</string>
     <string name="detail_more_like_this_powered_by_simkl">Simkl tarafından desteklenmektedir</string>
     <string name="detail_comments_title">Yorumlar</string>
-    <string name="detail_comments_subtitle">Trakt, AniList, MyAnimeList incelemeleri</string>
+    <string name="detail_comments_subtitle">Trakt incelemeleri</string>
     <string name="detail_comments_subtitle_episode">S%1$dE%2$d için Trakt incelemeleri</string>
     <string name="detail_comments_mode_show">Dizi Yorumları</string>
     <string name="detail_comments_mode_episode">Bölüm Yorumları</string>
@@ -254,8 +254,8 @@
     <string name="detail_comments_episode_picker_subtitle">Yorumlarını görmek istediğiniz bölümü seçin</string>
     <string name="detail_section_network">Kanal</string>
     <string name="detail_section_production">Yapım</string>
-    <string name="detail_comments_empty">Henüz Trakt, AniList, MyAnimeList incelemesi yok.</string>
-    <string name="detail_comments_error">Trakt, AniList, MyAnimeList incelemeleri şu an yüklenemiyor.</string>
+    <string name="detail_comments_empty">Henüz Trakt incelemesi yok.</string>
+    <string name="detail_comments_error">Trakt incelemeleri şu an yüklenemiyor.</string>
     <string name="detail_trailer_loading">Fragman yükleniyor...</string>
     <string name="detail_trailer_error">Fragman yüklenemedi</string>
     <string name="detail_comments_spoiler_hidden">Spoiler içeriyor. Görmek için Tamam\'a basın.</string>
@@ -1555,11 +1555,11 @@
     <string name="trakt_unaired_now_shown">Yayınlanmamış sıradaki bölümler artık gösteriliyor</string>
     <string name="trakt_unaired_now_hidden">Yayınlanmamış sıradaki bölümler artık gizleniyor</string>
     <string name="trakt_comments_title">Yorumlar</string>
-    <string name="trakt_comments_subtitle">Meta veri sayfalarında Trakt, AniList, MyAnimeList incelemelerini göster</string>
+    <string name="trakt_comments_subtitle">Meta veri sayfalarında Trakt incelemelerini göster</string>
     <string name="trakt_comments_dialog_title">Yorumlar</string>
-    <string name="trakt_comments_dialog_subtitle">Hesabınız bağlıyken meta veri sayfalarının Trakt, AniList, MyAnimeList incelemelerini gösterip göstermeyeceğini seçin.</string>
-    <string name="trakt_comments_now_shown">Meta veri sayfalarındaki Trakt, AniList, MyAnimeList incelemeleri artık gösteriliyor</string>
-    <string name="trakt_comments_now_hidden">Meta veri sayfalarındaki Trakt, AniList, MyAnimeList incelemeleri artık gizleniyor</string>
+    <string name="trakt_comments_dialog_subtitle">Hesabınız bağlıyken meta veri sayfalarının Trakt incelemelerini gösterip göstermeyeceğini seçin.</string>
+    <string name="trakt_comments_now_shown">Meta veri sayfalarındaki Trakt incelemeleri artık gösteriliyor</string>
+    <string name="trakt_comments_now_hidden">Meta veri sayfalarındaki Trakt incelemeleri artık gizleniyor</string>
     <string name="trakt_cached_label">Önbellekte</string>
     <string name="trakt_stat_movies">Filmler</string>
     <string name="trakt_stat_shows">Diziler</string>

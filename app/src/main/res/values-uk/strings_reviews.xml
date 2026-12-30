@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Відгуки з Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Поки що немає відгуків з Trakt, AniList, MyAnimeList.</string>
+    <string name="reviews_error">Не вдалося завантажити відгуки Trakt, AniList, MyAnimeList зараз.</string>
+    <string name="reviews_setting_subtitle">Показувати відгуки Trakt, AniList, MyAnimeList на сторінках метаданих</string>
+    <string name="reviews_setting_dialog_subtitle">Оберіть, чи повинні сторінки метаданих показувати відгуки Trakt, AniList, MyAnimeList при підключеному акаунті.</string>
+    <string name="reviews_now_shown">Відгуки Trakt, AniList, MyAnimeList на сторінках метаданих тепер відображаються</string>
+    <string name="reviews_now_hidden">Відгуки Trakt, AniList, MyAnimeList на сторінках метаданих тепер приховані</string>
+</resources>

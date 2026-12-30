@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Értékelések a Trakt, AniList, MyAnimeList-ról</string>
+    <string name="reviews_empty">Még nem érkezett Trakt, AniList, MyAnimeList vélemény.</string>
+    <string name="reviews_error">Jelenleg nem sikerült betölteni a Trakt, AniList, MyAnimeList véleményeket.</string>
+    <string name="reviews_setting_subtitle">Trakt, AniList, MyAnimeList vélemények megjelenítése a részletek oldalon</string>
+    <string name="reviews_setting_dialog_subtitle">Válaszd ki, hogy a részletek oldal megjelenítse-e a Trakt, AniList, MyAnimeList véleményeket, ha csatlakozva vagy.</string>
+    <string name="reviews_now_shown">A Trakt, AniList, MyAnimeList vélemények mostantól láthatóak</string>
+    <string name="reviews_now_hidden">A Trakt, AniList, MyAnimeList vélemények mostantól rejtettek</string>
+</resources>

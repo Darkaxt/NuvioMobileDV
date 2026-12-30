@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Texts of the reviews from Trakt, AniList and MyAnimeList. Upstream's own texts about Trakt stay in strings.xml. -->
+<resources>
+    <string name="reviews_subtitle">Reviews from Trakt, AniList, and MyAnimeList</string>
+    <string name="reviews_empty">No reviews available yet.</string>
+    <string name="reviews_error">Couldn\'t load reviews right now.</string>
+    <string name="reviews_setting_subtitle">Show Trakt, AniList, and MyAnimeList reviews on metadata pages</string>
+    <string name="reviews_setting_dialog_subtitle">Choose whether metadata pages should show reviews from Trakt, AniList, and MyAnimeList.</string>
+    <string name="reviews_now_shown">Reviews on metadata pages are now shown</string>
+    <string name="reviews_now_hidden">Reviews on metadata pages are now hidden</string>
+</resources>

@@ -93,9 +93,9 @@ class TraktViewModel @Inject constructor(
                 it.copy(
                     showMetaComments = enabled,
                     statusMessage = if (enabled) {
-                        context.getString(R.string.trakt_comments_now_shown)
+                        context.getString(R.string.reviews_now_shown)
                     } else {
-                        context.getString(R.string.trakt_comments_now_hidden)
+                        context.getString(R.string.reviews_now_hidden)
                     }
                 )
             }

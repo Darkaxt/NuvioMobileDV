@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Κριτικές από το Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Δεν υπάρχουν ακόμα κριτικές από το Trakt, AniList, MyAnimeList.</string>
+    <string name="reviews_error">Δεν ήταν δυνατή η φόρτωση κριτικών από το Trakt, AniList, MyAnimeList αυτή τη στιγμή.</string>
+    <string name="reviews_setting_subtitle">Εμφάνιση κριτικών Trakt, AniList, MyAnimeList στις σελίδες μεταδεδομένων</string>
+    <string name="reviews_setting_dialog_subtitle">Επιλέξτε αν οι σελίδες μεταδεδομένων θα εμφανίζουν κριτικές Trakt, AniList, MyAnimeList όταν ο λογαριασμός σας είναι συνδεδεμένος.</string>
+    <string name="reviews_now_shown">Οι κριτικές Trakt, AniList, MyAnimeList εμφανίζονται πλέον στις σελίδες μεταδεδομένων</string>
+    <string name="reviews_now_hidden">Οι κριτικές Trakt, AniList, MyAnimeList είναι πλέον κρυφές στις σελίδες μεταδεδομένων</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">来自 Trakt, AniList, MyAnimeList 的评论</string>
+    <string name="reviews_empty">暂无 Trakt, AniList, MyAnimeList 评论。</string>
+    <string name="reviews_error">目前无法加载 Trakt, AniList, MyAnimeList 评论。</string>
+    <string name="reviews_setting_subtitle">在元数据页面上显示 Trakt, AniList, MyAnimeList 评论</string>
+    <string name="reviews_setting_dialog_subtitle">选择当您的账户已连接时，元数据页面是否应显示 Trakt, AniList, MyAnimeList 评论。</string>
+    <string name="reviews_now_shown">现在显示元数据页面上的 Trakt, AniList, MyAnimeList 评论</string>
+    <string name="reviews_now_hidden">现在隐藏元数据页面上的 Trakt, AniList, MyAnimeList 评论</string>
+</resources>

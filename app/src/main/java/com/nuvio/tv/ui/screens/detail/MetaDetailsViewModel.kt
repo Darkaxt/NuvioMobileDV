@@ -1200,7 +1200,7 @@ class MetaDetailsViewModel @Inject constructor(
                             commentsPageCount = 0,
                             isCommentsLoading = false,
                             isCommentsLoadingMore = false,
-                            commentsError = localizedContext.getString(R.string.detail_comments_error),
+                            commentsError = localizedContext.getString(R.string.reviews_error),
                             shouldShowCommentsSection = true,
                             selectedComment = null
                         )

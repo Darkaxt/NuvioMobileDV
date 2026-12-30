@@ -1067,9 +1067,9 @@
 
     <!-- Missing: Detail comments -->
     <string name="detail_comments_title">Kommentarer</string>
-    <string name="detail_comments_subtitle">Recensioner från Trakt, AniList, MyAnimeList</string>
-    <string name="detail_comments_empty">Inga Trakt, AniList, MyAnimeList-recensioner tillgängliga ännu.</string>
-    <string name="detail_comments_error">Kunde inte ladda Trakt, AniList, MyAnimeList-recensioner just nu.</string>
+    <string name="detail_comments_subtitle">Recensioner från Trakt</string>
+    <string name="detail_comments_empty">Inga Trakt-recensioner tillgängliga ännu.</string>
+    <string name="detail_comments_error">Kunde inte ladda Trakt-recensioner just nu.</string>
     <string name="detail_comments_spoiler_hidden">Spoilerrecension. Tryck OK för att visa.</string>
     <string name="detail_comments_reveal_spoiler">Visa spoiler</string>
     <string name="detail_comments_reveal_spoiler_hint">Tryck OK för att visa spoiler.</string>
@@ -1091,11 +1091,11 @@
 
     <!-- Missing: Trakt comments settings -->
     <string name="trakt_comments_title">Kommentarer</string>
-    <string name="trakt_comments_subtitle">Visa Trakt, AniList, MyAnimeList-recensioner på metadatasidor</string>
+    <string name="trakt_comments_subtitle">Visa Trakt-recensioner på metadatasidor</string>
     <string name="trakt_comments_dialog_title">Kommentarer</string>
-    <string name="trakt_comments_dialog_subtitle">Välj om metadatasidor ska visa Trakt, AniList, MyAnimeList-recensioner när ditt konto är anslutet.</string>
-    <string name="trakt_comments_now_shown">Trakt, AniList, MyAnimeList-recensioner på metadatasidor visas nu</string>
-    <string name="trakt_comments_now_hidden">Trakt, AniList, MyAnimeList-recensioner på metadatasidor är nu dolda</string>
+    <string name="trakt_comments_dialog_subtitle">Välj om metadatasidor ska visa Trakt-recensioner när ditt konto är anslutet.</string>
+    <string name="trakt_comments_now_shown">Trakt-recensioner på metadatasidor visas nu</string>
+    <string name="trakt_comments_now_hidden">Trakt-recensioner på metadatasidor är nu dolda</string>
     <string name="trakt_setting_on">På</string>
     <string name="trakt_setting_off">Av</string>
 

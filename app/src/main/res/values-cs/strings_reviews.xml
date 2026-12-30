@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Recenze z Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Zatím žádné dostupné recenze z Trakt, AniList, MyAnimeList.</string>
+    <string name="reviews_error">Nepodařilo se načíst recenze z Trakt, AniList, MyAnimeList.</string>
+    <string name="reviews_setting_subtitle">Zobrazit recenze Trakt, AniList, MyAnimeList na stránkách metadat</string>
+    <string name="reviews_setting_dialog_subtitle">Vyberte, zda mají stránky metadat zobrazovat recenze Trakt, AniList, MyAnimeList, když je váš účet připojen.</string>
+    <string name="reviews_now_shown">Recenze Trakt, AniList, MyAnimeList na stránkách metadat jsou nyní zobrazeny</string>
+    <string name="reviews_now_hidden">Recenze Trakt, AniList, MyAnimeList na stránkách metadat jsou nyní skryty</string>
+</resources>

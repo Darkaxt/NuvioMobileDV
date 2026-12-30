@@ -233,7 +233,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">Mogelijk gemaakt door TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">Mogelijk gemaakt door Trakt</string>
     <string name="detail_comments_title">Reacties</string>
-    <string name="detail_comments_subtitle">Recensies van Trakt, AniList, MyAnimeList</string>
+    <string name="detail_comments_subtitle">Recensies van Trakt</string>
     <string name="detail_comments_subtitle_episode">Recensies van Trakt voor S%1$dA%2$d</string>
     <string name="detail_comments_mode_show">Serie</string>
     <string name="detail_comments_mode_episode">Aflevering</string>
@@ -242,8 +242,8 @@
     <string name="detail_comments_episode_picker_subtitle">Kies een aflevering om de Trakt-recensies te bekijken</string>
     <string name="detail_section_network">Netwerk</string>
     <string name="detail_section_production">Productie</string>
-    <string name="detail_comments_empty">Nog geen Trakt, AniList, MyAnimeList-recensies beschikbaar.</string>
-    <string name="detail_comments_error">Trakt, AniList, MyAnimeList-recensies konden nu niet worden geladen.</string>
+    <string name="detail_comments_empty">Nog geen Trakt-recensies beschikbaar.</string>
+    <string name="detail_comments_error">Trakt-recensies konden nu niet worden geladen.</string>
     <string name="detail_trailer_loading">Trailer laden...</string>
     <string name="detail_trailer_error">De trailer kon nu niet worden geladen.</string>
     <string name="detail_comments_spoiler_hidden">Recensie met spoiler. Druk op OK om te tonen.</string>
@@ -1351,11 +1351,11 @@
     <string name="trakt_unaired_now_shown">Nog niet uitgezonden afleveringen in Volgende worden nu getoond</string>
     <string name="trakt_unaired_now_hidden">Nog niet uitgezonden afleveringen in Volgende worden nu verborgen</string>
     <string name="trakt_comments_title">Reacties</string>
-    <string name="trakt_comments_subtitle">Toon Trakt, AniList, MyAnimeList-recensies op metadatapagina\'s</string>
+    <string name="trakt_comments_subtitle">Toon Trakt-recensies op metadatapagina\'s</string>
     <string name="trakt_comments_dialog_title">Reacties</string>
-    <string name="trakt_comments_dialog_subtitle">Kies of metadatapagina\'s Trakt, AniList, MyAnimeList-recensies tonen wanneer je account is verbonden.</string>
-    <string name="trakt_comments_now_shown">Trakt, AniList, MyAnimeList-recensies op metadatapagina\'s worden nu getoond</string>
-    <string name="trakt_comments_now_hidden">Trakt, AniList, MyAnimeList-recensies op metadatapagina\'s worden nu verborgen</string>
+    <string name="trakt_comments_dialog_subtitle">Kies of metadatapagina\'s Trakt-recensies tonen wanneer je account is verbonden.</string>
+    <string name="trakt_comments_now_shown">Trakt-recensies op metadatapagina\'s worden nu getoond</string>
+    <string name="trakt_comments_now_hidden">Trakt-recensies op metadatapagina\'s worden nu verborgen</string>
     <string name="trakt_more_like_this_source_title">Bron voor Meer zoals dit</string>
     <string name="trakt_more_like_this_source_subtitle">Kies waar aanbevelingen vandaan komen op de detailpagina en na afloop van het afspelen</string>
     <string name="trakt_more_like_this_source_dialog_title">Bron voor Meer zoals dit</string>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Bewertungen von Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Noch keine Trakt, AniList, MyAnimeList-Bewertungen verfügbar.</string>
+    <string name="reviews_error">Trakt, AniList, MyAnimeList-Bewertungen konnten derzeit nicht geladen werden.</string>
+    <string name="reviews_setting_subtitle">Trakt, AniList, MyAnimeList-Bewertungen auf Metadatenseiten anzeigen</string>
+    <string name="reviews_setting_dialog_subtitle">Wähle, ob Metadatenseiten Trakt, AniList, MyAnimeList-Bewertungen anzeigen sollen, wenn dein Konto verbunden ist.</string>
+    <string name="reviews_now_shown">Trakt, AniList, MyAnimeList-Bewertungen auf Metadatenseiten werden jetzt angezeigt</string>
+    <string name="reviews_now_hidden">Trakt, AniList, MyAnimeList-Bewertungen auf Metadatenseiten werden jetzt ausgeblendet</string>
+</resources>

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Trakt, AniList, MyAnimeList விமர்சனங்கள்</string>
+    <string name="reviews_empty">Trakt, AniList, MyAnimeList விமர்சனங்கள் இன்னும் இல்லை.</string>
+    <string name="reviews_error">Trakt, AniList, MyAnimeList விமர்சனங்களை இப்போது ஏற்ற முடியவில்லை.</string>
+    <string name="reviews_setting_subtitle">மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்களை காட்டு</string>
+    <string name="reviews_setting_dialog_subtitle">உங்கள் கணக்கு இணைக்கப்பட்டிருக்கும் போது, மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்களை காட்ட வேண்டுமா என்பதை தேர்வு செய்யவும்.</string>
+    <string name="reviews_now_shown">மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்கள் இப்போது காட்டப்படுகின்றன</string>
+    <string name="reviews_now_hidden">மெட்டாடேட்டா பக்கங்களில் Trakt, AniList, MyAnimeList விமர்சனங்கள் இப்போது மறைக்கப்படுகின்றன</string>
+</resources>

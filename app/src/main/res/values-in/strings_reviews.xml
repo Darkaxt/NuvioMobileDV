@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Ulasan dari Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Belum ada ulasan Trakt, AniList, MyAnimeList tersedia.</string>
+    <string name="reviews_error">Tidak dapat memuat ulasan Trakt, AniList, MyAnimeList saat ini.</string>
+    <string name="reviews_setting_subtitle">Tampilkan ulasan Trakt, AniList, MyAnimeList di halaman metadata</string>
+    <string name="reviews_setting_dialog_subtitle">Pilih apakah halaman metadata harus menampilkan ulasan Trakt, AniList, MyAnimeList saat akun Anda terhubung.</string>
+    <string name="reviews_now_shown">Ulasan Trakt, AniList, MyAnimeList di halaman metadata kini ditampilkan</string>
+    <string name="reviews_now_hidden">Ulasan Trakt, AniList, MyAnimeList di halaman metadata kini disembunyikan</string>
+</resources>

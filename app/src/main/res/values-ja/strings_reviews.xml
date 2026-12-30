@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Trakt, AniList, MyAnimeListのレビュー</string>
+    <string name="reviews_empty">Trakt, AniList, MyAnimeListのレビューはまだありません</string>
+    <string name="reviews_error">Trakt, AniList, MyAnimeListのレビューを読み込めませんでした</string>
+    <string name="reviews_setting_subtitle">メタデータページにTrakt, AniList, MyAnimeListのレビューを表示</string>
+    <string name="reviews_setting_dialog_subtitle">アカウント接続時にメタデータページでTrakt, AniList, MyAnimeListのレビューを表示するか選択してください</string>
+    <string name="reviews_now_shown">メタデータページのTrakt, AniList, MyAnimeListレビューが表示されるようになりました</string>
+    <string name="reviews_now_hidden">メタデータページのTrakt, AniList, MyAnimeListレビューが非表示になりました</string>
+</resources>

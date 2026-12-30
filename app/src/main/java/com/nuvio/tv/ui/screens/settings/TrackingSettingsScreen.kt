@@ -599,7 +599,7 @@ internal fun TrackingSettingsOverview(
                         }
                         SettingsToggleRow(
                             title = stringResource(R.string.trakt_comments_title),
-                            subtitle = stringResource(R.string.trakt_comments_subtitle),
+                            subtitle = stringResource(R.string.reviews_setting_subtitle),
                             checked = traktState.showMetaComments,
                             enabled = true,
                             onToggle = {

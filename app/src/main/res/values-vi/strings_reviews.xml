@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Đánh giá và bình luận từ Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Chưa có đánh giá trên Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_error">Không thể tải đánh giá Trakt, AniList, MyAnimeList lúc này.</string>
+    <string name="reviews_setting_subtitle">Hiển thị đánh giá từ Trakt, AniList, MyAnimeList trên trang thông tin phim</string>
+    <string name="reviews_setting_dialog_subtitle">Chọn có hiển thị đánh giá Trakt, AniList, MyAnimeList trên các trang thông tin khi tài khoản của bạn đã được kết nối hay không.</string>
+    <string name="reviews_now_shown">Đánh giá Trakt, AniList, MyAnimeList trên các trang thông tin hiện đang hiển thị</string>
+    <string name="reviews_now_hidden">Đánh giá Trakt, AniList, MyAnimeList trên các trang thông tin hiện đang ẩn</string>
+</resources>

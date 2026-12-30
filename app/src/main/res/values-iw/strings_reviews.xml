@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">ביקורות מ-Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">אין עדיין ביקורות מ-Trakt, AniList, MyAnimeList.</string>
+    <string name="reviews_error">לא ניתן לטעון כרגע ביקורות מ-Trakt, AniList, MyAnimeList.</string>
+    <string name="reviews_setting_subtitle">הצגת ביקורות Trakt, AniList, MyAnimeList בעמודי הפרטים</string>
+    <string name="reviews_setting_dialog_subtitle">בחירה אם עמודי הפרטים יציגו ביקורות Trakt, AniList, MyAnimeList כאשר החשבון שלך מחובר.</string>
+    <string name="reviews_now_shown">ביקורות Trakt, AniList, MyAnimeList בעמודי הפרטים מוצגות כעת</string>
+    <string name="reviews_now_hidden">ביקורות Trakt, AniList, MyAnimeList בעמודי הפרטים מוסתרות כעת</string>
+</resources>

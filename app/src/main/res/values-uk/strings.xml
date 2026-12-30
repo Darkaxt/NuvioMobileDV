@@ -236,7 +236,7 @@
     <string name="detail_more_like_this_powered_by_tmdb">На основі даних TMDB</string>
     <string name="detail_more_like_this_powered_by_trakt">На основі даних Trakt</string>
     <string name="detail_comments_title">Коментарі</string>
-    <string name="detail_comments_subtitle">Відгуки з Trakt, AniList, MyAnimeList</string>
+    <string name="detail_comments_subtitle">Відгуки з Trakt</string>
     <string name="detail_comments_subtitle_episode">Відгуки з Trakt для С%1$dЕ%2$d</string>
     <string name="detail_comments_mode_show">Шоу</string>
     <string name="detail_comments_mode_episode">Епізод</string>
@@ -245,8 +245,8 @@
     <string name="detail_comments_episode_picker_subtitle">Оберіть епізод для перегляду відгуків Trakt</string>
     <string name="detail_section_network">Телемережа</string>
     <string name="detail_section_production">Виробництво</string>
-    <string name="detail_comments_empty">Поки що немає відгуків з Trakt, AniList, MyAnimeList.</string>
-    <string name="detail_comments_error">Не вдалося завантажити відгуки Trakt, AniList, MyAnimeList зараз.</string>
+    <string name="detail_comments_empty">Поки що немає відгуків з Trakt.</string>
+    <string name="detail_comments_error">Не вдалося завантажити відгуки Trakt зараз.</string>
     <string name="detail_trailer_loading">Завантаження трейлера...</string>
     <string name="detail_trailer_error">Не вдалося завантажити трейлер.</string>
     <string name="detail_comments_spoiler_hidden">Відгук зі спойлером. Натисніть OK, щоб показати.</string>
@@ -1143,11 +1143,11 @@
     <string name="trakt_unaired_now_shown">Невипущені епізоди «На черзі» тепер відображаються</string>
     <string name="trakt_unaired_now_hidden">Невипущені епізоди «На черзі» тепер приховані</string>
     <string name="trakt_comments_title">Коментарі</string>
-    <string name="trakt_comments_subtitle">Показувати відгуки Trakt, AniList, MyAnimeList на сторінках метаданих</string>
+    <string name="trakt_comments_subtitle">Показувати відгуки Trakt на сторінках метаданих</string>
     <string name="trakt_comments_dialog_title">Коментарі</string>
-    <string name="trakt_comments_dialog_subtitle">Оберіть, чи повинні сторінки метаданих показувати відгуки Trakt, AniList, MyAnimeList при підключеному акаунті.</string>
-    <string name="trakt_comments_now_shown">Відгуки Trakt, AniList, MyAnimeList на сторінках метаданих тепер відображаються</string>
-    <string name="trakt_comments_now_hidden">Відгуки Trakt, AniList, MyAnimeList на сторінках метаданих тепер приховані</string>
+    <string name="trakt_comments_dialog_subtitle">Оберіть, чи повинні сторінки метаданих показувати відгуки Trakt при підключеному акаунті.</string>
+    <string name="trakt_comments_now_shown">Відгуки Trakt на сторінках метаданих тепер відображаються</string>
+    <string name="trakt_comments_now_hidden">Відгуки Trakt на сторінках метаданих тепер приховані</string>
     <string name="trakt_more_like_this_source_title">Джерело «Схоже»</string>
     <string name="trakt_more_like_this_source_subtitle">Оберіть, звідки беруться рекомендації на сторінках деталей</string>
     <string name="trakt_more_like_this_source_dialog_title">Джерело «Схоже»</string>

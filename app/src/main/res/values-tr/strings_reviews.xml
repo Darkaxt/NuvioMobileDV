@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Trakt, AniList, MyAnimeList incelemeleri</string>
+    <string name="reviews_empty">Henüz Trakt, AniList, MyAnimeList incelemesi yok.</string>
+    <string name="reviews_error">Trakt, AniList, MyAnimeList incelemeleri şu an yüklenemiyor.</string>
+    <string name="reviews_setting_subtitle">Meta veri sayfalarında Trakt, AniList, MyAnimeList incelemelerini göster</string>
+    <string name="reviews_setting_dialog_subtitle">Hesabınız bağlıyken meta veri sayfalarının Trakt, AniList, MyAnimeList incelemelerini gösterip göstermeyeceğini seçin.</string>
+    <string name="reviews_now_shown">Meta veri sayfalarındaki Trakt, AniList, MyAnimeList incelemeleri artık gösteriliyor</string>
+    <string name="reviews_now_hidden">Meta veri sayfalarındaki Trakt, AniList, MyAnimeList incelemeleri artık gizleniyor</string>
+</resources>

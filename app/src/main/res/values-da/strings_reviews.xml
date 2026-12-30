@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="reviews_subtitle">Anmeldelser fra Trakt, AniList, MyAnimeList</string>
+    <string name="reviews_empty">Ingen Trakt, AniList, MyAnimeList-anmeldelser tilgængelige endnu.</string>
+    <string name="reviews_error">Kunne ikke indlæse Trakt, AniList, MyAnimeList-anmeldelser lige nu.</string>
+    <string name="reviews_setting_subtitle">Vis Trakt, AniList, MyAnimeList-anmeldelser på metadatasider</string>
+    <string name="reviews_setting_dialog_subtitle">Vælg om metadatasider skal vise Trakt, AniList, MyAnimeList-anmeldelser, når din konto er tilknyttet.</string>
+    <string name="reviews_now_shown">Trakt, AniList, MyAnimeList-anmeldelser på metadatasider vises nu</string>
+    <string name="reviews_now_hidden">Trakt, AniList, MyAnimeList-anmeldelser på metadatasider er nu skjult</string>
+</resources>
