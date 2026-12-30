@@ -7,6 +7,11 @@ on:
         description: Exact synchronized commit to build and publish
         required: false
         type: string
+      publish:
+        description: Publish the verified APKs as a GitHub release; off only builds, verifies and keeps them as the artifact
+        required: false
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -48,6 +53,7 @@ jobs:
         shell: bash
         env:
           REQUESTED_SOURCE_SHA: ${{ inputs.source_sha }}
+          PUBLISH: ${{ inputs.publish }}
         run: |
           set -euo pipefail
           source_sha="$(git rev-parse HEAD)"
@@ -61,7 +67,7 @@ jobs:
           fi
           [[ "${version}" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[1-9][0-9]*$ ]]
           [[ "${version_code}" =~ ^[0-9]+$ ]]
-          if gh release view "${tag}" >/dev/null 2>&1; then
+          if [[ "${PUBLISH}" != false ]] && gh release view "${tag}" >/dev/null 2>&1; then
             echo "Release ${tag} already exists." >&2
             exit 1
           fi
@@ -193,6 +199,7 @@ jobs:
           if-no-files-found: error
 
       - name: Publish GitHub release
+        if: ${{ inputs.publish }}
         shell: bash
         env:
           RELEASE_TAG: ${{ steps.release.outputs.tag }}
