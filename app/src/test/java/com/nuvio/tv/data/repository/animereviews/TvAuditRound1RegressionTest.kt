@@ -346,10 +346,10 @@ class TvAuditRound1RegressionTest {
 
     @Test
     fun issue131_mixedVideosFilterPerVideoAndDeriveEligiblePickerSeasons() {
-        val season0Special = Video("ep-s0", "Special", null, null, null, season = 0, episode = 1)
-        val season1Unnumbered = Video("ep-s1-noep", "Recap", null, null, null, season = 1, episode = null)
-        val season2Numbered = Video("ep-s2-1", "Episode 1", null, null, null, season = 2, episode = 1)
-        val season2SiblingNoEp = Video("ep-s2-noep", "Bonus", null, null, null, season = 2, episode = null)
+        val season0Special = Video("ep-s0", "Special", null, null, season = 0, episode = 1, overview = null)
+        val season1Unnumbered = Video("ep-s1-noep", "Recap", null, null, season = 1, episode = null, overview = null)
+        val season2Numbered = Video("ep-s2-1", "Episode 1", null, null, season = 2, episode = 1, overview = null)
+        val season2SiblingNoEp = Video("ep-s2-noep", "Bonus", null, null, season = 2, episode = null, overview = null)
         val meta = testMeta(id = "tt2560140", type = ContentType.SERIES, genres = listOf("Animation"))
             .copy(videos = listOf(season0Special, season1Unnumbered, season2Numbered, season2SiblingNoEp))
 
@@ -376,11 +376,11 @@ class TvAuditRound1RegressionTest {
 
     @Test
     fun issue135_detailFocusTargetsNeverSelectUnmountedRatingsOrComments() {
-        val s0Only = listOf(Video("s0e1", "Special", null, null, null, season = 0, episode = 1))
-        val s1Numbered = listOf(Video("s1e1", "Ep 1", null, null, null, season = 1, episode = 1))
+        val s0Only = listOf(Video("s0e1", "Special", null, null, season = 0, episode = 1, overview = null))
+        val s1Numbered = listOf(Video("s1e1", "Ep 1", null, null, season = 1, episode = 1, overview = null))
         val s1UnnumberedS2Numbered = listOf(
-            Video("s1-noep", "Recap", null, null, null, season = 1, episode = null),
-            Video("s2e1", "Ep 1", null, null, null, season = 2, episode = 1)
+            Video("s1-noep", "Recap", null, null, season = 1, episode = null, overview = null),
+            Video("s2e1", "Ep 1", null, null, season = 2, episode = 1, overview = null)
         )
         assertFalse(hasMountedRatingsTabs(isLoading = true, error = null, videos = s1Numbered))
         assertFalse(hasMountedRatingsTabs(isLoading = false, error = "err", videos = s1Numbered))
