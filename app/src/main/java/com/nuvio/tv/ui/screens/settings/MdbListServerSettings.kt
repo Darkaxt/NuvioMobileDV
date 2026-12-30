@@ -22,12 +22,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -162,7 +165,10 @@ internal fun ScoresServerDialog(
     }
 }
 
-/** As the field for the MDBList key: OK on the card opens the keyboard. */
+/**
+ * As the field for the MDBList key: OK on the card opens the keyboard. Up and Down leave the field with every remote;
+ * the field itself lets go only for keys of a device that says it has a D-pad.
+ */
 @Composable
 private fun ScoresServerField(
     label: String,
@@ -173,6 +179,7 @@ private fun ScoresServerField(
 ) {
     val input = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
     Column {
@@ -206,6 +213,13 @@ private fun ScoresServerField(
                     modifier = Modifier
                         .fillMaxWidth()
                         .focusRequester(input)
+                        .onPreviewKeyEvent { event ->
+                            event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN && when (event.nativeKeyEvent.keyCode) {
+                                KeyEvent.KEYCODE_DPAD_UP -> focusManager.moveFocus(FocusDirection.Up)
+                                KeyEvent.KEYCODE_DPAD_DOWN -> focusManager.moveFocus(FocusDirection.Down)
+                                else -> false
+                            }
+                        }
                         .onKeyEvent { event ->
                             event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
                                 event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
