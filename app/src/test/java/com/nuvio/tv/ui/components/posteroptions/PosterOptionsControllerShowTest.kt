@@ -186,15 +186,23 @@ class PosterOptionsControllerShowTest {
         }
         controller.bind(backgroundScope)
         val own = "https://pictures.example/own.jpg"
-        val shown = samplePreview().copy(poster = own).withCustomPosterUrl("https://api.ratingposterdb.com/made-up/imdb/poster-default/{imdb_id}.jpg")
+        val address = "https://api.ratingposterdb.com/made-up/imdb/poster-default/{imdb_id}.jpg"
+        val preprinted = "https://api.ratingposterdb.com/of-the-addon/imdb/poster-default/tt1234567.jpg"
+        val shown = samplePreview().copy(poster = own).withCustomPosterUrl(address)
+        val withoutPicture = samplePreview().withCustomPosterUrl(address)
+        assertEquals(shown.poster, withoutPicture.poster)
         assertTrue(CustomPosterUrlResolver.isRatingPosterUrl(shown.poster.orEmpty()))
-        for (item in listOf(shown, samplePreview().copy(poster = own))) {
+        val items = listOf(
+            shown, samplePreview().copy(poster = own), withoutPicture, withoutPicture.withCustomPosterUrl(address.replace("made-up", "other")),
+            samplePreview().copy(poster = preprinted), samplePreview().copy(poster = preprinted).withCustomPosterUrl(address)
+        )
+        for ((index, item) in items.withIndex()) {
             controller.show(item, addonBaseUrl = null)
             runCurrent()
             controller.toggleLibrary()
-            repeat(200) { if (saved.isEmpty() || controller.state.value.isLibraryPending) { runCurrent(); Thread.sleep(5) } }
+            repeat(200) { if (saved.size <= index || controller.state.value.isLibraryPending) { runCurrent(); Thread.sleep(5) } }
         }
-        assertEquals(listOf<String?>(own, own), saved.map { it.poster })
+        assertEquals(listOf(own, own, null, null, preprinted, preprinted), saved.map { it.poster })
     }
 
     private fun newController(

@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
@@ -70,7 +71,15 @@ class LibraryRepositoryImpl @Inject internal constructor(
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val hydratedLogoIds = mutableSetOf<String>()
-    private val posterLookups = ConcurrentHashMap.newKeySet<Triple<Int, String, String>>()
+
+    /** A picture as it was saved with a title. */
+    private data class SavedPoster(val profileId: Int, val type: String, val id: String, val address: String)
+
+    private val posterLookups = ConcurrentHashMap.newKeySet<SavedPoster>()
+
+    /** What to show instead of a saved picture of the rating service; null for a title without any picture of its own. */
+    private val originalPosters = MutableStateFlow<Map<SavedPoster, String?>>(emptyMap())
+
     private var syncJob: Job? = null
     private val _isSyncingFromRemote = MutableStateFlow(false)
     var isSyncingFromRemote: Boolean
@@ -120,13 +129,14 @@ class LibraryRepositoryImpl @Inject internal constructor(
                 libraryPreferences.libraryItems.onEach { items ->
                     serverTitles.setSaved(items.savedServerNumbers())
                     findOriginalPosters(items)
-                }.map { items ->
+                }.combine(originalPosters) { items, originals ->
                     items.map { saved ->
+                        val poster = saved.savedPoster().let { if (it in originals) originals[it] else saved.poster }
                         LibraryEntry(
                             id = saved.id,
                             type = saved.type,
                             name = saved.name,
-                            poster = saved.poster,
+                            poster = poster,
                             posterShape = saved.posterShape,
                             background = saved.background,
                             logo = saved.logo,
@@ -136,7 +146,7 @@ class LibraryRepositoryImpl @Inject internal constructor(
                             genres = saved.genres,
                             addonBaseUrl = saved.addonBaseUrl,
                             listedAt = saved.addedAt,
-                            rawPosterUrl = saved.poster
+                            rawPosterUrl = poster
                         )
                     }
                 }
@@ -364,33 +374,33 @@ class LibraryRepositoryImpl @Inject internal constructor(
 
 
     /**
-     * Earlier versions saved the picture of the rating service, with its printed scores, as the title's own. It is
-     * replaced by the original one of the add-on; a title that has no answer now is tried again with the next change.
+     * Earlier versions saved the picture of the rating service, with its printed scores, as the title's own. The add-on
+     * is asked for the original one, which is only shown: nothing is saved, so nothing is synchronised either. A title
+     * that has no answer now is tried again with the next change.
      */
     private fun findOriginalPosters(items: List<SavedLibraryItem>) {
-        val profileId = profileManager.activeProfileId.value
-        val wanted = items.filter { item ->
-            item.poster?.let(CustomPosterUrlResolver::isRatingPosterUrl) == true &&
-                posterLookups.add(Triple(profileId, item.type, item.id))
+        val wanted = items.mapNotNull { item ->
+            val key = item.savedPoster().takeIf { CustomPosterUrlResolver.isRatingPosterUrl(it.address) }
+            key?.takeIf { it !in originalPosters.value && posterLookups.add(it) }
         }
         if (wanted.isEmpty()) return
         syncScope.launch {
-            var isChanged = false
-            wanted.forEach { item ->
+            wanted.forEach { key ->
                 val meta = runCatching {
-                    metaRepository.getMetaFromPrimaryAddon(item.type, item.id).firstOrNull { it is NetworkResult.Success }
+                    metaRepository.getMetaFromPrimaryAddon(key.type, key.id).firstOrNull { it is NetworkResult.Success }
                 }.getOrNull().let { (it as? NetworkResult.Success)?.data }
-                if (meta == null) posterLookups -= Triple(profileId, item.type, item.id)
-                // An add-on may itself give pictures with scores; those stay.
-                val original = meta?.originalPoster
-                    ?.takeUnless { it.isBlank() || CustomPosterUrlResolver.isRatingPosterUrl(it) }
-                if (original != null && libraryPreferences.updatePoster(item.id, item.type, item.poster.orEmpty(), original, profileId)) {
-                    isChanged = true
+                if (meta != null) {
+                    val own = meta.originalPoster?.takeIf(String::isNotBlank)
+                    // An add-on may itself give pictures with scores; those stay.
+                    val shown = if (own != null && CustomPosterUrlResolver.isRatingPosterUrl(own)) key.address else own
+                    originalPosters.update { it + (key to shown) }
                 }
+                posterLookups -= key
             }
-            if (isChanged) triggerRemoteSync(profileId)
         }
     }
+
+    private fun SavedLibraryItem.savedPoster() = SavedPoster(profileManager.activeProfileId.value, type, id, poster.orEmpty())
 
     private fun LibraryEntryInput.toSavedLibraryItem(): SavedLibraryItem {
         val numbers = if (isServerItem) serverTitles.known.value.of(itemId) else null

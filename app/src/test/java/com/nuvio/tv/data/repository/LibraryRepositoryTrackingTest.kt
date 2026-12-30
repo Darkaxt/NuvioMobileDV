@@ -1,9 +1,15 @@
 package com.nuvio.tv.data.repository
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import com.nuvio.tv.TestPreferencesStore
 import com.nuvio.tv.TestProfileStores
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.poster.PosterScoresChoice
+import com.nuvio.tv.core.poster.usedPosterAddress
+import com.nuvio.tv.core.poster.withCustomPosterUrl
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.LibrarySyncService
 import com.nuvio.tv.core.tracking.LOCAL_LIBRARY_LIST_KEY
@@ -20,28 +26,40 @@ import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.mdblist.MdbListTestScoresStorage
 import com.nuvio.tv.data.mdblist.ServerTitleNumbers
 import com.nuvio.tv.data.mdblist.testMeta
+import com.nuvio.tv.data.mdblist.testPreview
 import com.nuvio.tv.data.mediaserver.ServerItemRef
+import com.nuvio.tv.domain.model.LibraryDeltaEvent
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.LibraryListTab
 import com.nuvio.tv.domain.model.LibraryListPrivacy
 import com.nuvio.tv.domain.model.LibrarySourceMode
+import com.nuvio.tv.domain.model.LibrarySyncKey
 import com.nuvio.tv.domain.model.ListMembershipChanges
 import com.nuvio.tv.domain.model.ListMembershipSnapshot
+import com.nuvio.tv.domain.model.PosterShape
+import com.nuvio.tv.domain.model.SavedLibraryItem
 import com.nuvio.tv.domain.repository.MetaRepository
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.io.IOException
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -229,50 +247,145 @@ class LibraryRepositoryTrackingTest {
         assertTrue(restarted.libraryItems.first().all { it.imdbId == null })
     }
 
-    @Test
-    fun `a saved picture of the rating service is replaced by the original one`() = runTest {
-        val profiles = TestProfileStores()
-        val preferences = LibraryPreferences(profiles.factory, profiles.profileManager)
-        fun printed(id: String) = "https://api.ratingposterdb.com/made-up/imdb/poster-default/$id.jpg"
-        val original = "https://pictures.example/original.jpg"
-        var isOnline = false
+    private fun printed(id: String) = "https://api.ratingposterdb.com/made-up/imdb/poster-default/$id.jpg"
+    private val original = "https://pictures.example/original.jpg"
+
+    private fun saved(id: String, poster: String?, type: String = "movie") = SavedLibraryItem(
+        id = id, type = type, name = id, poster = poster, posterShape = PosterShape.POSTER, background = null, description = null,
+        releaseInfo = null, imdbRating = null, genres = emptyList(), addonBaseUrl = null, addedAt = 5L
+    )
+
+    /** An add-on that knows [pictures]; without an answer for any other title. */
+    private inner class Addon(val pictures: MutableMap<String, String?>) {
         val asked = ConcurrentLinkedQueue<String>()
-        val metas = mockk<MetaRepository> {
-            every { getMetaFromPrimaryAddon("movie", any()) } answers {
+        val repository = mockk<MetaRepository> {
+            every { getMetaFromPrimaryAddon(any(), any()) } answers {
                 val id = secondArg<String>()
                 asked += id
-                val answer = testMeta(id, "movie")
                 flowOf(
-                    when {
-                        id == "tt2" -> NetworkResult.Success(answer.copy(poster = printed(id)))
-                        isOnline -> NetworkResult.Success(answer.copy(poster = printed(id), rawPosterUrl = original))
-                        else -> NetworkResult.Error("offline")
-                    }
+                    if (id in pictures) NetworkResult.Success(testMeta(id, firstArg()).copy(poster = pictures[id])) else NetworkResult.Error("offline")
                 )
             }
         }
-        val repository = repository(local, trakt, preferences, metas)
-        for ((id, poster) in listOf("tt1" to printed("tt1"), "tt2" to printed("tt2"), "tt3" to "https://pictures.example/own.jpg")) {
-            repository.toggleDefault(LibraryEntryInput(id, "movie", id, poster = poster))
-        }
-        val addedAt = preferences.getAllItems(1).associate { it.id to it.addedAt }
-        fun waitUntil(done: () -> Boolean) = repeat(400) { if (!done()) Thread.sleep(5) }
+    }
 
-        repository.libraryItems.first()
-        waitUntil { asked.size == 2 }
+    /** The lookups run on threads of their own. */
+    private fun TestScope.waitUntil(done: () -> Boolean) {
+        repeat(400) {
+            runCurrent()
+            if (done()) return
+            Thread.sleep(5)
+        }
+        assertTrue("waited in vain", done())
+    }
+
+    private fun TestScope.shownPosters(repository: LibraryRepositoryImpl): () -> Map<String, String?>? {
+        var shown: List<LibraryEntry>? = null
+        backgroundScope.launch { repository.libraryItems.collect { shown = it } }
+        runCurrent()
+        return { shown?.associate { it.id to it.poster } }
+    }
+
+    @Test
+    fun `instead of a saved picture of the rating service the library shows the title's own, or none`() = runTest {
+        val profiles = TestProfileStores()
+        val preferences = LibraryPreferences(profiles.factory, profiles.profileManager)
+        val own = "https://pictures.example/own.jpg"
+        val preprinted = "https://api.ratingposterdb.com/of-the-addon/imdb/poster-default/tt2.jpg"
+        val items = listOf(saved("tt1", printed("tt1")), saved("tt2", printed("tt2")), saved("tt3", own), saved("tt4", printed("tt4")))
+        preferences.applyRemoteSnapshot(1, items, cursorEventId = 1)
+        val before = preferences.getSyncState(1)
+        val addon = Addon(mutableMapOf("tt2" to preprinted, "tt4" to null))
+        val repository = repository(local, trakt, preferences, addon.repository)
+        val shown = shownPosters(repository)
+        waitUntil { shown()?.get("tt4") == null && addon.asked.size == 3 }
+        assertEquals(mapOf("tt1" to printed("tt1"), "tt2" to printed("tt2"), "tt3" to own, "tt4" to null), shown())
+
+        // No answer the first time: with the next change it is asked again, the others are not.
+        addon.pictures["tt1"] = original
+        waitUntil {
+            runBlocking { repository.libraryItems.first() }
+            shown()?.get("tt1") == original
+        }
+        assertEquals(mapOf("tt1" to original, "tt2" to printed("tt2"), "tt3" to own, "tt4" to null), shown())
+        assertEquals(listOf(1, 0, 1), listOf("tt2", "tt3", "tt4").map { id -> addon.asked.count { it == id } })
+        assertTrue(repository.libraryItems.first().all { it.rawPosterUrl == it.poster })
+        assertEquals(before, preferences.getSyncState(1))
+    }
+
+    @Test
+    fun `a picture found for a list on the screen appears there`() = runTest {
+        val profiles = TestProfileStores()
+        val preferences = LibraryPreferences(profiles.factory, profiles.profileManager)
+        preferences.applyRemoteSnapshot(1, listOf(saved("tt1", printed("tt1"), "series")), cursorEventId = 1)
+        val answer = CompletableDeferred<Unit>()
+        val metas = mockk<MetaRepository> {
+            every { getMetaFromPrimaryAddon("series", "tt1") } returns flow {
+                answer.await()
+                emit(NetworkResult.Success(testMeta("tt1", "series").copy(poster = original)))
+            }
+        }
+        val shown = shownPosters(repository(local, trakt, preferences, metas))
+        assertEquals(mapOf("tt1" to printed("tt1")), shown())
+        answer.complete(Unit)
+        waitUntil { shown() == mapOf("tt1" to original) }
+    }
+
+    @Test
+    fun `a title deleted on another device meanwhile stays deleted`() = runTest {
+        val profiles = TestProfileStores()
+        val preferences = LibraryPreferences(profiles.factory, profiles.profileManager)
+        val old = saved("tt1", printed("tt1"))
+        preferences.applyRemoteSnapshot(1, listOf(old, saved("tt3", null)), cursorEventId = 1)
+        val shown = shownPosters(repository(local, trakt, preferences, Addon(mutableMapOf("tt1" to original)).repository))
+        waitUntil { shown()?.get("tt1") == original }
         Thread.sleep(50)
-        assertEquals(printed("tt1"), preferences.getAllItems(1).first { it.id == "tt1" }.poster)
-        isOnline = true
-        repository.libraryItems.first()
-        waitUntil { runBlocking { preferences.getAllItems(1).first { it.id == "tt1" }.poster } == original }
-        assertEquals(
-            mapOf("tt1" to original, "tt2" to printed("tt2"), "tt3" to "https://pictures.example/own.jpg"),
-            preferences.getAllItems(1).associate { it.id to it.poster }
-        )
-        assertEquals(addedAt, preferences.getAllItems(1).associate { it.id to it.addedAt })
-        // An add-on's own picture with scores is looked up once.
-        assertEquals(1, asked.count { it == "tt2" })
-        assertTrue("tt3" !in asked)
+        assertEquals(emptyList<LibrarySyncKey>(), preferences.getSyncState(1).pendingUpsertKeys)
+
+        preferences.applyRemoteDelta(1, listOf(LibraryDeltaEvent(2, "delete", old)))
+        waitUntil { shown()?.keys == setOf("tt3") }
+        Thread.sleep(50)
+        val state = preferences.getSyncState(1)
+        assertEquals(listOf("tt3"), state.items.map { it.id })
+        assertEquals(emptyList<LibrarySyncKey>(), state.pendingUpsertKeys + state.pendingDeleteKeys)
+    }
+
+    @Test
+    fun `a full device shows the found picture and nothing is written`() = runTest {
+        val store = TestPreferencesStore()
+        var isFull = false
+        val writes = AtomicInteger()
+        val device = object : DataStore<Preferences> by store {
+            override suspend fun updateData(transform: suspend (Preferences) -> Preferences): Preferences {
+                if (!isFull) return store.updateData(transform)
+                writes.incrementAndGet()
+                throw IOException("No space left on device")
+            }
+        }
+        val preferences = LibraryPreferences(mockk { every { get(any(), any()) } returns device }, TestProfileStores().profileManager)
+        preferences.applyRemoteSnapshot(1, listOf(saved("tt1", printed("tt1")), saved("tt3", null)), cursorEventId = 1)
+        isFull = true
+        val shown = shownPosters(repository(local, trakt, preferences, Addon(mutableMapOf("tt1" to original)).repository))
+        waitUntil { shown() == mapOf("tt1" to original, "tt3" to null) }
+        Thread.sleep(50)
+        assertEquals(0, writes.get())
+    }
+
+    @Test
+    fun `a title without a picture is saved without one and has none with the other choices`() = runTest {
+        val address = "https://api.ratingposterdb.com/made-up/imdb/poster-default/{imdb_id}.jpg"
+        val profiles = TestProfileStores()
+        val repository = repository(local, trakt, LibraryPreferences(profiles.factory, profiles.profileManager))
+        val card = testPreview("tt1", "movie", poster = null).withCustomPosterUrl(address)
+        repository.toggleDefault(LibraryEntryInput("tt1", "movie", "One", poster = card.originalPoster))
+        val entry = repository.libraryItems.first().single()
+        fun shown(choice: PosterScoresChoice) = entry.withCustomPosterUrl(usedPosterAddress(address, choice))
+        assertNull(shown(PosterScoresChoice.OFF).poster)
+        assertNull(shown(PosterScoresChoice.OWN_LABELS).poster)
+        val generated = shown(PosterScoresChoice.RATING_SERVICE)
+        assertEquals(printed("tt1"), generated.poster)
+        // Its menu can save it again.
+        assertNull(generated.toMetaPreview().originalPoster)
     }
 
     private fun repository(

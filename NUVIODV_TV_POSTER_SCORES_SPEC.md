@@ -31,8 +31,10 @@ A poster that has scores printed on it already, from an add-on or a saved entry,
 - The size follows the poster's width as in the other apps: the usual card (126 dp) has room for two labels.
 - TV reads the title, then each site with its score (L9). Continue watching, poster and wide style: title, episode and what is left
   or next, then the scores.
-- A title is saved to the library with its original picture, never the generated one of the rating service; pictures saved that way
-  earlier are replaced by the original one of the add-on. A media server title is saved with its IMDb and TMDB numbers, which stay
+- A title is saved to the library with its original picture, never the generated one of the rating service, and with none when it has
+  none; a preprinted picture of an add-on is its original one. For pictures saved that way earlier, the library shows the original
+  one of the add-on, or none when the add-on has none. That is looked up anew after each start and only shown: the saved title
+  changes, and is synchronised, only when the user saves it again. Without an answer the old picture stays. A media server title is saved with its IMDb and TMDB numbers, which stay
   on the device.
 
 ## Settings

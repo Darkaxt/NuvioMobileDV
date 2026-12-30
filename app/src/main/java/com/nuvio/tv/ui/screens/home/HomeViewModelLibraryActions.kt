@@ -465,7 +465,7 @@ private suspend fun HomeViewModel.fetchSeriesEpisodes(item: MetaPreview): List<c
     return episodes
 }
 
-private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntryInput {
+internal fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntryInput {
     val year = Regex("(\\d{4})").find(releaseInfo ?: "")
         ?.groupValues
         ?.getOrNull(1)

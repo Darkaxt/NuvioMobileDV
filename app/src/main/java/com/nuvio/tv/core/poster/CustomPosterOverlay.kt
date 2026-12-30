@@ -10,7 +10,7 @@ import com.nuvio.tv.domain.model.WatchProgress
 /**
  * Applies a custom poster URL pattern to a [MetaPreview], replacing the poster URL
  * with one generated from the pattern. The original poster is preserved in [MetaPreview.rawPosterUrl]
- * so that Coil can fall back to it on load error.
+ * so that Coil can fall back to it on load error; a title without one has only [MetaPreview.generatedPoster].
  *
  * If the pattern is blank, or the resolver returns `null` (missing required ID), the preview
  * is returned unchanged.
@@ -52,8 +52,9 @@ fun MetaPreview.withCustomPosterUrl(
 
     return copy(
         poster = resolvedPoster ?: poster,
-        rawPosterUrl = rawPosterUrl ?: poster, // preserve original for Coil fallback
-        landscapePoster = resolvedLandscape ?: landscapePoster
+        rawPosterUrl = originalPoster, // preserve original for Coil fallback
+        landscapePoster = resolvedLandscape ?: landscapePoster,
+        generatedPoster = resolvedPoster ?: generatedPoster
     )
 }
 
@@ -110,8 +111,9 @@ fun Meta.withCustomPosterUrl(
 
     return copy(
         poster = resolvedPoster ?: poster,
-        rawPosterUrl = rawPosterUrl ?: poster,
-        landscapePoster = resolvedLandscape ?: landscapePoster
+        rawPosterUrl = originalPoster,
+        landscapePoster = resolvedLandscape ?: landscapePoster,
+        generatedPoster = resolvedPoster ?: generatedPoster
     )
 }
 
@@ -150,8 +152,9 @@ fun LibraryEntry.withCustomPosterUrl(
 
     return copy(
         poster = resolvedPoster ?: poster,
-        rawPosterUrl = rawPosterUrl ?: poster,
-        landscapePoster = resolvedLandscape ?: landscapePoster
+        rawPosterUrl = originalPoster,
+        landscapePoster = resolvedLandscape ?: landscapePoster,
+        generatedPoster = resolvedPoster ?: generatedPoster
     )
 }
 
