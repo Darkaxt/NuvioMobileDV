@@ -1,19 +1,23 @@
 package com.nuvio.tv.ui.screens.player
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.core.streams.StreamBadgeMatcher
 import com.nuvio.tv.domain.model.StreamBadge
 import com.nuvio.tv.ui.components.StreamImportedBadgeChip
+import com.nuvio.tv.ui.theme.NuvioTheme
 import com.nuvio.tv.ui.util.languageCodeToName
 
 @Composable
@@ -51,6 +55,27 @@ internal fun rememberPlayerBadges(viewModel: PlayerViewModel, uiState: PlayerUiS
         StreamBadgeMatcher.matchedPlayerBadges(playbackCandidate, metaCandidates, filters)
             .filter { it.imageURL.isNotBlank() }
     }
+}
+
+/**
+ * The media labels in the top left corner, the clock being at the other end. The parental guide and the statistics
+ * show in the same corner and go first; in a party its pill is in the middle of the top edge, so the labels go below.
+ */
+@Composable
+internal fun BoxScope.PlayerBadgesCorner(badges: List<StreamBadge>, uiState: PlayerUiState, partyActive: Boolean) {
+    val cornerTaken = (uiState.showParentalGuide && uiState.parentalWarnings.isNotEmpty()) ||
+        (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable)
+    if (badges.isEmpty() || cornerTaken) return
+    PlayerBadges(
+        badges = badges,
+        modifier = Modifier
+            .align(Alignment.TopStart)
+            .padding(
+                start = NuvioTheme.spacing.xxl,
+                top = if (partyActive) 76.dp else NuvioTheme.spacing.xl,
+                end = 160.dp
+            )
+    )
 }
 
 /** The media labels, half as large again as on the stream cards; wraps where the row is full. */

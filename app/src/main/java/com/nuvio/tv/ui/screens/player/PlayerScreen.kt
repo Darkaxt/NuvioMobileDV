@@ -2854,22 +2854,7 @@ private fun PlayerControlsOverlay(
                 )
         )
 
-        // The parental guide and the statistics show in the same corner; the clock is at the other end.
-        val cornerTaken = (uiState.showParentalGuide && uiState.parentalWarnings.isNotEmpty()) ||
-            (uiState.playerStatsHudEnabled && uiState.playerStatsHudButtonAvailable)
-        if (playerBadges.isNotEmpty() && !cornerTaken) {
-            PlayerBadges(
-                badges = playerBadges,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(
-                        start = NuvioTheme.spacing.xxl,
-                        // In a party, its pill is in the middle of the top edge: the labels go below.
-                        top = if (partyActive) 76.dp else NuvioTheme.spacing.xl,
-                        end = 160.dp
-                    )
-            )
-        }
+        PlayerBadgesCorner(playerBadges, uiState, partyActive)
 
         Column(
             modifier = Modifier
