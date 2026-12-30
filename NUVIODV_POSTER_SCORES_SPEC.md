@@ -25,6 +25,7 @@ There is no hover preview, no widget, no row in Android's launcher and no page o
 ## Phone and tablet
 
 - The size follows the poster: a grid on a phone (from 101 dp) and a usual row (126 dp) have room for two labels, a tablet's grid for three.
+  Where the second one misses its place by little, both are drawn 12% smaller. The 80 to 100 dp strip of a wide continue-watching card shows one.
 - The labels follow Android's text size up to one and a half times; a label that no longer fits is left out.
 - TalkBack reads the title, then each site with its score, as one description.
 
