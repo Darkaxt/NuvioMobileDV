@@ -2,6 +2,8 @@
 
 package com.nuvio.tv.ui.screens.settings
 
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.compose.LifecycleStartEffect
 import com.nuvio.tv.ui.theme.NuvioTheme
 
 import android.view.KeyEvent
@@ -71,6 +73,11 @@ fun MDBListSettingsContent(
     val phoneState by serverViewModel.phoneState.collectAsStateWithLifecycle()
     var showServerDialog by remember { mutableStateOf(false) }
     val phoneFocus = remember { FocusRequester() }
+
+    LifecycleStartEffect(serverViewModel) {
+        serverViewModel.onPaneShown()
+        onStopOrDispose { serverViewModel.onPaneHidden() }
+    }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -177,6 +184,8 @@ fun MDBListSettingsContent(
             }
             SettingsVerticalScrollIndicators(state = mdbListState)
             if (phoneState.isActive) {
+                // It also closes without a key, when the app was left meanwhile.
+                DisposableEffect(Unit) { onDispose { runCatching { phoneFocus.requestFocus() } } }
                 QrCodeOverlay(
                     qrBitmap = phoneState.qrCodeBitmap,
                     serverUrl = phoneState.serverUrl,
@@ -222,11 +231,10 @@ private fun MDBListApiKeyDialog(
     val keyboardController = LocalSoftwareKeyboardController.current
     val validating by viewModel.validating.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val invalidApiKeyMsg = stringResource(R.string.mdblist_invalid_api_key)
 
     LaunchedEffect(Unit) {
         viewModel.validationError.collect {
-            Toast.makeText(context, invalidApiKeyMsg, Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, context.getString(it), Toast.LENGTH_SHORT).show()
         }
     }
 

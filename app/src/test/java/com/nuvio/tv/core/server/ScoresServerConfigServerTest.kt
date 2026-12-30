@@ -49,6 +49,10 @@ class ScoresServerConfigServerTest {
         val (code, page) = ask("/")
         assertEquals(200, code)
         assertTrue("Scores server" in page)
+        // Until the script has seen an address that can be used.
+        assertTrue("""autocomplete="off" disabled>""" in page)
+        assertTrue("""onclick="save()" disabled>""" in page)
+        assertTrue("""oninput="changed()"""" in page)
         assertEquals(200 to """{"address":"https://scores.example","hasKey":true}""", ask("/api/server"))
     }
 

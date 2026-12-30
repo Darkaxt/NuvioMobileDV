@@ -3,7 +3,11 @@ package com.nuvio.tv.ui.screens.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.nuvio.tv.data.local.MDBListSettingsDataStore
+import com.nuvio.tv.R
 import com.nuvio.tv.data.mdblist.MdbListAuthStore
+import com.nuvio.tv.data.mdblist.MdbListKeyCheck
+import com.nuvio.tv.data.mdblist.MdbListQuota
+import com.nuvio.tv.data.mdblist.checkKey
 import com.nuvio.tv.data.remote.api.MDBListApi
 import com.nuvio.tv.domain.model.MDBListSettings
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -19,10 +23,11 @@ import kotlinx.coroutines.launch
 import javax.inject.Inject
 
 @HiltViewModel
-class MDBListSettingsViewModel @Inject constructor(
+class MDBListSettingsViewModel @Inject internal constructor(
     private val dataStore: MDBListSettingsDataStore,
     private val mdbListApi: MDBListApi,
-    authStore: MdbListAuthStore
+    authStore: MdbListAuthStore,
+    private val quota: MdbListQuota
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(MDBListSettingsUiState())
@@ -31,8 +36,9 @@ class MDBListSettingsViewModel @Inject constructor(
     private val _validating = MutableStateFlow(false)
     val validating: StateFlow<Boolean> = _validating.asStateFlow()
 
-    private val _validationError = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
-    val validationError: SharedFlow<Unit> = _validationError.asSharedFlow()
+    /** The text that says why a key was not saved. */
+    private val _validationError = MutableSharedFlow<Int>(extraBufferCapacity = 1)
+    val validationError: SharedFlow<Int> = _validationError.asSharedFlow()
 
     init {
         viewModelScope.launch {
@@ -70,15 +76,15 @@ class MDBListSettingsViewModel @Inject constructor(
         }
         viewModelScope.launch {
             _validating.value = true
-            val valid = try {
-                mdbListApi.getUser(trimmed).isSuccessful
-            } catch (e: Exception) { false }
+            val result = quota.checkKey(trimmed, mdbListApi::getUser)
             _validating.value = false
-            if (valid) {
-                dataStore.setApiKey(trimmed)
-                onSuccess()
-            } else {
-                _validationError.tryEmit(Unit)
+            when (result) {
+                MdbListKeyCheck.VALID -> {
+                    dataStore.setApiKey(trimmed)
+                    onSuccess()
+                }
+                MdbListKeyCheck.INVALID -> _validationError.tryEmit(R.string.mdblist_invalid_api_key)
+                MdbListKeyCheck.NOT_NOW -> _validationError.tryEmit(R.string.mdblist_key_check_not_now)
             }
         }
     }

@@ -22,8 +22,10 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -36,10 +38,13 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.tv.material3.Border
@@ -49,6 +54,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.data.mdblist.MdbListServer
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -94,7 +100,14 @@ internal fun LazyListScope.scoresServerRows(
             SettingsActionRow(
                 title = stringResource(R.string.scores_server_check),
                 subtitle = stringResource(state.status?.text ?: R.string.scores_server_check_description),
-                onClick = { if (state.status != ScoresServerStatus.CHECKING) onCheck() },
+                onClick = {
+                    when (state.status) {
+                        ScoresServerStatus.CHECKING -> Unit
+                        // There is nobody to ask yet; the row says that the key is missing.
+                        ScoresServerStatus.KEY_MISSING -> onEdit()
+                        else -> onCheck()
+                    }
+                },
                 enabled = enabled,
                 trailingIcon = Icons.Default.Refresh,
                 modifier = Modifier
@@ -105,7 +118,7 @@ internal fun LazyListScope.scoresServerRows(
     }
 }
 
-/** Both fields together, as a key belongs to its address. */
+/** Both fields together, as a key belongs to its address: a typed one goes when the address becomes another. */
 @Composable
 internal fun ScoresServerDialog(
     state: ScoresServerUiState,
@@ -115,7 +128,8 @@ internal fun ScoresServerDialog(
 ) {
     var address by remember { mutableStateOf(state.address) }
     var key by remember { mutableStateOf("") }
-    var isInvalid by remember { mutableStateOf(false) }
+    val normalized = MdbListServer.normalizeAddress(address)
+    val startsAtKey = remember { normalized != null && !state.hasKey }
     val firstFocus = remember { FocusRequester() }
     LaunchedEffect(Unit) { firstFocus.requestFocusAfterFrames() }
 
@@ -124,24 +138,27 @@ internal fun ScoresServerDialog(
             label = stringResource(R.string.scores_server_address),
             value = address,
             onValueChange = {
+                // Another spelling of the same address keeps the key.
+                if (MdbListServer.normalizeAddress(it) != normalized) key = ""
                 address = it
-                isInvalid = false
             },
             placeholder = "https://",
-            modifier = Modifier.focusRequester(firstFocus).testTag("scores_server_address")
+            modifier = Modifier.then(if (startsAtKey) Modifier else Modifier.focusRequester(firstFocus)).testTag("scores_server_address")
         )
         ScoresServerField(
             label = stringResource(R.string.scores_server_key),
             value = key,
             onValueChange = { key = it },
-            placeholder = if (state.hasKey && address.trim() == state.address) {
+            placeholder = if (state.hasKey && normalized != null && normalized == MdbListServer.normalizeAddress(state.address)) {
                 stringResource(R.string.scores_server_key_kept)
             } else {
                 ""
             },
-            modifier = Modifier.testTag("scores_server_key")
+            enabled = normalized != null,
+            isSecret = true,
+            modifier = Modifier.then(if (startsAtKey) Modifier.focusRequester(firstFocus) else Modifier).testTag("scores_server_key")
         )
-        if (isInvalid) {
+        if (address.isNotBlank() && normalized == null) {
             SettingsNote(
                 text = stringResource(R.string.scores_server_address_invalid),
                 modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite }
@@ -158,8 +175,9 @@ internal fun ScoresServerDialog(
             )
             SettingsDialogActionButton(
                 text = stringResource(R.string.action_save),
-                onClick = { if (onSave(address, key)) onDismiss() else isInvalid = true },
-                primary = true
+                onClick = { if (onSave(address, key)) onDismiss() },
+                primary = true,
+                enabled = normalized != null
             )
         }
     }
@@ -175,14 +193,16 @@ private fun ScoresServerField(
     value: String,
     onValueChange: (String) -> Unit,
     placeholder: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    isSecret: Boolean = false
 ) {
     val input = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
     val focusManager = LocalFocusManager.current
     var isFocused by remember { mutableStateOf(false) }
     val shape = RoundedCornerShape(10.dp)
-    Column {
+    Column(Modifier.alpha(if (enabled) 1f else 0.5f)) {
         Text(
             text = label,
             style = MaterialTheme.typography.bodySmall,
@@ -190,11 +210,15 @@ private fun ScoresServerField(
             modifier = Modifier.padding(bottom = NuvioTheme.spacing.xs)
         )
         Card(
-            onClick = { input.requestFocus() },
+            onClick = { if (enabled) input.requestFocus() },
             modifier = modifier
                 .fillMaxWidth()
+                .focusProperties { canFocus = enabled }
                 .onFocusChanged { isFocused = it.hasFocus }
-                .semantics { contentDescription = label },
+                .semantics {
+                    contentDescription = label
+                    if (!enabled) disabled()
+                },
             colors = CardDefaults.colors(
                 containerColor = NuvioTheme.colors.BackgroundElevated,
                 focusedContainerColor = NuvioTheme.colors.BackgroundElevated
@@ -224,8 +248,10 @@ private fun ScoresServerField(
                             event.nativeKeyEvent.keyCode == KeyEvent.KEYCODE_DPAD_CENTER &&
                                 event.nativeKeyEvent.action == KeyEvent.ACTION_DOWN
                         },
+                    enabled = enabled,
                     singleLine = true,
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri, imeAction = ImeAction.Done),
+                    visualTransformation = if (isSecret) PasswordVisualTransformation() else VisualTransformation.None,
+                    keyboardOptions = KeyboardOptions(keyboardType = if (isSecret) KeyboardType.Password else KeyboardType.Uri, imeAction = ImeAction.Done),
                     keyboardActions = KeyboardActions(onDone = { keyboard?.hide() }),
                     textStyle = MaterialTheme.typography.bodyMedium.copy(
                         color = NuvioTheme.colors.TextPrimary,

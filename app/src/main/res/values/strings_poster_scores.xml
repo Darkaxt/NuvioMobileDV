@@ -11,6 +11,7 @@
     <string name="poster_scores_off">Off</string>
     <string name="poster_scores_off_description">Posters without scores.</string>
     <string name="poster_scores_address_unused">Kept, but only used for the Android TV home screen: this is a rating service, and Scores on posters is set to: %1$s.</string>
+    <string name="mdblist_key_check_not_now">MDBList allows no more requests at the moment. Try the key again later.</string>
     <string name="scores_server_title">Scores server</string>
     <string name="scores_server_description">Your own server that asks MDBList for all your devices. It is asked first, and MDBList directly only when it cannot be reached. Address and key belong to this profile on this TV and are never synchronised.</string>
     <string name="scores_server_edit">Address and key</string>

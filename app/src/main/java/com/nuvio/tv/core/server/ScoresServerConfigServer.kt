@@ -108,6 +108,7 @@ p{font-size:14px;color:#bbb;margin-bottom:24px;line-height:1.5}
 label{display:block;font-size:14px;color:#ddd;margin:16px 0 6px}
 input{width:100%;padding:12px 16px;border-radius:12px;border:1px solid #666;background:#000;color:#fff;font-size:16px}
 .actions{display:flex;gap:10px;margin-top:20px}
+input:disabled,button:disabled{opacity:.4}
 button{flex:1;padding:14px;border:1px solid #888;border-radius:100px;background:#000;color:#fff;font-size:15px}
 #status{margin-top:16px;font-size:15px;text-align:center;min-height:20px}
 </style>
@@ -117,20 +118,26 @@ button{flex:1;padding:14px;border:1px solid #888;border-radius:100px;background:
   <h1>${text(R.string.scores_server_title)}</h1>
   <p>${text(R.string.scores_server_description)}</p>
   <label for="address">${text(R.string.scores_server_address)}</label>
-  <input id="address" type="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://">
+  <input id="address" type="url" autocapitalize="off" autocomplete="off" spellcheck="false" placeholder="https://" oninput="changed()">
   <label for="key">${text(R.string.scores_server_key)}</label>
-  <input id="key" type="password" autocomplete="off">
+  <input id="key" type="password" autocomplete="off" disabled>
   <div class="actions">
-    <button onclick="save()">${text(R.string.action_save)}</button>
+    <button id="save" onclick="save()" disabled>${text(R.string.action_save)}</button>
     <button onclick="remove_()">${text(R.string.action_clear)}</button>
   </div>
   <div id="status" role="status"></div>
 </div>
 <script>
 const by=id=>document.getElementById(id),say=t=>{by('status').textContent=t};
-async function load(){try{const d=await(await fetch('/api/server')).json();by('address').value=d.address;
-if(d.address&&!d.hasKey)say(${script(R.string.scores_server_key_missing)});
-by('key').value='';by('key').placeholder=d.hasKey?${script(R.string.scores_server_key_kept)}:''}catch(e){}}
+let last='',saved='',hasKey=false;
+// As MdbListServer.normalizeAddress: another spelling of the same address keeps the typed key, another address does not.
+function norm(a){a=a.trim();if(!a.includes('://'))a='https://'+a;
+if(!/^https:\/\/[^\s\/?#@\\:]+(:[0-9]{1,5})?(\/[^\s?#@\\]*)?$/i.test(a))return '';
+try{const u=new URL(a);return 'https://'+u.host+u.pathname.replace(/\/+$/,'')}catch(e){return ''}}
+function changed(){const now=norm(by('address').value);if(now!==last)by('key').value='';last=now;
+by('key').disabled=by('save').disabled=!now;by('key').placeholder=hasKey&&now&&now===saved?${script(R.string.scores_server_key_kept)}:''}
+async function load(){try{const d=await(await fetch('/api/server')).json();by('address').value=d.address;by('key').value='';
+hasKey=d.hasKey;saved=norm(d.address);changed();if(d.address&&!hasKey)say(${script(R.string.scores_server_key_missing)})}catch(e){}}
 async function send(address,key,done){try{const r=await fetch('/api/server',{method:'POST',
 headers:{'Content-Type':'application/json'},body:JSON.stringify({address,key})});
 say(r.ok?done:${script(R.string.scores_server_address_invalid)});if(r.ok)setTimeout(load,500)}

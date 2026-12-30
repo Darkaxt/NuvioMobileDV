@@ -57,6 +57,28 @@ class MdbListServerSettingsViewModel @Inject internal constructor(
     private val lastCheck = MutableStateFlow<Check?>(null)
     private var checking: Job? = null
 
+    /** Checks and the page for the phone exist only while the settings pane is on the screen. */
+    private var isPaneShown = false
+
+    init {
+        viewModelScope.launch {
+            form.collect { now ->
+                val check = lastCheck.value ?: return@collect
+                if (check.profileId != now?.profileId || check.server != now.server()) endCheck()
+            }
+        }
+    }
+
+    fun onPaneShown() {
+        isPaneShown = true
+    }
+
+    fun onPaneHidden() {
+        isPaneShown = false
+        endCheck()
+        stopPhonePage()
+    }
+
     val uiState: StateFlow<ScoresServerUiState> = combine(form, scores.server.refused, lastCheck) { form, refused, check ->
         val server = form?.server()
         val own = check?.takeIf { it.server == server && it.profileId == form?.profileId }
@@ -82,6 +104,7 @@ class MdbListServerSettingsViewModel @Inject internal constructor(
         if (address.isNotBlank() && normalized == null) return false
         val ownKey = key.trim().ifEmpty { if (normalized == now.address) now.key else "" }
         viewModelScope.launch {
+            endCheck()
             store.setServer(address, ownKey, now.profileId)
             MdbListServer.of(normalized.orEmpty(), ownKey)?.let {
                 // Known faults of this pair do not count any more: the user looked after it.
@@ -97,7 +120,15 @@ class MdbListServerSettingsViewModel @Inject internal constructor(
         check(now.profileId, now.server() ?: return)
     }
 
+    /** A check that is over may not learn anything about its server any more, so it does not run on. */
+    private fun endCheck() {
+        checking?.cancel()
+        checking = null
+        lastCheck.value = null
+    }
+
     private fun check(profileId: Int, server: MdbListServer) {
+        if (!isPaneShown) return
         checking?.cancel()
         lastCheck.value = Check(profileId, server, null)
         checking = viewModelScope.launch {
@@ -118,11 +149,13 @@ class MdbListServerSettingsViewModel @Inject internal constructor(
     // The page for the phone, open as long as its QR code is shown.
 
     private var phonePage: ScoresServerConfigServer? = null
+    private var phoneStart: Job? = null
     private val _phoneState = MutableStateFlow(CustomPosterQrState())
     val phoneState: StateFlow<CustomPosterQrState> = _phoneState.asStateFlow()
 
     fun startPhonePage() {
-        viewModelScope.launch {
+        phoneStart?.cancel()
+        phoneStart = viewModelScope.launch {
             val ip = DeviceIpAddress.get(context)
             if (ip == null) {
                 _phoneState.value = CustomPosterQrState(serverError = context.getString(R.string.error_network_required))
@@ -146,6 +179,8 @@ class MdbListServerSettingsViewModel @Inject internal constructor(
     }
 
     fun stopPhonePage() {
+        phoneStart?.cancel()
+        phoneStart = null
         phonePage?.stop()
         phonePage = null
         _phoneState.update { CustomPosterQrState() }

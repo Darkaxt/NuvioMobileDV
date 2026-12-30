@@ -14,6 +14,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -25,23 +26,30 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.text.AnnotatedString
+import androidx.lifecycle.Lifecycle
 import com.nuvio.tv.R
 import com.nuvio.tv.TestProfileStores
 import com.nuvio.tv.core.poster.PosterScoresChoice
+import com.nuvio.tv.core.server.DeviceIpAddress
 import com.nuvio.tv.data.local.MDBListSettingsDataStore
+import com.nuvio.tv.data.mdblist.MdbListQuota
 import com.nuvio.tv.data.mdblist.MdbListScoresRepository
 import com.nuvio.tv.data.mdblist.MdbListServerSource
 import com.nuvio.tv.data.mdblist.MdbListTestHarness
 import com.nuvio.tv.data.mdblist.MdbListTestScoresServer
+import com.nuvio.tv.data.mdblist.MdbListTestScoresStorage
 import com.nuvio.tv.ui.components.press
 import com.nuvio.tv.ui.components.settle
 import com.nuvio.tv.ui.components.tvRules
 import com.nuvio.tv.ui.theme.NuvioTheme
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
+import io.mockk.unmockkObject
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -70,6 +78,8 @@ class ScoresSettingsFocusTest {
     private val source = MdbListServerSource(server)
     private val scores = mockk<MdbListScoresRepository> { every { this@mockk.server } returns source }
 
+    private lateinit var ownServer: MdbListServerSettingsViewModel
+
     private fun text(id: Int) = compose.activity.getString(id)
     private fun stored() = runBlocking { store.serverForm.first().let { it.address to it.key } }
 
@@ -84,8 +94,8 @@ class ScoresSettingsFocusTest {
     private fun showServerSettings() {
         runBlocking { store.setEnabled(true) }
         val start = FocusRequester()
-        val main = MDBListSettingsViewModel(store, mockk(), MdbListTestHarness().store)
-        val ownServer = MdbListServerSettingsViewModel(store, scores, compose.activity)
+        val main = MDBListSettingsViewModel(store, mockk(), MdbListTestHarness().store, MdbListQuota(MdbListTestScoresStorage()))
+        ownServer = MdbListServerSettingsViewModel(store, scores, compose.activity)
         compose.setContent { NuvioTheme { MDBListSettingsContent(main, start, ownServer) } }
         compose.waitForIdle()
         compose.runOnIdle { start.requestFocus() }
@@ -102,6 +112,20 @@ class ScoresSettingsFocusTest {
         field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
         compose.settle()
     }
+
+    private fun toAddress(value: String) {
+        repeat(3) { if (!isFocusedOn("scores_server_address")) compose.press(Key.DirectionUp) }
+        type("scores_server_address", value)
+    }
+
+    private fun typeKey(value: String) {
+        compose.press(Key.DirectionDown)
+        assertFocused("scores_server_key")
+        type("scores_server_key", value)
+    }
+
+    private fun shownKey() = compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag("scores_server_key")), useUnmergedTree = true)
+        .fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
     /** From the field of the key. */
     private fun pressSave() {
@@ -138,17 +162,27 @@ class ScoresSettingsFocusTest {
         compose.press(Key.DirectionCenter)
         assertFocused("scores_server_address")
         type("scores_server_address", "http://scores.example")
-        compose.press(Key.DirectionDown)
-        assertFocused("scores_server_key")
-        type("scores_server_key", "made-up")
-        pressSave()
-        // The dialog stays with what is wrong.
+        // What is wrong is said at once, and there is no way on to the key or to saving.
         compose.onNodeWithText(text(R.string.scores_server_address_invalid)).assertExists()
+        compose.press(Key.DirectionDown)
+        assertFalse(isFocusedOn("scores_server_key"))
+        repeat(3) { if (!isFocusedOnButton(R.string.action_save)) compose.press(Key.DirectionRight) }
+        compose.onNodeWithText(text(R.string.action_save)).assertIsNotEnabled()
+        if (isFocusedOnButton(R.string.action_save)) compose.press(Key.DirectionCenter)
+        compose.onNodeWithTag("scores_server_address").assertExists()
         assertEquals("" to "", stored())
 
-        repeat(3) { if (!isFocusedOn("scores_server_address")) compose.press(Key.DirectionUp) }
-        type("scores_server_address", "https://scores.example")
+        // A key belongs to the address it was typed for, however that is spelled, and is never readable.
+        toAddress("https://other.example")
+        typeKey("old-key")
+        assertEquals("\u2022".repeat(7), shownKey())
+        toAddress("https://scores.example")
+        assertEquals("", shownKey())
+        typeKey("made-up")
+        toAddress("scores.example/")
+        assertEquals("\u2022".repeat(7), shownKey())
         compose.press(Key.DirectionDown)
+        assertFocused("scores_server_key")
         pressSave()
         compose.onNodeWithTag("scores_server_address").assertDoesNotExist()
         assertEquals("https://scores.example" to "made-up", stored())
@@ -172,5 +206,40 @@ class ScoresSettingsFocusTest {
         compose.settle()
         compose.onNodeWithTag("scores_server_address").assertDoesNotExist()
         assertEquals("" to "", stored())
+    }
+
+    @Test
+    fun `Check without a key opens the entry of the key`() {
+        runBlocking { store.setServer("https://scores.example", "", 1) }
+        showServerSettings()
+        repeat(4) { if (!isFocusedOn("scores_server_check")) compose.press(Key.DirectionDown) }
+        compose.onNodeWithText(text(R.string.scores_server_key_missing)).assertExists()
+        compose.press(Key.DirectionCenter)
+        compose.settle()
+        assertFocused("scores_server_key")
+        type("scores_server_key", "made-up")
+        pressSave()
+        assertEquals("https://scores.example" to "made-up", stored())
+        assertEquals(listOf("made-up"), server.questions.map { it.key })
+    }
+
+    @Test
+    fun `leaving the app closes the page for the phone`() {
+        mockkObject(DeviceIpAddress)
+        try {
+            every { DeviceIpAddress.get(any()) } returns "127.0.0.1"
+            showServerSettings()
+            compose.press(Key.DirectionDown)
+            assertFocused("scores_server_phone")
+            compose.press(Key.DirectionCenter)
+            compose.waitUntil(20_000) { ownServer.phoneState.value.isActive }
+            compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
+            assertFalse(ownServer.phoneState.value.isActive)
+            compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+            compose.settle()
+            assertFocused("scores_server_phone")
+        } finally {
+            unmockkObject(DeviceIpAddress)
+        }
     }
 }

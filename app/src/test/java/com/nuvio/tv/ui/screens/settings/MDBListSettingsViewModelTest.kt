@@ -1,8 +1,11 @@
 package com.nuvio.tv.ui.screens.settings
 
 import com.nuvio.tv.MainDispatcherRule
+import com.nuvio.tv.R
 import com.nuvio.tv.data.local.MDBListSettingsDataStore
+import com.nuvio.tv.data.mdblist.MdbListQuota
 import com.nuvio.tv.data.mdblist.MdbListTestHarness
+import com.nuvio.tv.data.mdblist.MdbListTestScoresStorage
 import com.nuvio.tv.data.remote.api.MDBListApi
 import com.nuvio.tv.domain.model.MDBListSettings
 import io.mockk.coEvery
@@ -11,8 +14,14 @@ import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
+import okhttp3.Headers
+import okhttp3.Protocol
+import okhttp3.Request
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,7 +47,7 @@ class MDBListSettingsViewModelTest {
         val api = mockk<MDBListApi> {
             coEvery { getUser("separate-key") } returns Response.success(Unit)
         }
-        val viewModel = MDBListSettingsViewModel(store, api, harness.store)
+        val viewModel = MDBListSettingsViewModel(store, api, harness.store, MdbListQuota(MdbListTestScoresStorage()))
         runCurrent()
         assertFalse(viewModel.uiState.value.isConnected)
 
@@ -49,7 +58,7 @@ class MDBListSettingsViewModelTest {
 
         var saves = 0
         viewModel.validateAndSaveApiKey(" separate-key ") { saves++ }
-        runCurrent()
+        settle(viewModel)
         assertEquals(1, saves)
         assertEquals("separate-key", viewModel.uiState.value.apiKey)
         assertTrue(viewModel.uiState.value.isConnected)
@@ -65,5 +74,54 @@ class MDBListSettingsViewModelTest {
         harness.store.clearAuth()
         runCurrent()
         assertFalse(viewModel.uiState.value.isConnected)
+    }
+
+    @Test
+    fun `checking a key counts for the day before a poster asks`() = runTest {
+        val reset = "${System.currentTimeMillis() / 1_000 + 3_600}"
+        fun limits(remaining: Int) = Headers.headersOf("x-ratelimit-limit", "1000", "x-ratelimit-remaining", "$remaining", "x-ratelimit-reset", reset)
+        val saved = mutableListOf<String>()
+        val store = mockk<MDBListSettingsDataStore> {
+            every { settings } returns MutableStateFlow(MDBListSettings(enabled = true))
+            coEvery { setApiKey(any()) } coAnswers { saved += firstArg<String>() }
+        }
+        val request = Request.Builder().url("https://api.example/").build()
+        val api = mockk<MDBListApi> {
+            coEvery { getUser("few") } returns Response.success(Unit, limits(1))
+            coEvery { getUser("used-up") } returns Response.error(
+                "".toResponseBody(),
+                okhttp3.Response.Builder().request(request).protocol(Protocol.HTTP_1_1).code(429).message("").headers(limits(0)).build()
+            )
+            coEvery { getUser("wrong") } returns Response.error(403, "".toResponseBody())
+        }
+        val quota = MdbListQuota(MdbListTestScoresStorage())
+        val viewModel = MDBListSettingsViewModel(store, api, MdbListTestHarness().store, quota)
+        val errors = mutableListOf<Int>()
+        backgroundScope.launch { viewModel.validationError.collect { errors += it } }
+        runCurrent()
+        assertTrue(quota.allowsPosters(listOf(MdbListQuota.keyAccount("few"))))
+        for (key in listOf("few", "used-up", "used-up", "wrong")) {
+            viewModel.validateAndSaveApiKey(key) {}
+            settle(viewModel)
+        }
+        assertFalse(quota.allowsPosters(listOf(MdbListQuota.keyAccount("few"))))
+        assertEquals(listOf("few"), saved)
+        // The stop of the first answer is honoured: MDBList is not asked a second time.
+        coVerify(exactly = 1) { api.getUser("used-up") }
+        assertEquals(
+            listOf(R.string.mdblist_key_check_not_now, R.string.mdblist_key_check_not_now, R.string.mdblist_invalid_api_key), errors
+        )
+    }
+
+    /** The question runs on a thread of its own. */
+    private fun TestScope.settle(viewModel: MDBListSettingsViewModel) {
+        runCurrent()
+        repeat(400) {
+            if (!viewModel.validating.value) return@repeat
+            Thread.sleep(5)
+            runCurrent()
+        }
+        runCurrent()
+        assertFalse(viewModel.validating.value)
     }
 }
