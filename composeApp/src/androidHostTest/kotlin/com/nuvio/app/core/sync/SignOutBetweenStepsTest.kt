@@ -181,30 +181,33 @@ class SignOutBetweenStepsTest {
     }
 
     @Test
-    fun aMediaServerIsNotConnectedForTheNextAccount() = runBlocking {
-        val provider = object : ServerProvider by FakeServerProvider() {
-            // Looked at after the check whether the profile is still the same.
-            override suspend fun libraries(session: ServerSession) = object : AbstractList<ServerLibrary>() {
-                override val size = 1
+    fun aMediaServerIsNotConnectedForTheNextAccount() = TestAndroidKeyStore.during {
+        runBlocking {
+            val provider = object : ServerProvider by FakeServerProvider() {
+                // Looked at after the check whether the profile is still the same.
+                override suspend fun libraries(session: ServerSession) = object : AbstractList<ServerLibrary>() {
+                    override val size = 1
 
-                override fun get(index: Int): ServerLibrary {
-                    hold(seconds = 30)
-                    return FakeServerProvider().movies
+                    override fun get(index: Int): ServerLibrary {
+                        hold(seconds = 30)
+                        return FakeServerProvider().movies
+                    }
                 }
             }
-        }
-        val connect = launch(Dispatchers.Default) {
-            runCatching {
-                ServerRepository.connect(provider) {
-                    ServerSignIn("http://127.0.0.1:1", MARK, "server", "user", "name", MARK)
+            val signIn = ServerSignIn("http://127.0.0.1:1", MARK, "server", "user", "name", MARK)
+            val connect = launch(Dispatchers.Default) {
+                runCatching {
+                    ServerRepository.connect(provider) { signIn }
                 }
             }
-        }
-        wipeOnceReached()
-        withTimeout(30_000) { connect.join() }
+            wipeOnceReached()
+            withTimeout(30_000) { connect.join() }
 
-        ServerRepository.ensureLoaded()
-        assertEquals(emptyList(), ServerRepository.uiState.value.connections)
+            ServerRepository.ensureLoaded()
+            assertEquals(emptyList(), ServerRepository.uiState.value.connections)
+            ServerRepository.connect(provider) { signIn }
+            assertEquals(1, ServerRepository.uiState.value.connections.size)
+        }
     }
 
     @Test
