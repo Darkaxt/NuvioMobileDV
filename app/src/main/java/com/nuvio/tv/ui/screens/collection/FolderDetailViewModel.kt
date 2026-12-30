@@ -175,7 +175,6 @@ class FolderDetailViewModel @Inject constructor(
     private val prefetchedExternalMetaIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
 
     // MDBList batch prefetch for folder detail (follow-layout modern hero)
-    private val mdbBatchNegativeIds: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
     private var mdbBatchJob: Job? = null
     @Volatile private var mdbBatchHasFired = false
     @Volatile private var mdbLastFocusedRowKey: String? = null
@@ -662,7 +661,6 @@ class FolderDetailViewModel @Inject constructor(
                 for (carouselItem in carouselRow.items.list) {
                     val meta = carouselItem.metaPreview ?: continue
                     if (meta.mdbListRatings != null) continue
-                    if (meta.id in mdbBatchNegativeIds) continue
                     if (meta.id.startsWith("__placeholder")) continue
                     itemsToFetch.add(meta)
                 }
@@ -704,8 +702,6 @@ class FolderDetailViewModel @Inject constructor(
                                         publishEnrichedPreview(item.id, enriched)
                                     }
                                 }
-                            } else {
-                                mdbBatchNegativeIds.add(item.id)
                             }
                         } catch (e: kotlinx.coroutines.CancellationException) { throw e }
                         catch (_: Exception) { }

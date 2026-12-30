@@ -3,6 +3,7 @@ package com.nuvio.tv.data.mediaserver
 import android.content.Context
 import com.nuvio.tv.R
 import com.nuvio.tv.core.streams.supportsResource
+import com.nuvio.tv.data.mdblist.ServerTitleNumbers
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonResource
 import com.nuvio.tv.domain.model.CatalogDescriptor
@@ -39,10 +40,11 @@ internal fun ServerTitle.catalogPreview(addons: List<Addon>): MetaPreview {
 }
 
 @Singleton
-class ServerCatalog @Inject constructor(
+class ServerCatalog @Inject internal constructor(
     @ApplicationContext private val context: Context,
     private val repository: ServerRepository,
-    private val addonRepository: AddonRepository
+    private val addonRepository: AddonRepository,
+    private val titleNumbers: ServerTitleNumbers
 ) {
     val detailsLoaded = MutableSharedFlow<ServerItemDetails>(extraBufferCapacity = DETAILS_BUFFER)
 
@@ -160,7 +162,16 @@ class ServerCatalog @Inject constructor(
 
     suspend fun details(ref: ServerItemRef): ServerItemDetails =
         repository.call(ref.connectionId) { provider, session -> provider.details(session, ref.itemId) }
-            .also { detailsLoaded.tryEmit(it) }
+            .also {
+                titleNumbers.keep(it.meta.id, it.externalIds)
+                detailsLoaded.tryEmit(it)
+            }
+
+    /** The title was played, so its posters elsewhere can still have scores after a restart. */
+    fun onPlayed(id: String) = titleNumbers.keep(id)
+
+    private fun List<ServerTitle>.seen(): List<ServerTitle> =
+        also { titles -> titleNumbers.see(titles.associate { it.preview.id to it.externalIds }) }
 
     private fun addonFor(connection: ServerConnection): Addon? {
         val provider = repository.provider(connection) ?: return null
@@ -214,7 +225,7 @@ class ServerCatalog @Inject constructor(
         if (skip > 0) return Page(emptyList(), null)
         val presenter = presenter(connection)
         val items = repository.call(connection.id) { provider, session -> provider.resumeItems(session, PAGE_SIZE) }
-            .map(presenter)
+            .seen().map(presenter)
         return Page(items, null)
     }
 
@@ -226,7 +237,7 @@ class ServerCatalog @Inject constructor(
         val items = repository.call(connection.id) { provider, session ->
             if (!provider.supports(ServerCapability.SEARCH)) throw ServerException(ServerFailure.UNSUPPORTED)
             provider.search(session, kind, libraries, query, SEARCH_LIMIT)
-        }.map(presenter)
+        }.seen().map(presenter)
         return Page(items, null)
     }
 
@@ -241,7 +252,7 @@ class ServerCatalog @Inject constructor(
         val page = load()
         val loaded = skip + page.items.size
         val hasMore = page.items.isNotEmpty() && (page.totalCount?.let { loaded < it } ?: (page.items.size >= PAGE_SIZE))
-        return Page(page.items.map(presenter(connection)), loaded.takeIf { hasMore })
+        return Page(page.items.seen().map(presenter(connection)), loaded.takeIf { hasMore })
     }
 
     private suspend fun presenter(connection: ServerConnection): (ServerTitle) -> MetaPreview {

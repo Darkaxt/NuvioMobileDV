@@ -1,22 +1,38 @@
 package com.nuvio.tv.core.di
 
+import android.content.Context
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.network.NoDelaySocketFactory
 import com.nuvio.tv.core.profile.ProfileScopedCredentialStore
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.data.local.MDBListSettingsDataStore
 import com.nuvio.tv.data.local.ProfileDataStore
 import com.nuvio.tv.data.mdblist.AndroidMdbListAuthPersistence
 import com.nuvio.tv.data.mdblist.AndroidMdbListSyncStorage
+import com.nuvio.tv.data.mdblist.FileMdbListScoresStorage
 import com.nuvio.tv.data.mdblist.MdbListSyncRepository
 import com.nuvio.tv.data.mdblist.MdbListApiClient
 import com.nuvio.tv.data.mdblist.MdbListAuthRepository
 import com.nuvio.tv.data.mdblist.MdbListAuthStore
 import com.nuvio.tv.data.mdblist.MdbListConfiguration
 import com.nuvio.tv.data.mdblist.MdbListHttpClient
+import com.nuvio.tv.data.mdblist.MdbListKeyHttp
+import com.nuvio.tv.data.mdblist.MdbListQuota
+import com.nuvio.tv.data.mdblist.MdbListQuotaEngine
+import com.nuvio.tv.data.mdblist.MdbListRatingsClient
+import com.nuvio.tv.data.mdblist.MdbListScoresRepository
+import com.nuvio.tv.data.mdblist.MdbListScoresStorage
+import com.nuvio.tv.data.mdblist.MdbListServerNetwork
+import com.nuvio.tv.data.mdblist.MdbListServerSource
 import com.nuvio.tv.data.mdblist.OkHttpMdbListEngine
+import com.nuvio.tv.data.mdblist.ServerTitleNumbers
+import com.nuvio.tv.data.mdblist.postJson
+import com.nuvio.tv.data.mdblist.withoutRedirects
+import dagger.Lazy
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dagger.multibindings.IntoSet
 import java.util.concurrent.TimeUnit
@@ -29,7 +45,7 @@ import okhttp3.OkHttpClient
 
 @Module
 @InstallIn(SingletonComponent::class)
-object MdbListModule {
+internal object MdbListModule {
     @Provides
     @Singleton
     fun library(
@@ -50,17 +66,63 @@ object MdbListModule {
 
     @Provides
     @Singleton
-    fun http(configuration: MdbListConfiguration): MdbListHttpClient = MdbListHttpClient(
-        OkHttpMdbListEngine(
-            OkHttpClient.Builder()
-                .socketFactory(NoDelaySocketFactory)
-                .connectTimeout(15, TimeUnit.SECONDS)
-                .readTimeout(30, TimeUnit.SECONDS)
-                .callTimeout(45, TimeUnit.SECONDS)
-                .build(),
-            configuration
-        )
+    fun http(configuration: MdbListConfiguration, quota: MdbListQuota): MdbListHttpClient = MdbListHttpClient(
+        MdbListQuotaEngine(OkHttpMdbListEngine(httpClient, configuration), quota)
     )
+
+    private val httpClient by lazy {
+        OkHttpClient.Builder()
+            .socketFactory(NoDelaySocketFactory)
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(45, TimeUnit.SECONDS)
+            .build()
+            .withoutRedirects()
+    }
+
+    @Provides
+    @Singleton
+    fun scoresStorage(@ApplicationContext context: Context): MdbListScoresStorage = FileMdbListScoresStorage(context)
+
+    @Provides
+    @Singleton
+    fun quota(storage: MdbListScoresStorage): MdbListQuota = MdbListQuota(storage)
+
+    @Provides
+    @Singleton
+    fun ratings(api: MdbListApiClient, store: MdbListAuthStore, quota: MdbListQuota): MdbListRatingsClient =
+        MdbListRatingsClient(api, store, MdbListKeyHttp(quota) { url, body -> httpClient.postJson(url, body) }::post)
+
+    @Provides
+    @Singleton
+    fun serverTitles(storage: MdbListScoresStorage): ServerTitleNumbers =
+        ServerTitleNumbers(storage, CoroutineScope(SupervisorJob() + Dispatchers.IO))
+
+    @Provides
+    @Singleton
+    fun scores(
+        client: MdbListRatingsClient,
+        store: MdbListAuthStore,
+        quota: MdbListQuota,
+        settings: MDBListSettingsDataStore,
+        profiles: ProfileManager,
+        storage: MdbListScoresStorage,
+        serverTitles: ServerTitleNumbers
+    ): MdbListScoresRepository = MdbListScoresRepository(
+        client, store, quota, settings, profiles, storage,
+        MdbListServerSource(MdbListServerNetwork(httpClient)), serverTitles,
+        CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    )
+
+    /** Lazy, as the profiles, which the scores need, have this set themselves. */
+    @Provides
+    @IntoSet
+    fun scoresOfAccounts(scores: Lazy<MdbListScoresRepository>): ProfileScopedCredentialStore =
+        object : ProfileScopedCredentialStore {
+            /** Scores are kept by account; other profiles can use the same one. */
+            override fun removeProfile(profileId: Int) = Unit
+            override fun clearAllProfiles() = scores.get().wipe()
+        }
 
     @Provides
     @Singleton

@@ -27,37 +27,7 @@ class OkHttpMdbListEngine(
         .build()
 
     override suspend fun execute(request: MdbListHttpRequest): MdbListHttpResponse =
-        suspendCancellableCoroutine { continuation ->
-            val call = client.newCall(buildRequest(request))
-            continuation.invokeOnCancellation { call.cancel() }
-            call.enqueue(object : Callback {
-                override fun onFailure(call: Call, e: IOException) {
-                    if (continuation.isActive) continuation.resumeWithException(e)
-                }
-
-                override fun onResponse(call: Call, response: Response) {
-                    response.use {
-                        try {
-                            val body = response.body?.let { body ->
-                                readMdbListResponseBody(body.source(), body.contentLength())
-                            }.orEmpty()
-                            if (continuation.isActive) {
-                                continuation.resume(
-                                    MdbListHttpResponse(
-                                        status = response.code,
-                                        body = body,
-                                        headers = response.headers.toMultimap()
-                                            .mapValues { it.value.joinToString(",") }
-                                    )
-                                )
-                            }
-                        } catch (error: IOException) {
-                            if (continuation.isActive) continuation.resumeWithException(error)
-                        }
-                    }
-                }
-            })
-        }
+        client.newCall(buildRequest(request)).awaitMdbListResponse()
 
     internal fun buildRequest(request: MdbListHttpRequest): Request {
         require(request.path.startsWith('/') && !request.path.startsWith("//"))
@@ -83,6 +53,53 @@ class OkHttpMdbListEngine(
                 }
             }.build()
     }
+}
+
+/** Without redirects, for requests that carry a key. */
+internal fun OkHttpClient.withoutRedirects(): OkHttpClient =
+    newBuilder().followRedirects(false).followSslRedirects(false).build()
+
+internal suspend fun OkHttpClient.postJson(
+    url: String,
+    body: String,
+    headers: Map<String, String> = emptyMap()
+): MdbListHttpResponse {
+    val request = Request.Builder().url(url).header("Accept", "application/json")
+        .apply { headers.forEach { (name, value) -> header(name, value) } }
+        .post(body.toRequestBody("application/json".toMediaType()))
+        .build()
+    return newCall(request).awaitMdbListResponse()
+}
+
+private suspend fun Call.awaitMdbListResponse(): MdbListHttpResponse = suspendCancellableCoroutine { continuation ->
+    continuation.invokeOnCancellation { cancel() }
+    enqueue(object : Callback {
+        override fun onFailure(call: Call, e: IOException) {
+            if (continuation.isActive) continuation.resumeWithException(e)
+        }
+
+        override fun onResponse(call: Call, response: Response) {
+            response.use {
+                try {
+                    val body = response.body?.let { body ->
+                        readMdbListResponseBody(body.source(), body.contentLength())
+                    }.orEmpty()
+                    if (continuation.isActive) {
+                        continuation.resume(
+                            MdbListHttpResponse(
+                                status = response.code,
+                                body = body,
+                                headers = response.headers.toMultimap()
+                                    .mapValues { it.value.joinToString(",") }
+                            )
+                        )
+                    }
+                } catch (error: IOException) {
+                    if (continuation.isActive) continuation.resumeWithException(error)
+                }
+            }
+        }
+    })
 }
 
 internal fun readMdbListResponseBody(

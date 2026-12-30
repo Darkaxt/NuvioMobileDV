@@ -802,6 +802,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
             progress.contentType.equals("tv", ignoreCase = true)) {
             traktSettingsDataStore.removeDismissedNextUpKeysForContent(progress.contentId, profileId)
         }
+        serverWatched.onPlayed(progress.contentId)
         val progressKey = progressKey(progress)
         val shouldPushRemote = syncRemote &&
             authManager.isAuthenticated &&

@@ -1,84 +1,110 @@
 package com.nuvio.tv.data.mdblist
 
-import com.nuvio.tv.data.remote.api.MDBListApi
-import com.nuvio.tv.data.remote.dto.mdblist.MDBListMediaRequestDto
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.mockk
+import java.io.IOException
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.test.runTest
-import okhttp3.ResponseBody.Companion.toResponseBody
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import retrofit2.Response
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class MdbListRatingsClientTest {
     private val harness = MdbListTestHarness()
-    private val keyApi = mockk<MDBListApi>()
+    private val keyRequests = mutableListOf<Pair<String, String>>()
     private val client = MdbListRatingsClient(
-        keyApi, harness.api, harness.store, Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+        harness.api,
+        harness.store,
+        post = { url, body -> keyRequests += url to body; MdbListHttpResponse(200, RATINGS) },
     )
-    private val ids = listOf("tt1234567", "tt7654321")
-    private val body = MDBListMediaRequestDto(ids)
+
+    private suspend fun MdbListRatingsClient.ask(type: String, credential: MdbListRatingsCredential) =
+        postMediaBatch(type, IDS, credential).body
 
     @Test
-    fun `account metadata includes certification keywords without an api key`() = runTest {
+    fun connectedAccountFetchesRatingsAndMetadataWithoutAnApiKey() = runTest {
         harness.connected()
-        harness.reply(body = """{"ratings":[{"source":"tomatoes","value":92}],"keywords":[{"name":"certified-fresh"}]}""")
+        val credential = requireNotNull(client.credential(""))
+        harness.reply(body = RATINGS)
 
-        val media = client.getMedia("imdb", "movie", "tt1234567", requireNotNull(client.credential("")))
+        assertEquals(RATINGS, client.ask("movie", credential))
 
-        assertEquals(92.0, media?.toRatings()?.tomatoes)
-        assertTrue(media!!.toRatings().tomatoesCertified)
         val request = harness.engine.requests.single()
-        assertEquals("/imdb/movie/tt1234567/", request.path)
-        assertEquals(mapOf("append_to_response" to "keyword"), request.query)
-        assertEquals("access-one", request.accessToken)
-        coVerify(exactly = 0) { keyApi.getMedia(any(), any(), any(), any(), any()) }
+        assertEquals("/imdb/movie/", request.path)
+        assertTrue(request.accessToken == "access-one" && "apikey" !in request.query)
+        assertEquals(BODY, request.body)
+        assertTrue(keyRequests.isEmpty())
     }
 
     @Test
-    fun `account ratings refresh rejected tokens and preserve request body`() = runTest {
+    fun explicitApiKeyOverridesTheConnectedAccountForAllRatingsRequests() = runTest {
         harness.connected()
-        harness.reply(401)
-        harness.reply(body = MdbListTestHarness.TOKEN_RESPONSE)
-        harness.reply(body = """[{"ids":{"imdb":"tt1234567"},"ratings":[{"source":"imdb","value":8.1}]}]""")
+        val credential = requireNotNull(client.credential(" separate+key "))
 
-        val result = client.getMediaBatch("imdb", "movie", ids, requireNotNull(client.credential("")))
+        assertEquals(RATINGS, client.ask("show", credential))
 
-        assertEquals(8.1, result?.single()?.toRatings()?.imdb)
-        assertEquals(listOf("/imdb/movie/", "/oauth/token/", "/imdb/movie/"), harness.engine.requests.map { it.path })
-        assertEquals("access-two", harness.engine.requests.last().accessToken)
-        assertEquals("""{"ids":["tt1234567","tt7654321"],"append_to_response":["keyword"]}""", harness.engine.requests.last().body)
-        assertTrue(harness.engine.requests.last().query.isEmpty())
-    }
-
-    @Test
-    fun `rejected override does not fall back to or disconnect the connected account`() = runTest {
-        harness.connected()
-        coEvery { keyApi.getMediaBatch("imdb", "movie", "override", body) } returns
-            Response.error(401, "{}".toResponseBody())
-
-        val error = expectMdbListFailure<MdbListApiException> {
-            client.getMediaBatch("imdb", "movie", ids, requireNotNull(client.credential(" override ")))
-        }
-
-        assertEquals(401, error.status)
+        assertEquals(listOf("https://api.mdblist.com/imdb/show/?apikey=separate%2Bkey" to BODY), keyRequests)
         assertTrue(harness.engine.requests.isEmpty())
         assertTrue(harness.store.state.value.isAuthenticated)
     }
 
     @Test
-    fun `account change during a ratings request discards the stale response`() = runTest {
+    fun clearingTheKeyRestoresTheAccount() = runTest {
         harness.connected()
-        harness.reply(body = """[{"ids":{"imdb":"tt1234567"},"ratings":[{"source":"imdb","value":8.1}]}]""")
+        client.ask("movie", requireNotNull(client.credential("override")))
+
+        harness.reply(body = RATINGS)
+        client.ask("movie", requireNotNull(client.credential(" ")))
+
+        assertEquals(1, keyRequests.size)
+        assertEquals("access-one", harness.engine.requests.single().accessToken)
+    }
+
+    @Test
+    fun rejectedAccountTokenRefreshesAndReplaysTheRatingsRequest() = runTest {
+        harness.connected()
+        harness.reply(401)
+        harness.reply(body = MdbListTestHarness.TOKEN_RESPONSE)
+        harness.reply(body = RATINGS)
+
+        assertEquals(RATINGS, client.ask("movie", requireNotNull(client.credential(""))))
+
+        assertEquals(listOf("/imdb/movie/", "/oauth/token/", "/imdb/movie/"), harness.engine.requests.map { it.path })
+        assertEquals("access-two", harness.engine.requests.last().accessToken)
+        assertEquals(BODY, harness.engine.requests.last().body)
+    }
+
+    @Test
+    fun failingOverrideDoesNotFallBackToOrDisconnectTheAccount() = runTest {
+        harness.connected()
+        val failingClient = MdbListRatingsClient(harness.api, harness.store,
+            post = { _, _ -> throw IOException("Rejected key") })
+
+        expectMdbListFailure<IOException> {
+            failingClient.ask("movie", requireNotNull(client.credential("override")))
+        }
+
+        assertTrue(harness.engine.requests.isEmpty())
+        assertTrue(harness.store.state.value.isAuthenticated)
+    }
+
+    @Test
+    fun accountChangesDiscardStaleRequestsAndUseSeparateCacheIdentities() = runTest {
+        harness.connected()
+        val original = requireNotNull(client.credential(""))
+        harness.reply(body = RATINGS)
         harness.engine.intercept = { harness.store.selectProfile(2) }
 
-        expectMdbListFailure<CancellationException> {
-            client.getMediaBatch("imdb", "movie", ids, requireNotNull(client.credential("")))
-        }
+        expectMdbListFailure<CancellationException> { client.ask("movie", original) }
+        assertNull(client.credential(""))
+        harness.connected("profile-two")
+        assertNotEquals(original, client.credential(""))
+        expectMdbListFailure<CancellationException> { client.checkCredential(original) }
+    }
+
+    private companion object {
+        val IDS = listOf("tt1234567", "tt7654321")
+        const val BODY = """{"ids":["tt1234567","tt7654321"],"append_to_response":["keyword"]}"""
+        const val RATINGS = """[{"imdb_id":"tt1234567","ratings":[{"source":"imdb","value":8.1}]}]"""
     }
 }

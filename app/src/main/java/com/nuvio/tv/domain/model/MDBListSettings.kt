@@ -1,5 +1,7 @@
 package com.nuvio.tv.domain.model
 
+import com.nuvio.tv.data.mdblist.MdbListServer
+
 data class MDBListSettings(
     val enabled: Boolean = false,
     val apiKey: String = "",
@@ -12,7 +14,9 @@ data class MDBListSettings(
     val showMetacritic: Boolean = true,
     val showMal: Boolean = true,
     val showOnHero: Boolean = false,
-    val ratingOrder: List<String> = DEFAULT_RATING_ORDER
+    val ratingOrder: List<String> = DEFAULT_RATING_ORDER,
+    /** The profile's own scores server, kept on this device only. */
+    val server: MdbListServer? = null
 ) {
     fun hasEnabledProviders(): Boolean =
         showTrakt || showImdb || showTmdb || showLetterboxd ||

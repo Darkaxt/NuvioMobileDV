@@ -53,6 +53,8 @@ class ServerWatched internal constructor(
         }
     )
 
+    fun onPlayed(contentId: String) = catalog.onPlayed(contentId)
+
     fun apply(marks: List<ServerWatchMark>, played: Boolean, onFailed: suspend (List<ServerWatchMark>) -> Unit): Job? {
         val targets = marks.mapNotNull { mark -> mark.serverRef()?.let { it to mark } }.distinctBy { it.first }
         if (targets.isEmpty()) return null

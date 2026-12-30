@@ -1,164 +1,66 @@
 package com.nuvio.tv.data.repository
 
-import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.MDBListSettingsDataStore
-import com.nuvio.tv.data.mdblist.MdbListRatingsClient
-import com.nuvio.tv.data.mdblist.MdbListRatingsDiskCache
-import com.nuvio.tv.data.mdblist.MdbListRatingsLoader
-import com.nuvio.tv.domain.model.MDBListRatings
+import com.nuvio.tv.data.mdblist.MdbListMetadataService
+import com.nuvio.tv.data.mdblist.MdbListScoresRepository
+import com.nuvio.tv.data.mdblist.MdbListTitleScores
+import com.nuvio.tv.data.mdblist.mdbListRef
+import com.nuvio.tv.data.mdblist.toRatings
 import com.nuvio.tv.domain.model.MDBListRatingsResult
 import com.nuvio.tv.domain.model.MDBListSettings
 import com.nuvio.tv.domain.model.Meta
-import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.flowOn
 
-private data class MediaRef(val provider: String, val id: String, val mediaType: String)
-
+/** The ratings of single titles, for hero, title page and the like, from the store that the posters use too. */
 @Singleton
-class MDBListRepository internal constructor(
-    private val api: MdbListRatingsClient,
-    private val settingsDataStore: MDBListSettingsDataStore,
-    private val tmdbService: TmdbService,
-    private val ratingsLoader: MdbListRatingsLoader
+class MDBListRepository @Inject internal constructor(
+    private val scores: MdbListScoresRepository,
+    private val settingsDataStore: MDBListSettingsDataStore
 ) {
-    @Inject constructor(
-        api: MdbListRatingsClient,
-        settingsDataStore: MDBListSettingsDataStore,
-        tmdbService: TmdbService,
-        @dagger.hilt.android.qualifiers.ApplicationContext context: android.content.Context
-    ) : this(api, settingsDataStore, tmdbService, MdbListRatingsLoader(api, MdbListRatingsDiskCache(context)))
-
-    fun isAvailable(settings: MDBListSettings): Boolean = settings.enabled && api.credential(settings.apiKey) != null
+    fun isAvailable(settings: MDBListSettings): Boolean = scores.isActive(settings)
 
     suspend fun getImdbRatingForItem(itemId: String, itemType: String): Double? {
-        val settings = settingsDataStore.settings.first()
-        if (!settings.enabled) return null
-        val credential = api.credential(settings.apiKey) ?: return null
-
-        val mediaType = normalizeMediaType(itemType)
-        val ref = resolveMediaRef(
-            meta = Meta(
-                id = itemId,
-                type = when (normalizeMediaType(itemType)) {
-                    "show" -> com.nuvio.tv.domain.model.ContentType.SERIES
-                    else -> com.nuvio.tv.domain.model.ContentType.MOVIE
-                },
-                name = itemId,
-                poster = null,
-                posterShape = com.nuvio.tv.domain.model.PosterShape.POSTER,
-                background = null,
-                logo = null,
-                description = null,
-                releaseInfo = null,
-                imdbRating = null,
-                genres = emptyList(),
-                runtime = null,
-                director = emptyList(),
-                cast = emptyList(),
-                videos = emptyList(),
-                country = null,
-                awards = null,
-                language = null,
-                links = emptyList()
-            ),
-            fallbackItemId = itemId,
-            fallbackItemType = itemType,
-            mediaType = mediaType
-        ) ?: return null
-
-        return ratingsLoader.getRatings(ref.provider, ref.mediaType, ref.id, credential)?.imdb
+        if (!isAvailable(settingsDataStore.settings.first())) return null
+        val title = mdbListRef(itemId, itemType, scores.serverTitles.known.value.of(itemId)) ?: return null
+        return scores.answer(title, opened = false)?.toRatings(listOf(MdbListMetadataService.PROVIDER_IMDB))?.imdb
     }
 
+    /** [opened] only for the title's own page: its scores should be new. */
     suspend fun getRatingsForMeta(
         meta: Meta,
         fallbackItemId: String,
-        fallbackItemType: String
+        fallbackItemType: String,
+        opened: Boolean = false
     ): MDBListRatingsResult? {
         val settings = settingsDataStore.settings.first()
-        if (!settings.enabled) return null
-
-        val credential = api.credential(settings.apiKey) ?: return null
-
-        if (!settings.hasEnabledProviders()) return null
-
-        val mediaType = normalizeMediaType(meta.apiType.ifBlank { fallbackItemType })
-        val ref = resolveMediaRef(meta, fallbackItemId, fallbackItemType, mediaType) ?: return null
-
-        val ratings = ratingsLoader.getRatings(ref.provider, ref.mediaType, ref.id, credential)?.let { allRatings ->
-            MDBListRatings(
-                trakt = allRatings.trakt.takeIf { settings.showTrakt },
-                imdb = allRatings.imdb.takeIf { settings.showImdb },
-                tmdb = allRatings.tmdb.takeIf { settings.showTmdb },
-                letterboxd = allRatings.letterboxd.takeIf { settings.showLetterboxd },
-                tomatoes = allRatings.tomatoes.takeIf { settings.showTomatoes },
-                audience = allRatings.audience.takeIf { settings.showAudience },
-                metacritic = allRatings.metacritic.takeIf { settings.showMetacritic },
-                mal = allRatings.mal.takeIf { settings.showMal },
-                tomatoesCertified = settings.showTomatoes && allRatings.tomatoesCertified,
-                audienceCertified = settings.showAudience && allRatings.audienceCertified
-            )
-        }?.takeUnless { it.isEmpty() } ?: return null
-
-        return MDBListRatingsResult(ratings, hasImdbRating = ratings.imdb != null)
+        val title = titleRef(settings, meta, fallbackItemId, fallbackItemType) ?: return null
+        return scores.answer(title, opened)?.toResult(settings)
     }
 
-    private fun MDBListSettings.hasEnabledProviders(): Boolean =
-        showTrakt || showImdb || showTmdb || showLetterboxd || showTomatoes || showAudience || showMetacritic || showMal
+    /** The ratings of an open page, also those that come later. */
+    suspend fun liveRatingsForMeta(meta: Meta, fallbackItemId: String, fallbackItemType: String): Flow<MDBListRatingsResult?> {
+        val title = titleRef(settingsDataStore.settings.first(), meta, fallbackItemId, fallbackItemType) ?: return flowOf(null)
+        return combine(scores.live(title), settingsDataStore.settings) { found, settings -> found?.toResult(settings) }
+            .distinctUntilChanged()
+            .flowOn(Dispatchers.Default)
+    }
 
-    private suspend fun resolveMediaRef(
-        meta: Meta,
-        fallbackItemId: String,
-        fallbackItemType: String,
-        mediaType: String
-    ): MediaRef? {
-        // 1. Try IMDB ID first (most reliable).
-        extractImdbId(meta.id)?.let { return MediaRef("imdb", it, mediaType) }
-        extractImdbId(fallbackItemId)?.let { return MediaRef("imdb", it, mediaType) }
-        extractImdbId(meta.imdbId)?.let { return MediaRef("imdb", it, mediaType) }
-
-        // 2. Try TMDB ID directly — no need to convert to IMDB.
-        val tmdbId = extractPrefixedId(meta.id, "tmdb")
-            ?: extractPrefixedId(fallbackItemId, "tmdb")
-
-        if (tmdbId != null) {
-            return MediaRef("tmdb", tmdbId, mediaType)
+    private fun titleRef(settings: MDBListSettings, meta: Meta, fallbackItemId: String, fallbackItemType: String) =
+        if (isAvailable(settings) && settings.hasEnabledProviders()) {
+            MdbListMetadataService.titleRef(meta, fallbackItemId, fallbackItemType, scores.serverTitles.known.value)
+        } else {
+            null
         }
 
-        // 3. Try MAL ID — use media_type "any" since MDBList doesn't distinguish
-        //    movie/show for MAL anime entries.
-        val malId = extractPrefixedId(meta.id, "mal")
-            ?: extractPrefixedId(fallbackItemId, "mal")
-        if (malId != null) return MediaRef("mal", malId, "any")
-
-        // 4. Try TVDB ID.
-        val tvdbId = extractPrefixedId(meta.id, "tvdb")
-            ?: extractPrefixedId(fallbackItemId, "tvdb")
-        if (tvdbId != null) return MediaRef("tvdb", tvdbId, mediaType)
-
-        return null
-    }
-
-    private fun extractImdbId(rawId: String?): String? {
-        if (rawId.isNullOrBlank()) return null
-        val regex = Regex("tt\\d+")
-        return regex.find(rawId)?.value
-    }
-
-    private fun extractPrefixedId(rawId: String?, prefix: String): String? {
-        if (rawId.isNullOrBlank()) return null
-        val trimmed = rawId.trim()
-        if (trimmed.startsWith("$prefix:", ignoreCase = true)) {
-            return trimmed.substringAfter(':').substringBefore(':').takeIf { it.isNotBlank() }
-        }
-        return null
-    }
-
-    private fun normalizeMediaType(rawType: String): String {
-        return when (rawType.lowercase()) {
-            "movie", "film" -> "movie"
-            "series", "tv", "show", "tvshow" -> "show"
-            else -> "movie"
-        }
-    }
+    private fun MdbListTitleScores.toResult(settings: MDBListSettings): MDBListRatingsResult? =
+        toRatings(settings.enabledRatingOrder()).takeUnless { it.isEmpty() }
+            ?.let { MDBListRatingsResult(it, hasImdbRating = it.imdb != null) }
 }

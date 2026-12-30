@@ -1,21 +1,16 @@
-package com.nuvio.tv.data.remote.dto.mdblist
+package com.nuvio.tv.data.mdblist
 
 import com.nuvio.tv.domain.model.MDBListRatings
+import com.nuvio.tv.domain.model.MDBListSettings
 import com.nuvio.tv.domain.model.RottenTomatoesStatus
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class MDBListMediaResponseDtoTest {
-    private val adapter = Moshi.Builder()
-        .add(KotlinJsonAdapterFactory())
-        .build()
-        .adapter(MDBListMediaResponseDto::class.java)
-
+/** From an answer of MDBList to the ratings that hero and title page show. */
+class MdbListRatingsMappingTest {
     @Test
     fun `standard icons switch at sixty percent without granting certification`() {
         for (score in listOf(0.0, 59.0, 59.9)) {
@@ -159,18 +154,6 @@ class MDBListMediaResponseDtoTest {
         assertEquals(4.2, parse("""{"ratings":[{"source":"letterboxd","value":4.2}]}""").letterboxd)
     }
 
-    @Test
-    fun `current and legacy imdb ids can identify batch results`() {
-        for (payload in listOf(
-            """{"ids":{"imdb":"tt1","tmdb":1,"mal":null}}""",
-            """{"imdb_id":"tt1"}""",
-            """{"imdbid":"tt1"}"""
-        )) {
-            assertEquals("tt1", requireNotNull(adapter.fromJson(payload)).resolvedImdbId())
-        }
-        assertNull(requireNotNull(adapter.fromJson("""{"id":1}""")).resolvedImdbId())
-    }
-
     private fun parse(payload: String): MDBListRatings =
-        requireNotNull(adapter.fromJson(payload)).toRatings()
+        mdbListTitleScores(parseMdbListRatings(payload), null, 0).toRatings(MDBListSettings.DEFAULT_RATING_ORDER)
 }

@@ -1058,10 +1058,9 @@ class MetaDetailsViewModel @Inject constructor(
 
         // Ratings don't depend on watch progress, so start them before the remote
         // progress wait below, which can take long or never finish if the sync keeps failing.
-        if (!isServerItem) {
-            loadEpisodeRatingsAsync(enriched)
-            viewModelScope.launch { loadMDBListRatings(enriched) }
-        }
+        if (!isServerItem) loadEpisodeRatingsAsync(enriched)
+        mdbListRatingsJob?.cancel()
+        mdbListRatingsJob = viewModelScope.launch { loadMDBListRatings(enriched) }
 
         // Wait for remote progress provider (Simkl/Trakt) to finish initial load.
         watchProgressRepository.observeRemoteProgressLoaded().first { it }
@@ -1464,6 +1463,8 @@ class MetaDetailsViewModel @Inject constructor(
         }
     }
 
+    private var mdbListRatingsJob: Job? = null
+
     private suspend fun loadMDBListRatings(meta: Meta) {
         val settings = mdbListSettingsDataStore.settings.first()
         val isMdbListActive = mdbListRepository.isAvailable(settings)
@@ -1471,7 +1472,8 @@ class MetaDetailsViewModel @Inject constructor(
             mdbListRepository.getRatingsForMeta(
                 meta = meta,
                 fallbackItemId = itemId,
-                fallbackItemType = itemType
+                fallbackItemType = itemType,
+                opened = true
             )
         }.getOrNull()
 
@@ -1481,6 +1483,10 @@ class MetaDetailsViewModel @Inject constructor(
                 mdbListRatingOrder = settings.enabledRatingOrder(),
                 isMdbListRatingsActive = isMdbListActive
             )
+        }
+        // An answer that took longer than the page waits still shows.
+        mdbListRepository.liveRatingsForMeta(meta, itemId, itemType).collect { live ->
+            if (live != null) _uiState.update { it.copy(mdbListRatings = live.ratings) }
         }
     }
 

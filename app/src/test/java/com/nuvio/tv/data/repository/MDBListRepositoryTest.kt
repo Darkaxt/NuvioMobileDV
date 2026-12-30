@@ -1,281 +1,219 @@
 package com.nuvio.tv.data.repository
 
-import com.nuvio.tv.core.tmdb.TmdbService
-import com.nuvio.tv.data.local.MDBListSettingsDataStore
-import com.nuvio.tv.data.mdblist.MdbListRatingsClient
-import com.nuvio.tv.data.mdblist.MdbListRatingsLoader
-import com.nuvio.tv.data.mdblist.MdbListTestHarness
-import com.nuvio.tv.data.remote.api.MDBListApi
-import com.nuvio.tv.data.remote.dto.mdblist.MDBListMediaRatingDto
-import com.nuvio.tv.data.remote.dto.mdblist.MDBListMediaResponseDto
+import com.nuvio.tv.core.tracking.TrackingExternalIds
+import com.nuvio.tv.data.mdblist.MdbListScoresStorage
+import com.nuvio.tv.data.mdblist.MdbListServer
+import com.nuvio.tv.data.mdblist.MdbListTestApp
+import com.nuvio.tv.data.mdblist.MdbListTestScoresServer
+import com.nuvio.tv.data.mdblist.MdbListTestServer
+import com.nuvio.tv.data.mdblist.testMeta
+import com.nuvio.tv.data.mdblist.testPreview
 import com.nuvio.tv.domain.model.MDBListSettings
-import com.nuvio.tv.domain.model.Meta
 import com.nuvio.tv.domain.model.RottenTomatoesStatus
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
-import io.mockk.coEvery
-import io.mockk.coVerify
-import io.mockk.every
-import io.mockk.mockk
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.test.runTest
-import kotlinx.coroutines.test.TestScope
+import com.nuvio.tv.domain.model.filterKey
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
-import retrofit2.Response
-import java.io.IOException
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
+/** Hero, prefetch, title page and filter bar with the one store below them. */
+@OptIn(ExperimentalCoroutinesApi::class)
 class MDBListRepositoryTest {
-    private val api = mockk<MDBListApi>()
-    private val settings = MDBListSettings(
-        enabled = true,
-        apiKey = "test-key",
-        showTrakt = false,
-        showImdb = false,
-        showTmdb = false,
-        showLetterboxd = false,
-        showTomatoes = true,
-        showAudience = true,
-        showMetacritic = false,
-        showMal = false
-    )
-    private val media = MDBListMediaResponseDto(
-        ratings = listOf(
-            MDBListMediaRatingDto("imdb", 8.1),
-            MDBListMediaRatingDto("trakt", 81.0),
-            MDBListMediaRatingDto("tmdb", 78.0),
-            MDBListMediaRatingDto("letterboxd", 4.2, 84.0),
-            MDBListMediaRatingDto("metacritic", 75.0),
-            MDBListMediaRatingDto("myanimelist", 8.5),
-            MDBListMediaRatingDto("tomatoes", 72.0),
-            MDBListMediaRatingDto("popcorn", 85.0)
-        ),
-        keywords = listOf("certified-fresh", "certified-hot")
-    )
-    private val account = MdbListTestHarness()
-    private val preferences = MutableStateFlow(settings)
-    private val imdbSettings = settings.copy(showTomatoes = false, showAudience = false, showImdb = true)
+    private var now = 1_800_000_000_000L
+    private val mdbList = MdbListTestServer { now }.apply { body = { MEDIA } }
+    private val pair = requireNotNull(MdbListServer.of("https://scores.example", "server-key"))
+    private val keyOnly = MDBListSettings(enabled = true, apiKey = "key-one")
+
+    private fun TestScope.app(settings: MDBListSettings = keyOnly) = MdbListTestApp(backgroundScope, mdbList, { now }, settings)
+    private fun repository(app: MdbListTestApp) = MDBListRepository(app.scores, app.settingsDataStore)
+    private val film = testMeta("tt1234567", "movie")
+    private suspend fun MDBListRepository.ratings() = getRatingsForMeta(film, film.id, "movie")
 
     @Test
-    fun `ratings availability includes connected accounts and explicit keys`() = runTest {
-        val repository = repository()
-        assertFalse(repository.isAvailable(settings.copy(apiKey = "")))
-        assertTrue(repository.isAvailable(settings))
-        account.connected()
-        assertTrue(repository.isAvailable(settings.copy(apiKey = "")))
-        assertFalse(repository.isAvailable(settings.copy(enabled = false)))
+    fun `ratings are available with a key, an account or a server while the switch is on`() = runTest {
+        val app = app()
+        val repository = repository(app)
+        val none = keyOnly.copy(apiKey = "")
+        assertFalse(repository.isAvailable(none))
+        assertTrue(repository.isAvailable(keyOnly))
+        assertTrue(repository.isAvailable(none.copy(server = pair)))
+        assertFalse(repository.isAvailable(keyOnly.copy(enabled = false, server = pair)))
+        app.account.connected()
+        assertTrue(repository.isAvailable(none))
+        // The account of the profile before does not count while the next one is loaded.
+        app.profile.value = 2
+        assertFalse(repository.isAvailable(none))
     }
 
     @Test
-    fun `connected account supplies home and detail ratings without an api key`() = runTest {
-        account.connected()
-        account.reply(body = """{"ratings":[{"source":"imdb","value":8.1}]}""")
-        val repository = repository(imdbSettings.copy(apiKey = ""))
-
-        assertEquals(8.1, repository.getImdbRatingForItem("tt1234567", "movie"))
-        assertEquals(8.1, repository.getRatingsForMeta(meta(), "tt1234567", "movie")?.ratings?.imdb)
-
-        assertEquals(1, account.engine.requests.size)
-        assertEquals("/imdb/movie/tt1234567/", account.engine.requests.single().path)
-        assertEquals("access-one", account.engine.requests.single().accessToken)
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `api key overrides connected account and clearing it restores account ratings`() = runTest {
-        account.connected()
-        account.reply(body = """{"ratings":[{"source":"imdb","value":8.1}]}""")
-        coEvery { api.getMedia("imdb", "movie", "tt1234567", "separate-key", "keyword") } returns imdbResponse(7.2)
-        val repository = repository(imdbSettings.copy(apiKey = ""))
-
-        assertEquals(8.1, repository.getRatingsForMeta(meta(), "tt1234567", "movie")?.ratings?.imdb)
-        preferences.value = imdbSettings.copy(apiKey = " separate-key ")
-        assertEquals(7.2, repository.getRatingsForMeta(meta(), "tt1234567", "movie")?.ratings?.imdb)
-        preferences.value = imdbSettings.copy(apiKey = "")
-        assertEquals(8.1, repository.getRatingsForMeta(meta(), "tt1234567", "movie")?.ratings?.imdb)
-
-        assertEquals(1, account.engine.requests.size)
-        coVerify(exactly = 1) { api.getMedia("imdb", "movie", "tt1234567", "separate-key", "keyword") }
-    }
-
-    @Test
-    fun `disconnect and profile changes do not reuse another account cache`() = runTest {
-        account.connected()
-        account.reply(body = """{"ratings":[{"source":"imdb","value":8.1}]}""")
-        val repository = repository(imdbSettings.copy(apiKey = ""))
-        assertEquals(8.1, repository.getImdbRatingForItem("tt1234567", "movie"))
-
-        account.store.clearAuth()
-        assertNull(repository.getImdbRatingForItem("tt1234567", "movie"))
-        account.connected("reconnected")
-        account.reply(body = """{"ratings":[{"source":"imdb","value":7.2}]}""")
-        assertEquals(7.2, repository.getImdbRatingForItem("tt1234567", "movie"))
-
-        account.store.selectProfile(2)
-        assertNull(repository.getImdbRatingForItem("tt1234567", "movie"))
-        account.connected("profile-two")
-        account.reply(body = """{"ratings":[{"source":"imdb","value":6.3}]}""")
-        assertEquals(6.3, repository.getImdbRatingForItem("tt1234567", "movie"))
-        assertEquals(listOf("access-one", "reconnected", "profile-two"), account.engine.requests.map { it.accessToken })
-    }
-
-    @Test
-    fun `missing credentials and disabled ratings do not make requests`() = runTest {
-        val repository = repository(imdbSettings.copy(apiKey = ""))
-        assertNull(repository.getImdbRatingForItem("tt1234567", "movie"))
-        assertNull(repository.getRatingsForMeta(meta(), "tt1234567", "movie"))
-
-        account.connected()
-        preferences.value = imdbSettings.copy(enabled = false)
-        assertNull(repository.getImdbRatingForItem("tt1234567", "movie"))
-        assertNull(repository.getRatingsForMeta(meta(), "tt1234567", "movie"))
-        assertTrue(account.engine.requests.isEmpty())
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `both rotten tomatoes scores share one lookup and are cached`() = runTest {
-        coEvery { api.getMedia("imdb", "movie", "tt1234567", "test-key", "keyword") } returns Response.success(media)
-        val repository = repository(settings.copy(showImdb = true))
-
-        val first = repository.getRatingsForMeta(meta(), "tt1234567", "movie")
-        val cached = repository.getRatingsForMeta(meta(), "tt1234567", "movie")
-
-        assertNotNull(first)
-        assertEquals(first, cached)
-        assertTrue(first!!.hasImdbRating)
-        assertEquals(RottenTomatoesStatus.CERTIFIED_FRESH, first.ratings.tomatoesStatus)
-        assertEquals(RottenTomatoesStatus.VERIFIED_HOT, first.ratings.audienceStatus)
-        coVerify(exactly = 1) { api.getMedia(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `audience only uses one show lookup and respects disabled critics`() = runTest {
-        coEvery { api.getMedia("imdb", "show", "tt1234567", "test-key", "keyword") } returns Response.success(media)
-
-        val result = repository(settings.copy(showTomatoes = false))
-            .getRatingsForMeta(meta("series"), "tt1234567", "series")
-
-        assertNotNull(result)
-        assertNull(result!!.ratings.tomatoes)
-        assertNull(result.ratings.tomatoesStatus)
-        assertEquals(85.0, result.ratings.audience)
-        assertFalse(result.hasImdbRating)
-        coVerify(exactly = 1) { api.getMedia("imdb", "show", "tt1234567", "test-key", "keyword") }
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `imdb only selects its rating from one full media response`() = runTest {
-        coEvery { api.getMedia("imdb", "movie", "tt1234567", "test-key", "keyword") } returns Response.success(media)
-
-        val result = repository(imdbSettings).getRatingsForMeta(meta(), "tt1234567", "movie")
-
-        assertEquals(8.1, result?.ratings?.imdb)
-        assertNull(result?.ratings?.tomatoes)
-        assertNull(result?.ratings?.tmdb)
-        coVerify(exactly = 1) { api.getMedia(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `failed metadata can be retried without individual provider fallback requests`() = runTest {
-        coEvery { api.getMedia(any(), any(), any(), any(), any()) } throws IOException("Unavailable")
-        val repository = repository()
-
-        assertNull(repository.getRatingsForMeta(meta(), "tt1234567", "movie"))
-        coEvery { api.getMedia(any(), any(), any(), any(), any()) } returns Response.success(media)
-        val result = repository.getRatingsForMeta(meta(), "tt1234567", "movie")
-
-        assertEquals(RottenTomatoesStatus.CERTIFIED_FRESH, result?.ratings?.tomatoesStatus)
-        assertEquals(RottenTomatoesStatus.VERIFIED_HOT, result?.ratings?.audienceStatus)
-        coVerify(exactly = 2) { api.getMedia(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `missing providers stay absent without fallback requests`() = runTest {
-        coEvery { api.getMedia(any(), any(), any(), any(), any()) } returns Response.success(
-            media.copy(ratings = listOf(MDBListMediaRatingDto("popcorn", 85.0)))
+    fun `home and detail share one question and sites are chosen from its answer`() = runTest {
+        val app = app()
+        val repository = repository(app)
+        val home = async { repository.getImdbRatingForItem("tt1234567", "movie") }
+        val detail = async { repository.ratings() }
+        assertEquals(8.1, home.await())
+        val ratings = assertNotNull(detail.await()).ratings
+        assertEquals(
+            listOf(8.1, 81.0, 78.0, 4.2, 72.0, 85.0, 75.0, 8.5),
+            listOf(
+                ratings.imdb, ratings.trakt, ratings.tmdb, ratings.letterboxd,
+                ratings.tomatoes, ratings.audience, ratings.metacritic, ratings.mal
+            )
         )
+        assertEquals(RottenTomatoesStatus.CERTIFIED_FRESH, ratings.tomatoesStatus)
+        assertEquals(RottenTomatoesStatus.VERIFIED_HOT, ratings.audienceStatus)
 
-        val result = repository().getRatingsForMeta(meta(), "tt1234567", "movie")
-
-        assertNotNull(result)
-        assertNull(result!!.ratings.tomatoes)
-        assertFalse(result.ratings.tomatoesCertified)
-        assertEquals(RottenTomatoesStatus.VERIFIED_HOT, result.ratings.audienceStatus)
-        coVerify(exactly = 1) { api.getMedia(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `home ratings detail ratings and source toggles reuse one complete response`() = runTest {
-        coEvery { api.getMedia(any(), any(), any(), any(), any()) } returns Response.success(media)
-        val repository = repository(imdbSettings)
-
-        assertEquals(8.1, repository.getImdbRatingForItem("tt1234567", "movie"))
-        preferences.value = MDBListSettings(enabled = true, apiKey = "test-key")
-        val ratings = requireNotNull(repository.getRatingsForMeta(meta(), "tt1234567", "movie")).ratings
-        assertEquals(listOf(8.1, 81.0, 78.0, 4.2, 72.0, 85.0, 75.0, 8.5), listOf(
-            ratings.imdb, ratings.trakt, ratings.tmdb, ratings.letterboxd,
-            ratings.tomatoes, ratings.audience, ratings.metacritic, ratings.mal
-        ))
-        preferences.value = settings.copy(showTomatoes = false, showAudience = false, showMal = true)
-        val filtered = requireNotNull(repository.getRatingsForMeta(meta(), "tt1234567", "movie"))
-        assertEquals(8.5, filtered.ratings.mal)
-        assertNull(filtered.ratings.imdb)
+        app.settings.value = keyOnly.copy(showImdb = false, showAudience = false)
+        val filtered = assertNotNull(repository.ratings())
         assertFalse(filtered.hasImdbRating)
         assertNull(filtered.ratings.audienceStatus)
         assertFalse(filtered.ratings.audienceCertified)
+        // Continue watching shows the IMDb number whatever the title page shows.
         assertEquals(8.1, repository.getImdbRatingForItem("tt1234567", "movie"))
-        coVerify(exactly = 1) { api.getMedia(any(), any(), any(), any(), any()) }
+        assertEquals(1, mdbList.questions.size)
     }
 
     @Test
-    fun `concurrent home and detail lookups share one request`() = runTest {
-        coEvery { api.getMedia(any(), any(), any(), any(), any()) } returns Response.success(media)
-        val repository = repository(MDBListSettings(enabled = true, apiKey = "test-key"))
-        val home = async { repository.getImdbRatingForItem("tt1234567", "movie") }
-        val detail = async { repository.getRatingsForMeta(meta(), "tt1234567", "movie") }
-
-        assertEquals(8.1, home.await())
-        assertEquals(4.2, detail.await()?.ratings?.letterboxd)
-        coVerify(exactly = 1) { api.getMedia(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    @Test
-    fun `disabling every detail source avoids a ratings request`() = runTest {
-        val repository = repository(settings.copy(showTomatoes = false, showAudience = false))
-
-        assertNull(repository.getRatingsForMeta(meta(), "tt1234567", "movie"))
-        coVerify(exactly = 0) { api.getMedia(any(), any(), any(), any(), any()) }
-        coVerify(exactly = 0) { api.getMediaBatch(any(), any(), any(), any()) }
-    }
-
-    private fun TestScope.repository(initialSettings: MDBListSettings = settings): MDBListRepository {
-        val store = mockk<MDBListSettingsDataStore>()
-        preferences.value = initialSettings
-        every { store.settings } returns preferences
-        val client = MdbListRatingsClient(
-            api, account.api, account.store, Moshi.Builder().addLast(KotlinJsonAdapterFactory()).build()
+    fun `nothing is asked without a source or a site`() = runTest {
+        val app = app(keyOnly.copy(apiKey = ""))
+        val repository = repository(app)
+        suspend fun asked(settings: MDBListSettings): Int {
+            app.settings.value = settings
+            runCurrent()
+            assertNull(repository.ratings())
+            return mdbList.questions.size
+        }
+        assertEquals(0, asked(keyOnly.copy(apiKey = "")))
+        assertEquals(0, asked(keyOnly.copy(enabled = false)))
+        assertEquals(
+            0,
+            asked(
+                keyOnly.copy(
+                    showTrakt = false, showImdb = false, showTmdb = false, showLetterboxd = false,
+                    showTomatoes = false, showAudience = false, showMetacritic = false, showMal = false
+                )
+            )
         )
-        return MDBListRepository(client, store, mockk<TmdbService>(), MdbListRatingsLoader(client, scope = backgroundScope))
     }
 
-    private fun meta(mediaType: String = "movie"): Meta = mockk {
-        every { id } returns "tt1234567"
-        every { apiType } returns mediaType
+    @Test
+    fun `scores of one account are not shown for another profile or account`() = runTest {
+        val app = app(keyOnly.copy(apiKey = ""))
+        val repository = repository(app)
+        app.account.connected()
+        app.account.reply(body = """[{"ids":{"imdb":"tt1234567"},"ratings":[{"source":"imdb","value":8.1}]}]""")
+        assertEquals(8.1, repository.getImdbRatingForItem("tt1234567", "movie"))
+        app.account.store.selectProfile(2)
+        app.profile.value = 2
+        runCurrent()
+        assertNull(repository.getImdbRatingForItem("tt1234567", "movie"))
+        assertTrue(app.scores.state.value.scores.isEmpty())
+        app.account.connected("profile-two")
+        app.account.reply(body = """[{"ids":{"imdb":"tt1234567"},"ratings":[{"source":"imdb","value":6.3}]}]""")
+        assertEquals(6.3, repository.getImdbRatingForItem("tt1234567", "movie"))
+        assertEquals(listOf("access-one", "profile-two"), app.account.engine.requests.map { it.accessToken })
     }
 
-    private fun imdbResponse(value: Double) = Response.success(
-        MDBListMediaResponseDto(ratings = listOf(MDBListMediaRatingDto("imdb", value)))
-    )
+    @Test
+    fun `only the page of a title asks for new scores, first at the server`() = runTest {
+        val app = app(keyOnly.copy(server = pair))
+        app.server.entry = { MdbListTestScoresServer.ok(it, 60, age = 7_200) }
+        val repository = repository(app)
+        assertEquals(60.0, repository.ratings()?.ratings?.trakt)
+        repository.getImdbRatingForItem("tt1234567", "movie")
+        assertEquals(listOf(false), app.server.questions.map { it.opened })
+        repository.getRatingsForMeta(film, film.id, "movie", opened = true)
+        assertEquals(listOf(false, true), app.server.questions.map { it.opened })
+        assertTrue(mdbList.questions.isEmpty())
+    }
+
+    @Test
+    fun `an open page shows an answer that took longer than it waits`() = runTest {
+        val gate = CompletableDeferred<Unit>()
+        mdbList.beforeAnswer = { gate.await() }
+        val app = app()
+        val repository = repository(app)
+        assertNull(repository.getRatingsForMeta(film, film.id, "movie", opened = true))
+        val seen = mutableListOf<Double?>()
+        backgroundScope.launch { repository.liveRatingsForMeta(film, film.id, "movie").collect { seen += it?.ratings?.imdb } }
+        runCurrent()
+        gate.complete(Unit)
+        repeat(20) { runCurrent(); Thread.sleep(5) }
+        assertEquals(8.1, repository.liveRatingsForMeta(film, film.id, "movie").first { it != null }?.ratings?.imdb)
+    }
+
+    @Test
+    fun `titles of media servers and anime numbers are asked about by their number`() = runTest {
+        mdbList.body = null
+        val app = app()
+        val repository = repository(app)
+        app.serverTitles.see(mapOf("srv1:c1:7" to TrackingExternalIds(tmdb = 3)))
+        repository.getImdbRatingForItem("srv1:c1:7", "movie")
+        repository.getImdbRatingForItem("mal:9", "series")
+        repository.getImdbRatingForItem("tvdb:8", "series")
+        assertEquals(listOf("tmdb/movie" to "3", "mal/any" to "9", "tvdb/show" to "8"), mdbList.questions.map { it.kind to it.ids.single() })
+        assertEquals(3, app.scores.state.value.scores.values.count { it.scores["trakt"] == 80 })
+    }
+
+    @Test
+    fun `the filter bar gets what is there and fails only when nothing is`() = runTest {
+        mdbList.body = null
+        val app = app(keyOnly.copy(server = pair))
+        val facts = MdbListTitleFactsRepository(app.scores, app.settingsDataStore)
+        val items = (1..3).map { testPreview("tt$it", "movie") }
+        app.server.entry = {
+            if (it.endsWith("tt3")) MdbListTestScoresServer.without(it, "pending") else MdbListTestScoresServer.ok(it, 70)
+        }
+        assertEquals(setOf("tt1", "tt2").map { "movie:$it" }.toSet(), facts.load(items).keys)
+        assertEquals(70, facts.load(items.take(1)).getValue(items[0].filterKey).scores["trakt"])
+        assertEquals("PG", facts.load(items.take(1)).getValue(items[0].filterKey).certification)
+        val before = app.server.questions.size
+        val failure = async { runCatching { facts.load(items.drop(2)) } }
+        advanceTimeBy(60_000)
+        assertNotNull(failure.await().exceptionOrNull())
+        assertTrue(app.server.questions.size in before + 1..before + 4)
+        // The same titles as the posters: these ask nothing more.
+        val count = app.server.questions.size
+        app.scores.answer(com.nuvio.tv.data.mdblist.MdbListTitleRef("imdb", "movie", "tt1"), opened = false)
+        assertEquals(count, app.server.questions.size)
+        app.settings.value = keyOnly.copy(enabled = false)
+        runCurrent()
+        assertNull(facts.scoreSources.first())
+        assertFailsWith<Exception> { facts.load(items) }
+    }
+
+    @Test
+    fun `removing the account forgets scores, limits and server titles, on the device too`() = runTest {
+        val app = app()
+        repository(app).ratings()
+        app.serverTitles.keep("srv1:c1:7", TrackingExternalIds(tmdb = 3))
+        runCurrent()
+        assertEquals(
+            setOf(MdbListScoresStorage.TITLES, MdbListScoresStorage.QUOTA, MdbListScoresStorage.SERVER_TITLES), app.storage.files.keys
+        )
+        app.scores.wipe()
+        assertEquals(emptyMap(), app.storage.files)
+        assertTrue(app.scores.state.value.scores.isEmpty())
+        assertTrue(app.serverTitles.known.value.kept.isEmpty())
+    }
+
+    private companion object {
+        const val MEDIA = """[{"ids":{"imdb":"tt1234567"},"ratings":[
+            {"source":"imdb","value":8.1},{"source":"trakt","value":81},{"source":"tmdb","value":78},
+            {"source":"letterboxd","value":4.2,"score":84},{"source":"metacritic","value":75},
+            {"source":"myanimelist","value":8.5},{"source":"tomatoes","value":72},{"source":"popcorn","value":85}],
+            "keywords":["certified-fresh","certified-hot"]}]"""
+    }
 }

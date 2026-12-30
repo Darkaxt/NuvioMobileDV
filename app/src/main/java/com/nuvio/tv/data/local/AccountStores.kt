@@ -21,6 +21,7 @@ internal object AccountStores {
         "plugin_code" to "AccountLocalDataResetService",
         "datastore" to "ProfileDataStoreFactory.clearProfileScopedData",
         "mdblist_auth" to "MdbListAuthStore, a ProfileScopedCredentialStore",
+        "mdblist_cache" to "MdbListScoresRepository.wipe, by a ProfileScopedCredentialStore: scores, daily limits and numbers of server titles",
         "media_servers" to "ServerRepository, a ProfileScopedCredentialStore",
         "nuvio_simkl_auth" to "AndroidSimklAuthStorage, a ProfileScopedCredentialStore",
         "member_access" to "MemberAccessRepository, as soon as the state is signed out",
@@ -47,7 +48,6 @@ internal object AccountStores {
         "update_settings" to "the updates of the app",
         // Public data, the same for every account.
         "anime-list" to "a public list of anime numbers",
-        "mdblist_cache" to "public ratings by title",
         "member_catalogs" to "the public catalogues of avatars and backgrounds",
         "cs_extensions" to "public extension code; which ones an account uses is cleared",
         // Files.

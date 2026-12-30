@@ -2,6 +2,8 @@ package com.nuvio.tv.data.mediaserver
 
 import android.content.Context
 import com.nuvio.tv.core.tracking.TrackingExternalIds
+import com.nuvio.tv.data.mdblist.MdbListTestScoresStorage
+import com.nuvio.tv.data.mdblist.ServerTitleNumbers
 import com.nuvio.tv.domain.model.Addon
 import com.nuvio.tv.domain.model.AddonResource
 import com.nuvio.tv.domain.model.ContentType
@@ -11,6 +13,8 @@ import com.nuvio.tv.domain.model.supportsExtra
 import com.nuvio.tv.domain.repository.AddonRepository
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -29,12 +33,14 @@ class ServerCatalogTest {
         every { getInstalledAddons() } returns installedAddons
     }
 
+    private val titleNumbers = ServerTitleNumbers(MdbListTestScoresStorage(), CoroutineScope(Dispatchers.Unconfined))
+
     private fun catalog(
         provider: FakeServerProvider = FakeServerProvider(),
         libraries: List<ServerLibrary> = listOf(FakeServerProvider.MOVIE_LIBRARY, FakeServerProvider.SERIES_LIBRARY)
     ): Triple<ServerCatalog, ServerRepository, ServerConnection> {
         val (repository, connection) = fakeServerRepository(provider, libraries = libraries)
-        return Triple(ServerCatalog(context, repository, addonRepository), repository, connection)
+        return Triple(ServerCatalog(context, repository, addonRepository, titleNumbers), repository, connection)
     }
 
     private suspend fun ServerCatalog.page(connection: ServerConnection, catalogId: String, skip: Int, extra: Map<String, String> = emptyMap()) =
@@ -161,6 +167,26 @@ class ServerCatalogTest {
         assertEquals(listOf("tmdb:278", "tmdb:550", ServerItemRef(connection.id, "2").encode()), mapped.map { it.id })
         assertEquals("tt0111161", mapped.first().imdbId)
         assertEquals("Item 0", mapped.first().name)
+    }
+
+    @Test
+    fun listedTitlesNameTheirNumbersAndOpenedOrPlayedOnesKeepThem() = runTest {
+        val provider = FakeServerProvider().apply {
+            indexedIds["7"] = TrackingExternalIds(imdb = "tt77")
+            indexedIds[FakeServerProvider.SHOW_ID] = TrackingExternalIds(tmdb = 550)
+        }
+        val (catalog, _, connection) = catalog(provider)
+        fun id(item: String) = ServerItemRef(connection.id, item).encode()
+
+        catalog.page(connection, FakeServerProvider.MOVIE_LIBRARY.id, skip = 0)
+        assertEquals("tt77", titleNumbers.known.value.of(id("7"))?.imdb)
+        assertTrue(titleNumbers.known.value.kept.isEmpty())
+
+        catalog.details(ServerItemRef(connection.id, FakeServerProvider.SHOW_ID))
+        catalog.onPlayed(id("7"))
+        catalog.onPlayed("tt5")
+        assertEquals(setOf(id(FakeServerProvider.SHOW_ID), id("7")), titleNumbers.known.value.kept.keys)
+        assertEquals(550L, titleNumbers.known.value.kept.getValue(id(FakeServerProvider.SHOW_ID)).tmdb)
     }
 
     @Test

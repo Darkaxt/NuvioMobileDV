@@ -4,8 +4,10 @@ import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.data.mdblist.MdbListServer
 import com.nuvio.tv.domain.model.MDBListSettings
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -18,6 +20,9 @@ class MDBListSettingsDataStore @Inject constructor(
 ) {
     companion object {
         private const val FEATURE = "mdblist_settings"
+
+        /** Not one of the synchronised features: the address and key of the scores server stay on this device. */
+        internal const val SERVER_FEATURE = "mdblist_server"
     }
 
     private fun store(profileId: Int = profileManager.activeProfileId.value) =
@@ -36,8 +41,11 @@ class MDBListSettingsDataStore @Inject constructor(
     private val showOnHeroKey = booleanPreferencesKey("mdblist_show_on_hero")
     private val ratingOrderKey = stringPreferencesKey("mdblist_rating_order")
 
+    private val serverAddressKey = stringPreferencesKey("address")
+    private val serverKeyKey = stringPreferencesKey("key")
+
     val settings: Flow<MDBListSettings> = profileManager.activeProfileId.flatMapLatest { pid ->
-        factory.get(pid, FEATURE).data.map { prefs ->
+        combine(factory.get(pid, FEATURE).data, factory.get(pid, SERVER_FEATURE).data) { prefs, serverPrefs ->
             MDBListSettings(
                 enabled = prefs[enabledKey] ?: false,
                 apiKey = prefs[apiKeyKey] ?: "",
@@ -51,8 +59,25 @@ class MDBListSettingsDataStore @Inject constructor(
                 showMal = prefs[showMalKey] ?: true,
                 showOnHero = prefs[showOnHeroKey] ?: false,
                 ratingOrder = prefs[ratingOrderKey]?.split(",")?.filter { it.isNotBlank() }
-                    ?: MDBListSettings.DEFAULT_RATING_ORDER
+                    ?: MDBListSettings.DEFAULT_RATING_ORDER,
+                server = MdbListServer.of(serverPrefs[serverAddressKey].orEmpty(), serverPrefs[serverKeyKey].orEmpty())
             )
+        }
+    }
+
+    /** What is stored for the scores server; an address can be there without a key. */
+    val serverForm: Flow<MdbListServerForm> = profileManager.activeProfileId.flatMapLatest { pid ->
+        factory.get(pid, SERVER_FEATURE).data.map {
+            MdbListServerForm(it[serverAddressKey].orEmpty(), it[serverKeyKey].orEmpty(), pid)
+        }
+    }
+
+    /** Stores the pair in one step, for [profileId] only. There is no key without an address. */
+    suspend fun setServer(address: String, key: String, profileId: Int) {
+        val normalized = MdbListServer.normalizeAddress(address)
+        factory.get(profileId, SERVER_FEATURE).edit { prefs ->
+            if (normalized == null) prefs.remove(serverAddressKey) else prefs[serverAddressKey] = normalized
+            if (normalized == null || key.isBlank()) prefs.remove(serverKeyKey) else prefs[serverKeyKey] = key.trim()
         }
     }
 
@@ -103,4 +128,9 @@ class MDBListSettingsDataStore @Inject constructor(
     suspend fun setRatingOrder(order: List<String>) {
         store().edit { it[ratingOrderKey] = order.joinToString(",") }
     }
+}
+
+/** The stored address and key of the scores server of one profile. */
+data class MdbListServerForm(val address: String = "", val key: String = "", val profileId: Int = 0) {
+    override fun toString(): String = "MdbListServerForm()"
 }

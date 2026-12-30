@@ -31,7 +31,7 @@ internal fun HomeViewModel.onCatalogRowItemsChanged(rowKey: String) {
 
     viewModelScope.launch(Dispatchers.IO) {
         val row = readCatalogRow(rowKey) ?: return@launch
-        val newItems = row.items.filter { it.mdbListRatings == null && it.id !in mdbBatchNegativeIds }
+        val newItems = row.items.filter { it.mdbListRatings == null }
         if (newItems.isEmpty()) return@launch
         batchFetchRatingsForItems(newItems)
     }
@@ -62,7 +62,6 @@ private suspend fun HomeViewModel.batchFetchRatingsForRowAndNext(focusedRowKey: 
         val carouselRow = allRows.firstOrNull { it.key == rk } ?: continue
         for (carouselItem in carouselRow.items.list) {
             val meta = carouselItem.metaPreview ?: continue
-            if (meta.id in mdbBatchNegativeIds) continue
             val current = findCatalogItemById(meta.id)
             if (current?.mdbListRatings != null) continue
             itemsToFetch.add(current ?: meta)
@@ -88,8 +87,6 @@ private suspend fun HomeViewModel.batchFetchRatingsForItems(items: List<MetaPrev
                         )
                         if (result != null) {
                             updateCatalogItemMdbListRatings(item.id, result.ratings)
-                        } else {
-                            mdbBatchNegativeIds.add(item.id)
                         }
                     } catch (e: CancellationException) {
                         throw e

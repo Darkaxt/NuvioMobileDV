@@ -50,6 +50,7 @@ internal class CatalogFilterLoader(
     private val scope: CoroutineScope,
     /** The page after the given row, or null when it failed. */
     private val loadPage: suspend (CatalogRow) -> CatalogRow?,
+    /** The facts of at least one of the titles; those without any are asked about again. Throws when there are none. */
     private val loadFacts: suspend (List<MetaPreview>) -> Map<String, CatalogTitleFacts>,
 ) {
     private val _state = MutableStateFlow<CatalogFilterLoad?>(null)
@@ -134,8 +135,12 @@ internal class CatalogFilterLoader(
                         _state.value = state.copy(isLoading = false, failure = CatalogFilterFailure.SCORES)
                         return@launch
                     }
-                    // A title without an answer has no data; asking again would never end.
-                    facts = facts + result.pending.associate { it.filterKey to (loaded[it.filterKey] ?: CatalogTitleFacts()) }
+                    if (loaded.isEmpty()) {
+                        _state.value = state.copy(isLoading = false, failure = CatalogFilterFailure.SCORES)
+                        return@launch
+                    }
+                    // What was shown with a number keeps it until the page is opened anew.
+                    facts = loaded + facts
                     continue
                 }
                 val hasEnough = request.filter.sort == CatalogSort.DEFAULT && result.items.size >= wanted

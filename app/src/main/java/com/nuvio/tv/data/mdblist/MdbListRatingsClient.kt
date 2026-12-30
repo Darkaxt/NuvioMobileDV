@@ -1,13 +1,12 @@
 package com.nuvio.tv.data.mdblist
 
-import com.nuvio.tv.data.remote.api.MDBListApi
-import com.nuvio.tv.data.remote.dto.mdblist.MDBListMediaResponseDto
-import com.nuvio.tv.data.remote.dto.mdblist.MDBListMediaRequestDto
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.Types
-import javax.inject.Inject
-import javax.inject.Singleton
-import retrofit2.Response
+import java.net.URLEncoder
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.add
+import kotlinx.serialization.json.buildJsonArray
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 sealed interface MdbListRatingsCredential {
     data class ApiKey(val value: String) : MdbListRatingsCredential {
@@ -17,19 +16,12 @@ sealed interface MdbListRatingsCredential {
     data class Account(val scope: MdbListAuthScope) : MdbListRatingsCredential
 }
 
-@Singleton
-class MdbListRatingsClient @Inject constructor(
-    private val api: MDBListApi,
+class MdbListRatingsClient(
     private val accountApi: MdbListApiClient,
     private val authStore: MdbListAuthStore,
-    moshi: Moshi
+    /** Sends a question with a key of its own. */
+    private val post: suspend (String, String) -> MdbListHttpResponse
 ) {
-    private val mediaAdapter = moshi.adapter(MDBListMediaResponseDto::class.java)
-    private val batchAdapter = moshi.adapter<List<MDBListMediaResponseDto>>(
-        Types.newParameterizedType(List::class.java, MDBListMediaResponseDto::class.java)
-    )
-    private val requestAdapter = moshi.adapter(MDBListMediaRequestDto::class.java)
-
     fun credential(apiKey: String): MdbListRatingsCredential? {
         apiKey.trim().takeIf { it.isNotEmpty() }?.let { return MdbListRatingsCredential.ApiKey(it) }
         val state = authStore.state.value
@@ -40,43 +32,26 @@ class MdbListRatingsClient @Inject constructor(
         if (credential is MdbListRatingsCredential.Account) authStore.checkScope(credential.scope)
     }
 
-    suspend fun getMedia(
-        mediaProvider: String,
+    suspend fun postMediaBatch(
         mediaType: String,
-        mediaId: String,
-        credential: MdbListRatingsCredential
-    ): MDBListMediaResponseDto? = when (credential) {
-        is MdbListRatingsCredential.ApiKey -> api.getMedia(mediaProvider, mediaType, mediaId, credential.value).bodyOrThrow()
-        is MdbListRatingsCredential.Account -> mediaAdapter.fromJson(
-            accountApi.get(
-                "/$mediaProvider/$mediaType/$mediaId/",
-                query = mapOf("append_to_response" to "keyword"),
-                scope = credential.scope
-            ).body
-        )
-    }
-
-    suspend fun getMediaBatch(
-        mediaProvider: String,
-        mediaType: String,
-        mediaIds: List<String>,
-        credential: MdbListRatingsCredential
-    ): List<MDBListMediaResponseDto>? {
-        val body = MDBListMediaRequestDto(mediaIds)
+        ids: List<String>,
+        credential: MdbListRatingsCredential,
+        idProvider: String = "imdb"
+    ): MdbListHttpResponse {
+        val body = buildJsonObject {
+            put("ids", JsonArray(ids.map(::JsonPrimitive)))
+            put("append_to_response", buildJsonArray { add("keyword") })
+        }.toString()
         return when (credential) {
-            is MdbListRatingsCredential.ApiKey -> api.getMediaBatch(mediaProvider, mediaType, credential.value, body).bodyOrThrow()
-            is MdbListRatingsCredential.Account -> batchAdapter.fromJson(
-                accountApi.post(
-                    "/$mediaProvider/$mediaType/",
-                    body = requestAdapter.toJson(body),
-                    scope = credential.scope
-                ).body
+            is MdbListRatingsCredential.ApiKey -> post(
+                "https://api.mdblist.com/$idProvider/$mediaType/?apikey=${URLEncoder.encode(credential.value, "UTF-8")}",
+                body
+            )
+            is MdbListRatingsCredential.Account -> accountApi.post(
+                "/$idProvider/$mediaType/",
+                body = body,
+                scope = credential.scope
             )
         }
-    }
-
-    private fun <T> Response<T>.bodyOrThrow(): T? {
-        if (!isSuccessful) throw MdbListApiException(code())
-        return body()
     }
 }
