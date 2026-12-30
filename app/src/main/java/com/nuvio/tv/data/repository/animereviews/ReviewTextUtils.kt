@@ -7,8 +7,6 @@ internal const val REVIEWS_MAX_RESPONSE_BYTES = 4 * 1024 * 1024
 internal const val CUT_BODY_MARK = "\n...[truncated]"
 
 internal val REAL_HTML_TAG_REGEX = Regex("</?[a-zA-Z][^>]*>")
-private val NUMERIC_ENTITY_REGEX = Regex("&#(\\d+);")
-private val HEX_ENTITY_REGEX = Regex("(?i)&#x([0-9a-f]+);")
 
 private val NAMED_ENTITIES = mapOf(
     "&nbsp;" to " ",
@@ -74,17 +72,44 @@ private fun decodeHtmlEntitiesOnce(input: String): String {
             result = result.replace(entity, replacement)
         }
     }
-    result = NUMERIC_ENTITY_REGEX.replace(result) { match ->
-        match.groupValues[1].toIntOrNull()?.let(::codePointToUtf16) ?: match.value
-    }
-    result = HEX_ENTITY_REGEX.replace(result) { match ->
-        match.groupValues[1].toIntOrNull(16)?.let(::codePointToUtf16) ?: match.value
-    }
+    // Decimal before hexadecimal: "&#38;#x41;" becomes "A" in one round.
+    result = decodeNumericEntities(result, hex = false)
+    result = decodeNumericEntities(result, hex = true)
     if ("&amp;" in result) {
         result = result.replace("&amp;", "&")
     }
     return result
 }
+
+/** Not a regular expression: on Android each of its matches copies the whole text. */
+private fun decodeNumericEntities(input: String, hex: Boolean): String {
+    var start = input.indexOf("&#")
+    if (start < 0) return input
+    val radix = if (hex) 16 else 10
+    val result = StringBuilder(input.length)
+    var copied = 0
+    while (start >= 0) {
+        val digits = start + if (hex) 3 else 2
+        var end = digits
+        if (!hex || input.getOrNull(start + 2).let { it == 'x' || it == 'X' }) {
+            while (end < input.length && input[end].isAsciiDigit(hex)) end++
+        }
+        val text = if (end > digits && input.getOrNull(end) == ';') {
+            input.substring(digits, end).toIntOrNull(radix)?.let(::codePointToUtf16)
+        } else {
+            null
+        }
+        if (text != null) {
+            result.append(input, copied, start).append(text)
+            copied = end + 1
+        }
+        start = input.indexOf("&#", maxOf(copied, start + 2))
+    }
+    return if (copied == 0) input else result.append(input, copied, input.length).toString()
+}
+
+private fun Char.isAsciiDigit(hex: Boolean): Boolean =
+    this in '0'..'9' || hex && (this in 'a'..'f' || this in 'A'..'F')
 
 private fun codePointToUtf16(codePoint: Int): String? = when {
     codePoint in 0x20..0xFFFF && codePoint !in 0xD800..0xDFFF -> codePoint.toChar().toString()
