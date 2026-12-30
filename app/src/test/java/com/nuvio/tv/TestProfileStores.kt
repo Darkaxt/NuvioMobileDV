@@ -11,8 +11,8 @@ internal class TestProfileStores {
     private val stores = mutableMapOf<Pair<Int, String>, TestPreferencesStore>()
     val active = MutableStateFlow(1)
 
-    fun get(profileId: Int, feature: String) = stores.getOrPut(profileId to feature) { TestPreferencesStore() }
+    fun preferences(profileId: Int, feature: String) = stores.getOrPut(profileId to feature) { TestPreferencesStore() }
 
-    val factory = mockk<ProfileDataStoreFactory> { every { get(any(), any()) } answers { get(firstArg<Int>(), secondArg<String>()) } }
+    val factory = mockk<ProfileDataStoreFactory> { every { get(any(), any()) } answers { preferences(firstArg(), secondArg()) } }
     val profileManager = mockk<ProfileManager> { every { activeProfileId } returns active }
 }

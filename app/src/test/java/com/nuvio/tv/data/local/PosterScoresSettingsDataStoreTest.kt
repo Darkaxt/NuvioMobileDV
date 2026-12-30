@@ -27,8 +27,8 @@ class PosterScoresSettingsDataStoreTest {
 
     private val choiceKey = stringPreferencesKey("poster_scores")
     private val addressKey = stringPreferencesKey("custom_poster_url_pattern")
-    private val layout get() = profiles.get(profiles.active.value, "layout_settings")
-    private val copy get() = profiles.get(profiles.active.value, PosterScoresSettingsDataStore.FEATURE)
+    private val layout get() = profiles.preferences(profiles.active.value, "layout_settings")
+    private val copy get() = profiles.preferences(profiles.active.value, PosterScoresSettingsDataStore.FEATURE)
 
     private fun TestScope.start() {
         backgroundScope.launch { store.keepSettled() }

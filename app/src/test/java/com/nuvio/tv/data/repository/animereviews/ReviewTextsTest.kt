@@ -11,14 +11,14 @@ class ReviewTextsTest {
     fun reviewTextsNameAllSourcesInEveryLanguage() {
         val resDir = listOf(File("app/src/main/res"), File("src/main/res")).first { it.isDirectory }
         val files = resDir.walk()
-            .filter { it.name == "strings.xml" && it.parentFile.name.startsWith("values") }
+            .filter { it.name == "strings_reviews.xml" && it.parentFile.name.startsWith("values") }
             .toList()
         assertTrue("expected resource files", files.isNotEmpty())
 
         val multiSourceKeys = listOf(
-            "trakt_comments_subtitle",
-            "trakt_comments_dialog_subtitle",
-            "detail_comments_subtitle"
+            "reviews_setting_subtitle",
+            "reviews_setting_dialog_subtitle",
+            "reviews_subtitle"
         )
         val missingSources = files.flatMap { file ->
             val content = file.readText()
@@ -26,7 +26,7 @@ class ReviewTextsTest {
                 val text = Regex("<string name=\"$key\">([^<]*)</string>").find(content)?.groupValues?.get(1)
                     ?: return@mapNotNull null
                 if ("AniList" !in text || "MyAnimeList" !in text) {
-                    "${file.parentFile.name}/strings.xml $key=$text"
+                    "${file.parentFile.name}/strings_reviews.xml $key=$text"
                 } else {
                     null
                 }
@@ -35,10 +35,10 @@ class ReviewTextsTest {
         assertEquals(emptyList<String>(), missingSources)
 
         val noTraktAloneKeys = listOf(
-            "detail_comments_empty",
-            "detail_comments_error",
-            "trakt_comments_now_shown",
-            "trakt_comments_now_hidden"
+            "reviews_empty",
+            "reviews_error",
+            "reviews_now_shown",
+            "reviews_now_hidden"
         )
         val traktAlone = files.flatMap { file ->
             val content = file.readText()
@@ -46,7 +46,7 @@ class ReviewTextsTest {
                 val text = Regex("<string name=\"$key\">([^<]*)</string>").find(content)?.groupValues?.get(1)
                     ?: return@mapNotNull null
                 if ("Trakt" in text && ("AniList" !in text || "MyAnimeList" !in text)) {
-                    "${file.parentFile.name}/strings.xml $key=$text"
+                    "${file.parentFile.name}/strings_reviews.xml $key=$text"
                 } else {
                     null
                 }

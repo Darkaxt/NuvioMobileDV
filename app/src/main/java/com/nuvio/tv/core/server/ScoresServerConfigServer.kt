@@ -39,7 +39,8 @@ internal class ScoresServerConfigServer(
         // The content type keeps pages of other origins out: a browser asks this server first, which does not agree.
         session.method == Method.POST && session.uri == "/api/server" &&
             session.headers["content-type"]?.startsWith("application/json") == true -> save(session)
-        else -> newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not found")
+        // What a refused request still sends must not be read as the next one.
+        else -> newFixedLengthResponse(Response.Status.NOT_FOUND, MIME_PLAINTEXT, "Not found").apply { closeConnection(true) }
     }
 
     private fun save(session: IHTTPSession): Response {
