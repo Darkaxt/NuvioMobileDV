@@ -2,6 +2,19 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-29 reviews for anime, fresh rating posters, four-number versions, 1.1.0.54 (COMPLETE)
+
+Reviews from AniList and MyAnimeList beside Trakt's comments (#105, docs/ANIME_REVIEWS_SPEC.md in NuvioDesktopDV, whose six files
+in features/comments are kept identical here). Rating posters are fetched again after their service's time limit (#109).
+Versions are the upstream version plus one number (#110); the release title keeps the old form until no installed app is older
+than this one (steps in NUVIODV_MAINTENANCE.md). Upstream synced at 6789be2da.
+Version 1.1.0.54 / 12323. Complete host suite passed at 492cfd0ff (run 52567658617) and in the release run.
+Audited by Astra at 492cfd0ff: AUTHORIZE after three rounds (14 findings fixed, 1 declined).
+Release run 52585353316 (attempt 2; in attempt 1 Maven Central refused a test download, HTTP 429) published normal Latest
+v1.1.0.54 from 492cfd0ff: arm64 9351db9999555542543890a3a2359801e98335453c6f5e1a3585b65ae1f51fc9, armv7
+252caa4f09b01fcd2599bb8df73843c1a54c8716c93cd951835af11b95636e86; signer 1fb94424...57d571.
+The version selection of .53, applied to the live release list, offers it on Stable and Beta. No device test.
+
 ### 2026-12-28 larger media labels at the top left of the player, 1.1.0-nuviodv.53 (COMPLETE)
 
 5d9d93275, 97dc6c8f6, 7e4ed93d0, 9db5abd29: the labels share the top row with the buttons, at the stream cards' size, wrap,

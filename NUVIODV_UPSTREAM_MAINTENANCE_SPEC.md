@@ -4,18 +4,16 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
-### 2026-12-29 reviews for anime, fresh rating posters, four-number versions, 1.1.0.54 (COMPLETE)
+### 2026-12-30 own score labels, scores server, anime numbers, 1.1.0.55 (COMPLETE)
 
-Reviews from AniList and MyAnimeList beside Trakt's comments (#105, docs/ANIME_REVIEWS_SPEC.md in NuvioDesktopDV, whose six files
-in features/comments are kept identical here). Rating posters are fetched again after their service's time limit (#109).
-Versions are the upstream version plus one number (#110); the release title keeps the old form until no installed app is older
-than this one (steps in NUVIODV_MAINTENANCE.md). Upstream synced at 6789be2da.
-Version 1.1.0.54 / 12323. Complete host suite passed at 492cfd0ff (run 52567658617) and in the release run.
-Audited by Astra at 492cfd0ff: AUTHORIZE after three rounds (14 findings fixed, 1 declined).
-Release run 52585353316 (attempt 2; in attempt 1 Maven Central refused a test download, HTTP 429) published normal Latest
-v1.1.0.54 from 492cfd0ff: arm64 9351db9999555542543890a3a2359801e98335453c6f5e1a3585b65ae1f51fc9, armv7
-252caa4f09b01fcd2599bb8df73843c1a54c8716c93cd951835af11b95636e86; signer 1fb94424...57d571.
-The version selection of .53, applied to the live release list, offers it on Stable and Beta. No device test.
+Score labels drawn by the app from MDBList's scores, asked from the scores server first (#107, NUVIODV_POSTER_SCORES_SPEC.md);
+anime numbers from a public list kept on the device, numbers of media-server titles (#141, #142, NUVIODV_ANIME_REVIEWS_SPEC.md);
+a wider clean-up at sign-out. Sign-out findings are deferred on the owner's ruling to NuvioDesktopDV #207.
+Version 1.1.0.55 / 12324. Complete host suite passed at d40f544ea (run 52654760670) and in the release run.
+Audited by Fable at d40f544ea: AUTHORIZE in one round, deferred #159, #156.
+Release run 52657493200 published normal Latest v1.1.0.55 from bc85da2c1: arm64
+dfbd426f09a4081d3e0c7b0f70a162e589513d76117473c90d501ce560feac9e, armv7
+b97fc6039efcdd1875629b95e65b1757b0467aa2d9e728b1fd9b65f7e58a8e09; signer 1fb94424...57d571.
 
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
 
