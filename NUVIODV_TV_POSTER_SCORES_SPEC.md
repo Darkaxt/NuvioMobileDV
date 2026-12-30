@@ -8,7 +8,7 @@ server and its tables). This file has what the TV app adds. Status lives in the 
 | Place | Labels | Files, below `ui/` | Check |
 |---|---|---|---|
 | Home rows, classic; search rows; folder rows; library shelves of media servers | yes (L1) | `components/CatalogRowSection`, `ContentCard` | `PosterScoresOverlayTest` |
-| Home rows, modern | yes (L1) | `screens/home/ModernHomeRows`, `ModernPosterScores` | pictures; the same overlay |
+| Home rows, modern | yes (L1) | `screens/home/ModernHomeRows`, `ModernPosterScores` | only on a device; the same overlay as the other cards |
 | Home, grid layout; "See all"; folder as a grid; saved library; Discover; people; studios and networks | yes (L1) | `components/GridContentCard` | `PosterScoresOverlayTest` |
 | Full list with filters | yes, the sorted score first (L2) | `screens/catalog/CatalogBrowseScreen`, `CatalogListScores` | `PosterScoresTest`, `CatalogFilterLoaderTest` |
 | Continue watching, poster style and the strip of the wide style, in all three layouts | yes, above the progress bar (L1) | `components/ContinueWatchingSection` | `PosterScoresOverlayTest` |
@@ -39,6 +39,7 @@ A poster that has scores printed on it already, from an add-on or a saved entry,
 - The choice is synchronised with the layout settings. A copy on the device keeps it when settings from an older app arrive.
   Only a choice someone made is synchronised; what the first start settled stays on the device.
 - "Scores server" is in the MDBList settings: address and key together in one dialog, Check, and the page for the phone.
+  Up and Down leave a field of the dialog with every remote, also one that does not report a D-pad.
   They are kept per profile on this device: not synchronised, in no log, and in no backup (`allowBackup` is off).
 - The phone page is a plain http page of the TV in the home network, like the ones for the poster address and for add-ons, open as
   long as its QR code is shown. It says that a key is stored, never the key, and takes only requests from itself.
