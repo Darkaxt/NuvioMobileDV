@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.home
 
 import android.util.Log
 import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
 import com.nuvio.tv.core.tracking.mergeTrackingMembershipWithTabs
 import com.nuvio.tv.core.tracking.toggleTrackingMembershipSelection
@@ -99,7 +100,7 @@ fun HomeViewModel.togglePosterLibrary(item: MetaPreview, addonBaseUrl: String?) 
         state.copy(posterLibraryPending = state.posterLibraryPending + statusKey)
     }
 
-    viewModelScope.launch {
+    AccountWrites.launch(viewModelScope) {
         runCatching {
             libraryRepository.toggleDefault(item.toLibraryEntryInput(addonBaseUrl))
         }.onFailure { error ->
@@ -193,7 +194,7 @@ fun HomeViewModel.savePosterListPickerMembership() {
         desiredMembership = _uiState.value.posterListPickerMembership
     )
 
-    viewModelScope.launch {
+    AccountWrites.launch(viewModelScope) {
         _uiState.update { state ->
             state.copy(
                 posterListPickerPending = true,
@@ -237,7 +238,7 @@ fun HomeViewModel.confirmPosterListPickerRemoval() {
     val confirmations = _uiState.value.posterListPickerRemovalConfirmations
     if (confirmations.isEmpty()) return
 
-    viewModelScope.launch {
+    AccountWrites.launch(viewModelScope) {
         _uiState.update { it.copy(posterListPickerPending = true) }
         runCatching {
             libraryRepository.applyMembershipChanges(
@@ -325,7 +326,7 @@ fun HomeViewModel.togglePosterMovieWatched(item: MetaPreview) {
         state.copy(movieWatchedPending = state.movieWatchedPending + statusKey)
     }
 
-    viewModelScope.launch {
+    AccountWrites.launch(viewModelScope) {
         val currentlyWatched = _uiState.value.movieWatchedStatus[statusKey] == true
         runCatching {
             if (currentlyWatched) {
@@ -378,7 +379,7 @@ fun HomeViewModel.togglePosterSeriesWatched(item: MetaPreview) {
         )
     }
 
-    viewModelScope.launch {
+    AccountWrites.launch(viewModelScope) {
         runCatching {
             if (currentlyWatched) {
                 unmarkSeriesWatched(item)
@@ -427,7 +428,8 @@ private suspend fun HomeViewModel.markSeriesWatched(item: MetaPreview) {
     watchProgressRepository.markAsCompletedBatch(progressList)
     fullyWatchedSeriesIds.updateWithValidation(
         fullyWatchedSeriesIds.fullyWatchedSeriesIds.value + item.id,
-        setOf(item.id)
+        setOf(item.id),
+        account = AccountWrites.currentTicket()
     )
 }
 
@@ -445,7 +447,8 @@ private suspend fun HomeViewModel.unmarkSeriesWatched(item: MetaPreview) {
     )
     fullyWatchedSeriesIds.updateWithValidation(
         fullyWatchedSeriesIds.fullyWatchedSeriesIds.value - item.id,
-        setOf(item.id)
+        setOf(item.id),
+        account = AccountWrites.currentTicket()
     )
 }
 

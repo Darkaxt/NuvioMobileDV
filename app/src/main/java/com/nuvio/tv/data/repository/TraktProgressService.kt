@@ -3,6 +3,7 @@ package com.nuvio.tv.data.repository
 import android.os.SystemClock
 import android.util.Log
 import androidx.annotation.VisibleForTesting
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.BuildConfig
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.network.NetworkResult
@@ -304,7 +305,21 @@ class TraktProgressService @Inject constructor(
         return continueWatchingWindowDays == TraktSettingsDataStore.CONTINUE_WATCHING_DAYS_CAP_ALL
     }
 
+    /**
+     * The next account starts with profile 1 too, so no change of the profile would empty this. What is still being
+     * fetched holds the locks, so they are not waited for: its ticket has ended.
+     */
+    fun forgetAccount() {
+        resetState()
+        scope.launch { clearFetchState() }
+    }
+
     private suspend fun resetProfileScopedState() {
+        resetState()
+        clearFetchState()
+    }
+
+    private fun resetState() {
         remoteProgress.value = emptyList()
         optimisticProgress.value = emptyMap()
         metadataState.value = emptyMap()
@@ -338,7 +353,9 @@ class TraktProgressService @Inject constructor(
         consecutiveRefreshFailures = 0
         episodeProgressActivityVersion.set(0L)
         refreshGeneration.incrementAndGet()
+    }
 
+    private suspend fun clearFetchState() {
         cacheMutex.withLock {
             cachedMoviesPlayback = null
             cachedEpisodesPlayback = null
@@ -1076,6 +1093,7 @@ class TraktProgressService @Inject constructor(
         // state, we check the generation — stale results from a cancelled
         // but still-running refresh are silently discarded.
         val generation = refreshGeneration.get()
+        val account = AccountWrites.currentTicket()
 
         supervisorScope {
             val hiddenDeferred = async { runCatching { ensureHiddenProgressShows(force = force) } }
@@ -1128,8 +1146,10 @@ class TraktProgressService @Inject constructor(
             }
 
             val visibleSnapshot = suppressKnownWatchedPlayback(snapshot)
-            remoteProgress.value = visibleSnapshot
-            hasLoadedRemoteProgress.value = true
+            AccountWrites.writeNow(account) {
+                remoteProgress.value = visibleSnapshot
+                hasLoadedRemoteProgress.value = true
+            } ?: return@supervisorScope
             reconcileOptimistic(visibleSnapshot)
             hydrateMetadata(visibleSnapshot)
             activityRefreshPending = false
@@ -1242,20 +1262,20 @@ class TraktProgressService @Inject constructor(
 
         return try {
             trace("episode-progress fetch: show=$cacheKey force=$forceRefresh")
+            val account = AccountWrites.currentTicket()
             val result = fetchEpisodeProgressSnapshot(contentId = cacheKey)
             val fetchedAt = System.currentTimeMillis()
             val activityVersion = episodeProgressActivityVersion.get()
-            episodeProgressState.update { current ->
-                current + (
-                    cacheKey to EpisodeProgressCacheEntry(
-                        progress = result.progress,
-                        airedEpisodes = result.airedEpisodes,
-                        updatedAtMs = fetchedAt,
-                        activityVersion = activityVersion,
-                        hasCompletedSnapshot = result.hasCompletedSnapshot
-                    )
-                )
-            }
+            val entry = EpisodeProgressCacheEntry(
+                progress = result.progress,
+                airedEpisodes = result.airedEpisodes,
+                updatedAtMs = fetchedAt,
+                activityVersion = activityVersion,
+                hasCompletedSnapshot = result.hasCompletedSnapshot
+            )
+            AccountWrites.writeNow(account) {
+                episodeProgressState.update { current -> current + (cacheKey to entry) }
+            } ?: return emptyMap()
             trace(
                 "episode-progress cache refreshed: show=$cacheKey episodes=${result.progress.size} full=${result.hasCompletedSnapshot}"
             )
@@ -1300,10 +1320,13 @@ class TraktProgressService @Inject constructor(
             }
         }
         // Keep the previous set on failure; the next refresh retries.
+        val account = AccountWrites.currentTicket()
         val ids = fetchHiddenProgressShowIds() ?: return
         hiddenProgressShowsMutex.withLock {
-            hiddenProgressShowIds.value = ids
-            hiddenProgressShowsLoadedAtMs = System.currentTimeMillis()
+            AccountWrites.writeNow(account) {
+                hiddenProgressShowIds.value = ids
+                hiddenProgressShowsLoadedAtMs = System.currentTimeMillis()
+            } ?: return
         }
         trace("hidden-progress-shows refreshed: ${ids.size} shows")
     }
@@ -1356,6 +1379,7 @@ class TraktProgressService @Inject constructor(
             }
 
             watchedMoviesLastAttemptAtMs = now
+            val account = AccountWrites.currentTicket()
             val watchedMovieItems = fetchWatchedMoviePages() ?: run {
                 return@withLock watchedMoviesState.value
             }
@@ -1366,10 +1390,12 @@ class TraktProgressService @Inject constructor(
                 }
                 .toSet()
 
-            watchedMoviesState.value = watchedMovies
-            watchedMoviesUpdatedAtMs = System.currentTimeMillis()
-            hasLoadedWatchedMovies = true
-            watchedMoviesStale = false
+            AccountWrites.writeNow(account) {
+                watchedMoviesState.value = watchedMovies
+                watchedMoviesUpdatedAtMs = System.currentTimeMillis()
+                hasLoadedWatchedMovies = true
+                watchedMoviesStale = false
+            } ?: return@withLock emptySet()
             trace("watched-movies cache refreshed: size=${watchedMovies.size}")
             watchedMovies
         }
@@ -1391,6 +1417,7 @@ class TraktProgressService @Inject constructor(
             }
 
             watchedShowSeedsLastAttemptAtMs = now
+            val account = AccountWrites.currentTicket()
             val items = fetchWatchedShowPages() ?: run {
                 return@withLock watchedShowSeedsState.value
             }
@@ -1484,14 +1511,16 @@ class TraktProgressService @Inject constructor(
                     }
                 }
             }
-            watchedShowEpisodesMap = episodesMap
-            showIdToTraktPathId = idLookup
-            showIdSiblingsMap = siblingsMap
+            AccountWrites.writeNow(account) {
+                watchedShowEpisodesMap = episodesMap
+                showIdToTraktPathId = idLookup
+                showIdSiblingsMap = siblingsMap
 
-            watchedShowSeedsState.value = fixedWatchedShowSeeds
-            watchedShowSeedsUpdatedAtMs = System.currentTimeMillis()
-            hasLoadedWatchedShowSeeds = true
-            watchedShowSeedsStale = false
+                watchedShowSeedsState.value = fixedWatchedShowSeeds
+                watchedShowSeedsUpdatedAtMs = System.currentTimeMillis()
+                hasLoadedWatchedShowSeeds = true
+                watchedShowSeedsStale = false
+            } ?: return@withLock emptyList()
             trace("watched-shows cache refreshed: size=${fixedWatchedShowSeeds.size}")
             fixedWatchedShowSeeds
         }

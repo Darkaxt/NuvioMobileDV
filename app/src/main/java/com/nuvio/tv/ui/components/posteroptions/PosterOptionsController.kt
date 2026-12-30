@@ -1,6 +1,7 @@
 package com.nuvio.tv.ui.components.posteroptions
 
 import android.util.Log
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.core.tracking.TrackingMembershipRemovalConfirmation
@@ -202,7 +203,7 @@ class PosterOptionsController @Inject constructor(
         val scope = this.scope ?: return
 
         _state.update { it.copy(isLibraryPending = true) }
-        scope.launch {
+        AccountWrites.launch(scope) {
             val canonical = ensureCanonical() ?: return@launch
             runCatching {
                 libraryRepository.toggleDefault(
@@ -293,7 +294,7 @@ class PosterOptionsController @Inject constructor(
         val scope = this.scope ?: return
 
         _state.update { it.copy(listPickerPending = true, listPickerError = null) }
-        scope.launch {
+        AccountWrites.launch(scope) {
             runCatching {
                 libraryRepository.applyMembershipChanges(
                     item = input,
@@ -348,7 +349,7 @@ class PosterOptionsController @Inject constructor(
         val confirmations = _state.value.removalConfirmations
         val scope = this.scope ?: return
         _state.update { it.copy(listPickerPending = true) }
-        scope.launch {
+        AccountWrites.launch(scope) {
             runCatching {
                 libraryRepository.applyMembershipChanges(
                     item = input,
@@ -418,7 +419,7 @@ class PosterOptionsController @Inject constructor(
         watchProgressRepository.applyOptimisticWatchedMovie(optimisticIds, add = !currentlyWatched)
 
         _state.update { it.copy(isWatchedPending = true) }
-        scope.launch {
+        AccountWrites.launch(scope) {
             val canonical = ensureCanonical() ?: return@launch
             runCatching {
                 if (currentlyWatched) {
@@ -450,10 +451,11 @@ class PosterOptionsController @Inject constructor(
         // Optimistic UI update — badge changes immediately
         val currentIds = watchedSeriesStateHolder.fullyWatchedSeriesIds.value
         val optimisticIds = if (currentlyWatched) currentIds - item.id else currentIds + item.id
-        watchedSeriesStateHolder.update(optimisticIds)
+        val account = AccountWrites.ticket()
+        watchedSeriesStateHolder.update(optimisticIds, account)
 
         _state.update { it.copy(isWatchedPending = true) }
-        scope.launch {
+        AccountWrites.launch(scope, account) {
             val canonical = ensureCanonical() ?: return@launch
             runCatching {
                 if (currentlyWatched) {
@@ -464,7 +466,7 @@ class PosterOptionsController @Inject constructor(
             }.onFailure { error ->
                 Log.w(TAG, "Failed to toggle series watched for ${canonical.id}: ${error.message}")
                 // Revert optimistic update on failure
-                watchedSeriesStateHolder.update(currentIds)
+                watchedSeriesStateHolder.update(currentIds, account)
             }
             _state.update { it.copy(isWatchedPending = false) }
         }

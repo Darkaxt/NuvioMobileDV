@@ -3,6 +3,7 @@ package com.nuvio.tv.ui.screens.profile
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.ProfileSettingsSyncService
 import com.nuvio.tv.core.sync.ProfileSyncService
@@ -268,12 +269,12 @@ class ProfileSelectionViewModel @Inject constructor(
     }
 
     fun refreshProfilePinStates() {
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             var attempt = 0
             while (attempt < 4) {
                 val result = profileSyncService.pullProfileLockStates()
                 if (result.isSuccess) {
-                    profileLockStateDataStore.replaceAll(result.getOrNull().orEmpty())
+                    AccountWrites.write { profileLockStateDataStore.replaceAll(result.getOrNull().orEmpty()) }
                     return@launch
                 }
                 Log.e(
@@ -298,13 +299,14 @@ class ProfileSelectionViewModel @Inject constructor(
         onComplete: (SetProfilePinResult) -> Unit
     ) {
         if (_isPinOperationInProgress.value) return
+        val account = AccountWrites.ticket()
         viewModelScope.launch {
             _isPinOperationInProgress.value = true
             val result = profileSyncService.setProfilePin(profileId, pin, currentPin)
             // Server reporting CurrentPinRequired means a PIN exists remotely —
             // reconcile local cache so we never forget it again.
             if (result is SetProfilePinResult.Success || result is SetProfilePinResult.CurrentPinRequired) {
-                profileLockStateDataStore.setPinEnabled(profileId, true)
+                rememberPin(account, profileId, enabled = true)
             }
             _isPinOperationInProgress.value = false
             onComplete(result)
@@ -313,15 +315,23 @@ class ProfileSelectionViewModel @Inject constructor(
 
     fun clearProfilePin(profileId: Int, currentPin: String? = null, onComplete: (Boolean) -> Unit) {
         if (_isPinOperationInProgress.value) return
+        val account = AccountWrites.ticket()
         viewModelScope.launch {
             _isPinOperationInProgress.value = true
             val success = profileSyncService.clearProfilePin(profileId, currentPin).isSuccess
             if (success) {
-                profileLockStateDataStore.setPinEnabled(profileId, false)
+                rememberPin(account, profileId, enabled = false)
             }
             _isPinOperationInProgress.value = false
             onComplete(success)
         }
+    }
+
+    /** The next account has a profile of the same number. */
+    private suspend fun rememberPin(account: AccountWrites.Ticket, profileId: Int, enabled: Boolean) {
+        AccountWrites.launch(viewModelScope, account) {
+            AccountWrites.write { profileLockStateDataStore.setPinEnabled(profileId, enabled) }
+        }.join()
     }
 
     fun verifyProfilePin(profileId: Int, pin: String, onComplete: (Result<SupabaseProfilePinVerifyResult>) -> Unit) {

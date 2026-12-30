@@ -4,6 +4,7 @@ import android.util.Log
 import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.player.StreamAutoPlayPolicy
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.network.NetworkResult
@@ -172,6 +173,8 @@ class MetaDetailsViewModel @Inject constructor(
      *  updated to [Meta.id] once meta loads (typically an IMDB ID like "tt0396375").
      *  This ensures progress is read from the same key it was written under. */
     private val _effectiveContentId = MutableStateFlow(itemId)
+    /** What this screen shows as watched was read for this account. */
+    private val account = AccountWrites.ticket()
     private val _optimisticMarks = mutableSetOf<Pair<Int, Int>>()
     private val _optimisticUnmarks = mutableSetOf<Pair<Int, Int>>()
 
@@ -545,7 +548,7 @@ class MetaDetailsViewModel @Inject constructor(
         if (!hasCompletedEntries) return
         val profileId = profileManager.activeProfileId.value
 
-        viewModelScope.launch(Dispatchers.IO) {
+        AccountWrites.launch(viewModelScope, Dispatchers.IO) {
             if (!watchProgressRepository.activeProviderOwnsCompletedHistoryProjection()) return@launch
             if (profileManager.activeProfileId.value != profileId) return@launch
 
@@ -1849,7 +1852,7 @@ class MetaDetailsViewModel @Inject constructor(
         }
         val updated = if (allWatched) current + allIds else current - allIds
         if (updated != current) {
-            watchedSeriesStateHolder.updateWithValidation(updated, allIds)
+            watchedSeriesStateHolder.updateWithValidation(updated, allIds, account = account)
         }
     }
 
@@ -2188,7 +2191,7 @@ class MetaDetailsViewModel @Inject constructor(
             return
         }
         val meta = _uiState.value.meta ?: return
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             val input = meta.toLibraryEntryInput()
             val wasInWatchlist = _uiState.value.isInWatchlist
             val wasInLibrary = _uiState.value.isInLibrary
@@ -2271,7 +2274,7 @@ class MetaDetailsViewModel @Inject constructor(
         if (_uiState.value.pickerPending) return
         val meta = _uiState.value.meta ?: return
 
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             _uiState.update { it.copy(pickerPending = true, pickerError = null) }
             runCatching {
                 libraryRepository.applyMembershipChanges(
@@ -2327,7 +2330,7 @@ class MetaDetailsViewModel @Inject constructor(
             confirmDefaultLibraryRemoval(defaultToggle, confirmations)
             return
         }
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             _uiState.update { it.copy(pickerPending = true) }
             runCatching {
                 libraryRepository.applyMembershipChanges(
@@ -2363,7 +2366,7 @@ class MetaDetailsViewModel @Inject constructor(
         input: LibraryEntryInput,
         confirmations: List<TrackingMembershipRemovalConfirmation>
     ) {
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             _uiState.update { it.copy(defaultLibraryTogglePending = true) }
             runCatching {
                 libraryRepository.toggleDefault(
@@ -2437,7 +2440,7 @@ class MetaDetailsViewModel @Inject constructor(
         if (meta.apiType != "movie") return
         if (_uiState.value.isMovieWatchedPending) return
 
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             _uiState.update { it.copy(isMovieWatchedPending = true) }
             runCatching {
                 if (_uiState.value.isMovieWatched) {
@@ -2464,7 +2467,7 @@ class MetaDetailsViewModel @Inject constructor(
         val pendingKey = episodePendingKey(video)
         if (_uiState.value.episodeWatchedPendingKeys.contains(pendingKey)) return
 
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             _uiState.update {
                 it.copy(episodeWatchedPendingKeys = it.episodeWatchedPendingKeys + pendingKey)
             }
@@ -2518,7 +2521,7 @@ class MetaDetailsViewModel @Inject constructor(
     private fun markSeasonWatched(season: Int) {
         val meta = _uiState.value.meta ?: return
         suppressSeasonAutoSwitch = true
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             val episodes = if (meta.apiType.equals("other", ignoreCase = true)) {
                 _uiState.value.episodesForSeason.filter { it.season == season && it.episode != null }
             } else {
@@ -2563,7 +2566,7 @@ class MetaDetailsViewModel @Inject constructor(
     private fun markSeasonUnwatched(season: Int) {
         val meta = _uiState.value.meta ?: return
         suppressSeasonAutoSwitch = true
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             val episodes = if (meta.apiType.equals("other", ignoreCase = true)) {
                 _uiState.value.episodesForSeason.filter { it.season == season && it.episode != null }
             } else {
@@ -2613,7 +2616,7 @@ class MetaDetailsViewModel @Inject constructor(
         val targetSeason = video.season ?: return
         val targetEpisode = video.episode ?: return
 
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             val previous = if (meta.apiType.equals("other", ignoreCase = true)) {
                 _uiState.value.episodesForSeason.filter { v ->
                     v.season == targetSeason && v.episode != null && v.episode < targetEpisode
@@ -2662,7 +2665,7 @@ class MetaDetailsViewModel @Inject constructor(
     private fun markPreviousSeasonsWatched(targetSeason: Int) {
         val meta = _uiState.value.meta ?: return
         suppressSeasonAutoSwitch = true
-        viewModelScope.launch {
+        AccountWrites.launch(viewModelScope) {
             val episodes = if (meta.apiType.equals("other", ignoreCase = true)) {
                 _uiState.value.episodesForSeason.filter { it.season != null && it.season < targetSeason && it.season > 0 && it.episode != null }
             } else {

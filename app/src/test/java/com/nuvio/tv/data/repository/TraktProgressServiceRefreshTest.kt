@@ -2,6 +2,7 @@ package com.nuvio.tv.data.repository
 
 import android.content.Context
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.tmdb.TmdbService
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.TraktSettingsDataStore
@@ -17,6 +18,7 @@ import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import java.util.concurrent.atomic.AtomicInteger
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
@@ -28,6 +30,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
 
@@ -46,6 +49,9 @@ class TraktProgressServiceRefreshTest {
 
     @Volatile
     private var playbackHangs = false
+
+    @Volatile
+    private var playbackMayAnswer: CompletableDeferred<Unit>? = null
 
     @Test
     fun `watch action refetches only the changed watched list and the next poll skips it`() = runBlocking {
@@ -118,6 +124,25 @@ class TraktProgressServiceRefreshTest {
         assertEquals(2, playbackCalls.get())
     }
 
+    @Test
+    fun `an answer for the old account is not kept after its sign-out`() = runBlocking {
+        val service = loadedService()
+        val progress = service.javaClass.getDeclaredField("remoteProgress").apply { isAccessible = true }
+            .get(service) as MutableStateFlow<*>
+        assertTrue((progress.value as List<*>).isNotEmpty())
+
+        episodesWatchedAt = "2026-01-02T00:00:00.000Z"
+        val mayAnswer = CompletableDeferred<Unit>().also { playbackMayAnswer = it }
+        val refresh = async { runCatching { service.refreshRemoteSnapshot() } }
+        waitUntil { playbackCalls.get() >= 1 }
+        AccountWrites.cleanUp { service.forgetAccount() }
+        assertEquals(emptyList<Any>(), progress.value)
+        mayAnswer.complete(Unit)
+        withTimeout(TIMEOUT_MS) { refresh.await() }
+
+        assertEquals(emptyList<Any>(), progress.value)
+    }
+
     private suspend fun loadedService(): TraktProgressService {
         val service = createService()
         withTimeout(TIMEOUT_MS) {
@@ -155,6 +180,7 @@ class TraktProgressServiceRefreshTest {
         coEvery { traktApi.getPlayback(any(), any(), any(), any()) } coAnswers {
             playbackCalls.incrementAndGet()
             if (playbackHangs) awaitCancellation()
+            playbackMayAnswer?.await()
             if (secondArg<String>() == "movies") {
                 Response.success(
                     listOf(

@@ -58,33 +58,36 @@ class WatchedSeriesStateHolder @Inject constructor(
     private fun store(profileId: Int = profileManager.activeProfileId.value) = factory.get(profileId, FEATURE)
 
     suspend fun loadFromDisk(profileId: Int = profileManager.activeProfileId.value) {
-        val account = AccountWrites.ticket().account
+        val ticket = AccountWrites.ticket()
+        val account = ticket.account
         if (loadedForProfileId == profileId && loadedForAccount == account) return
         // Ids still in memory belong to the previously loaded profile.
         val switchingProfile = loadedForProfileId != null
         val prefs = store(profileId).data.first()
         val persisted = prefs[KEY] ?: emptySet()
         val resetVersion = prefs[VALIDATION_RESET_KEY] ?: 0
-        if (resetVersion < VALIDATION_RESET_VERSION) {
-            revalidateAfterMap = emptyMap()
+        val reset = resetVersion < VALIDATION_RESET_VERSION
+        if (reset) {
             store(profileId).edit { p ->
                 p.remove(REVALIDATE_KEY)
                 p[VALIDATION_RESET_KEY] = VALIDATION_RESET_VERSION
             }
-        } else {
-            revalidateAfterMap = parseTimestamps(prefs[REVALIDATE_KEY])
         }
-        if (switchingProfile || (_fullyWatchedSeriesIds.value.isEmpty() && persisted.isNotEmpty())) {
-            _fullyWatchedSeriesIds.value = persisted
+        AccountWrites.writeNow(ticket) {
+            revalidateAfterMap = if (reset) emptyMap() else parseTimestamps(prefs[REVALIDATE_KEY])
+            if (switchingProfile || (_fullyWatchedSeriesIds.value.isEmpty() && persisted.isNotEmpty())) {
+                _fullyWatchedSeriesIds.value = persisted
+            }
+            loadedForProfileId = profileId
+            loadedForAccount = account
         }
-        loadedForProfileId = profileId
-        loadedForAccount = account
     }
 
-    fun update(ids: Set<String>) {
-        _fullyWatchedSeriesIds.value = ids
+    /** [account] is the one the ids were found out for: with a wait in between, take the ticket before it. */
+    internal fun update(ids: Set<String>, account: AccountWrites.Ticket = AccountWrites.ticket()) {
+        AccountWrites.writeNow(account) { _fullyWatchedSeriesIds.value = ids } ?: return
         val profileId = profileManager.activeProfileId.value
-        AccountWrites.launch(scope) {
+        AccountWrites.launch(scope, account) {
             store(profileId).edit { prefs -> prefs[KEY] = ids }
         }
     }
@@ -95,17 +98,35 @@ class WatchedSeriesStateHolder @Inject constructor(
         revalidateAfterMap = emptyMap()
     }
 
+    /** Home outlives a sign-out, and the next account starts with profile 1 too: nothing else would empty this. */
+    fun forgetAccount() {
+        clearInMemory()
+        loadedForProfileId = null
+        loadedForAccount = null
+    }
+
     /**
      * Update badge IDs and mark the given series as freshly validated.
      * [revalidateAt] allows setting per-series deadlines (e.g. upcoming season premiere).
      * Series not in [revalidateAt] get the default 7-day TTL.
      */
     @Synchronized
-    fun updateWithValidation(
+    internal fun updateWithValidation(
         ids: Set<String>,
         validatedIds: Set<String>,
         revalidateAt: Map<String, Long> = emptyMap(),
-        profileId: Int = profileManager.activeProfileId.value
+        profileId: Int = profileManager.activeProfileId.value,
+        account: AccountWrites.Ticket = AccountWrites.ticket()
+    ) {
+        AccountWrites.writeNow(account) { validate(ids, validatedIds, revalidateAt, profileId, account) }
+    }
+
+    private fun validate(
+        ids: Set<String>,
+        validatedIds: Set<String>,
+        revalidateAt: Map<String, Long>,
+        profileId: Int,
+        account: AccountWrites.Ticket
     ) {
         val idsChanged = _fullyWatchedSeriesIds.value != ids
         _fullyWatchedSeriesIds.value = ids
@@ -132,7 +153,7 @@ class WatchedSeriesStateHolder @Inject constructor(
 
         revalidateAfterMap = updated
         if (idsChanged || deadlinesChanged) {
-            AccountWrites.launch(scope) {
+            AccountWrites.launch(scope, account) {
                 store(profileId).edit { prefs ->
                     prefs[KEY] = ids
                     prefs[REVALIDATE_KEY] = gson.toJson(updated)

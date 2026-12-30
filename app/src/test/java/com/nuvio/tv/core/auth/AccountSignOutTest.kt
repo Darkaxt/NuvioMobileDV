@@ -101,7 +101,10 @@ class AccountSignOutTest {
     )
     private val signOut = AccountLocalDataResetService(
         context, factory, mockk(relaxed = true), mockk(relaxed = true), emptySet(), mockk(relaxed = true),
-        AccountSessionCleaner(context, { tracker }, { addons }, positions, sessions, http, addonHttp)
+        AccountSessionCleaner(
+            context, { tracker }, { addons }, { mockk(relaxed = true) }, { mockk(relaxed = true) },
+            { mockk(relaxed = true) }, { mockk(relaxed = true) }, positions, sessions, http, addonHttp
+        )
     )
 
     @After

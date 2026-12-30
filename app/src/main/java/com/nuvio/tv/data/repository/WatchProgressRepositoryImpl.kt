@@ -715,6 +715,12 @@ class WatchProgressRepositoryImpl @Inject constructor(
         }
     }
 
+    /** The next account starts with profile 1 too. */
+    fun forgetAccount() {
+        optimisticWatchedMovieAdditions.value = emptyMap()
+        optimisticWatchedMovieRemovals.value = emptyMap()
+    }
+
     override fun revertOptimisticWatchedMovie(ids: Set<String>, add: Boolean) {
         // The active profile may have changed since the toggle, so revert it wherever it is.
         val target = if (add) optimisticWatchedMovieAdditions else optimisticWatchedMovieRemovals
