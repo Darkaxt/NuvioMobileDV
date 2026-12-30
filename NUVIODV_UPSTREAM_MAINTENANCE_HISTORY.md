@@ -2,6 +2,17 @@
 
 Completed entries moved out of NUVIODV_UPSTREAM_MAINTENANCE_SPEC.md (#38), newest first.
 
+### 2026-12-30 own score labels, scores server, anime numbers, 1.1.0.55 (COMPLETE)
+
+Score labels drawn by the app from MDBList's scores, asked from the scores server first (#107, NUVIODV_POSTER_SCORES_SPEC.md);
+anime numbers from a public list kept on the device, numbers of media-server titles (#141, #142, NUVIODV_ANIME_REVIEWS_SPEC.md);
+a wider clean-up at sign-out. Sign-out findings are deferred on the owner's ruling to NuvioDesktopDV #207.
+Version 1.1.0.55 / 12324. Complete host suite passed at d40f544ea (run 52654760670) and in the release run.
+Audited by Fable at d40f544ea: AUTHORIZE in one round, deferred #159, #156.
+Release run 52657493200 published normal Latest v1.1.0.55 from bc85da2c1: arm64
+dfbd426f09a4081d3e0c7b0f70a162e589513d76117473c90d501ce560feac9e, armv7
+b97fc6039efcdd1875629b95e65b1757b0467aa2d9e728b1fd9b65f7e58a8e09; signer 1fb94424...57d571.
+
 ### 2026-12-29 reviews for anime, fresh rating posters, four-number versions, 1.1.0.54 (COMPLETE)
 
 Reviews from AniList and MyAnimeList beside Trakt's comments (#105, docs/ANIME_REVIEWS_SPEC.md in NuvioDesktopDV, whose six files

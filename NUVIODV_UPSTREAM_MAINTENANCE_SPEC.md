@@ -4,16 +4,17 @@ Authorization: `already_authorized` by the user on 2026-09-12.
 
 ## Requirements
 
-### 2026-12-30 own score labels, scores server, anime numbers, 1.1.0.55 (COMPLETE)
+### 2026-12-30 anime reviews use far less memory, 1.1.0.56 (COMPLETE)
 
-Score labels drawn by the app from MDBList's scores, asked from the scores server first (#107, NUVIODV_POSTER_SCORES_SPEC.md);
-anime numbers from a public list kept on the device, numbers of media-server titles (#141, #142, NUVIODV_ANIME_REVIEWS_SPEC.md);
-a wider clean-up at sign-out. Sign-out findings are deferred on the owner's ruling to NuvioDesktopDV #207.
-Version 1.1.0.55 / 12324. Complete host suite passed at d40f544ea (run 52654760670) and in the release run.
-Audited by Fable at d40f544ea: AUTHORIZE in one round, deferred #159, #156.
-Release run 52657493200 published normal Latest v1.1.0.55 from bc85da2c1: arm64
-dfbd426f09a4081d3e0c7b0f70a162e589513d76117473c90d501ce560feac9e, armv7
-b97fc6039efcdd1875629b95e65b1757b0467aa2d9e728b1fd9b65f7e58a8e09; signer 1fb94424...57d571.
+Repair of 1.1.0.55 (#163): the guess of a review's language made a pattern matcher per word, each with a native copy of the review; the
+32-bit app grew by up to 940 MB on one title and crashed twice on an emulator. Now a plain scan. Headings inside quotes lose their # marks.
+Rule: no Regex.findAll or Regex.replace with a lambda over long texts in code that Android runs.
+The release workflow can build without publishing (`publish=false`), so that the APK is looked at before its release.
+Version 1.1.0.56 / 12325. Before the release: complete suite and APK (run 52719567528), then the 32-bit app on an emulator: Attack on Titan 267 to
+285 MB, no crash in both sequences, three times each. Audited by Astra at 6efd14494: AUTHORIZE in one round, deferred #164 to #172.
+Release run 52726240911 published normal Latest v1.1.0.56 from cd72381f6: arm64
+95fc7dec738ae2b4fe0045d280dcbebfa09a2b976e15fc13350336a4b249bdc3, armv7
+76241616ab5ca4f4a5080b48416b63b36a21ff04ecd49620d7d478d35de59148; signer 1fb94424...57d571.
 
 Older completed entries live in NUVIODV_UPSTREAM_MAINTENANCE_HISTORY.md (#38).
 
