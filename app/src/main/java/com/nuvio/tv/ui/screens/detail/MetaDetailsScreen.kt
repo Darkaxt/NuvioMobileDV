@@ -2913,6 +2913,7 @@ private fun MetaDetailsContent(
 
             if (shouldShowCommentsSection) {
                 item(key = "trakt_comments", contentType = "horizontal_row") {
+                    val commentEpisodes = remember(meta) { eligibleCommentEpisodes(meta) }
                     CommentsSection(
                         comments = comments,
                         commentsMode = commentsMode,
@@ -2920,9 +2921,9 @@ private fun MetaDetailsContent(
                         titleModeFocusRequester = commentsTitleModeFocusRequester,
                         episodeModeFocusRequester = commentsEpisodeModeFocusRequester,
                         selectedEpisode = commentsEpisodeTarget,
-                        allEpisodes = eligibleCommentEpisodes(meta),
+                        allEpisodes = commentEpisodes,
                         selectedSeason = selectedSeason,
-                        availableSeasons = eligibleCommentSeasons(meta),
+                        availableSeasons = remember(commentEpisodes) { eligibleCommentSeasons(commentEpisodes) },
                         isLoading = isCommentsLoading,
                         isLoadingMore = isCommentsLoadingMore,
                         canLoadMore = canLoadMoreComments,

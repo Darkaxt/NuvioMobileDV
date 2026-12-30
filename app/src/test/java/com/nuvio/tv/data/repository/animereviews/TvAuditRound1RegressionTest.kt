@@ -361,13 +361,13 @@ class TvAuditRound1RegressionTest {
 
         // Eligible episodes and seasons exclude season 1 (no selectable episode) and put regular season 2 before season 0.
         assertEquals(listOf("ep-s0", "ep-s2-1"), eligibleCommentEpisodes(meta).map { it.id })
-        assertEquals(listOf(2, 0), eligibleCommentSeasons(meta))
+        assertEquals(listOf(2, 0), eligibleCommentSeasons(eligibleCommentEpisodes(meta)))
 
         // Picker opens on numbered regular season 2 even when season 0 or unnumbered season 1 comes first.
         assertEquals(
             2,
             defaultCommentPickerSeason(
-                eligibleSeasons = eligibleCommentSeasons(meta),
+                eligibleSeasons = eligibleCommentSeasons(eligibleCommentEpisodes(meta)),
                 selectedEpisode = null,
                 preferredSeason = 1
             )

@@ -109,11 +109,13 @@ internal fun isRealEpisodeVideo(meta: Meta?, video: Video?): Boolean {
     }
 }
 
+/** The title's own videos need no [isRealEpisodeVideo]: that is for a card, which may be made up. */
 internal fun eligibleCommentEpisodes(meta: Meta?): List<Video> =
-    meta?.videos?.filter { isRealEpisodeVideo(meta, it) }.orEmpty()
+    meta?.videos?.filter { it.season != null && it.episode != null }.orEmpty()
 
-internal fun eligibleCommentSeasons(meta: Meta?): List<Int> {
-    val distinct = eligibleCommentEpisodes(meta).mapNotNull { it.season }.distinct()
+/** The seasons of [episodes], from [eligibleCommentEpisodes]; specials last. */
+internal fun eligibleCommentSeasons(episodes: List<Video>): List<Int> {
+    val distinct = episodes.mapNotNull { it.season }.distinct()
     return distinct.filter { it > 0 }.sorted() + distinct.filter { it == 0 }
 }
 
