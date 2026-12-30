@@ -170,7 +170,7 @@ private class DetailTapScroll {
 
 private const val RAPID_DOWN_TAP_MS = 280L
 
-private enum class PeopleSectionTab {
+internal enum class PeopleSectionTab {
     CAST,
     RATINGS,
     MORE_LIKE_THIS,
@@ -2037,21 +2037,44 @@ private fun MetaDetailsContent(
         activePeopleTab == PeopleSectionTab.RATINGS -> ratingsContentFocusRequester
         else -> null
     }
-    val commentsUpFocusRequester = when {
-        shouldSplitCollection && collection.isNotEmpty() -> collectionSectionFocusRequester
-        hasVisiblePeopleSection -> when (activePeopleTab) {
-            PeopleSectionTab.CAST -> castSectionFocusRequester
-            PeopleSectionTab.MORE_LIKE_THIS -> moreLikeSectionFocusRequester
-            PeopleSectionTab.TRAILER -> trailerSectionFocusRequester
-            PeopleSectionTab.COLLECTION -> collectionSectionFocusRequester
-            PeopleSectionTab.RATINGS -> ratingsGridFocusRequester
-        }
-        isSeries -> seasonDownFocusRequester ?: heroPlayFocusRequester
-        else -> heroPlayFocusRequester
-    }
     val canToggleEpisodeComments = isSeries && canShowEpisodeComments && hasRealEpisodesForComments(meta)
     val commentsSelectedModeFocusRequester =
         if (commentsMode == CommentsMode.EPISODE) commentsEpisodeModeFocusRequester else commentsTitleModeFocusRequester
+    val detailFocusTargetsState = DetailFocusTargetsState(
+        isSeries = isSeries,
+        hasSeasonDown = seasonDownFocusRequester != null,
+        shouldSplitCollection = shouldSplitCollection,
+        hasCollection = collection.isNotEmpty(),
+        hasVisiblePeopleSection = hasVisiblePeopleSection,
+        hasVisiblePeopleTabs = hasVisiblePeopleTabs,
+        activePeopleTab = activePeopleTab,
+        hasRatingsTabs = hasMountedRatingsTabs(isEpisodeRatingsLoading, episodeRatingsError, meta.videos),
+        hasRatingsGrid = hasMountedRatingsGrid(isEpisodeRatingsLoading, episodeRatingsError, meta.videos),
+        shouldShowCommentsSection = shouldShowCommentsSection,
+        isCommentsLoading = isCommentsLoading,
+        hasCommentsError = !commentsError.isNullOrBlank(),
+        hasComments = comments.isNotEmpty(),
+        canToggleEpisodeComments = canToggleEpisodeComments
+    )
+    fun requesterForTarget(target: DetailFocusTarget?): FocusRequester? = when (target) {
+        DetailFocusTarget.HERO_PLAY -> heroPlayFocusRequester
+        DetailFocusTarget.HERO_PLAY_BUTTON -> heroPlayButtonFocusRequester
+        DetailFocusTarget.SELECTED_SEASON -> selectedSeasonFocusRequester
+        DetailFocusTarget.SEASON_DOWN -> seasonDownFocusRequester
+        DetailFocusTarget.ACTIVE_PEOPLE_TAB -> activePeopleTabFocusRequester
+        DetailFocusTarget.CAST_SECTION -> castSectionFocusRequester
+        DetailFocusTarget.MORE_LIKE_SECTION -> moreLikeSectionFocusRequester
+        DetailFocusTarget.TRAILER_SECTION -> trailerSectionFocusRequester
+        DetailFocusTarget.COLLECTION_SECTION -> collectionSectionFocusRequester
+        DetailFocusTarget.RATINGS_CONTENT -> ratingsContentFocusRequester
+        DetailFocusTarget.RATINGS_GRID -> ratingsGridFocusRequester
+        DetailFocusTarget.COMMENTS_ROW_ENTRY -> commentsRowEntryFocusRequester
+        DetailFocusTarget.COMMENTS_MODE_CONTROLS -> commentsSelectedModeFocusRequester
+        DetailFocusTarget.NETWORK_SECTION -> networkSectionFocusRequester
+        DetailFocusTarget.PRODUCTION_SECTION -> productionSectionFocusRequester
+        null -> null
+    }
+    val commentsUpFocusRequester = requesterForTarget(resolveCommentsUpTarget(detailFocusTargetsState))
     val commentsBelowUpFocusRequester = when (
         resolveCommentsRowFocusTarget(
             shouldShowCommentsSection = shouldShowCommentsSection,
@@ -2142,10 +2165,12 @@ private fun MetaDetailsContent(
     }
     val episodeCommentsClick = remember(
         onCommentsEpisodeSelected,
-        shouldShowCommentsSection
+        shouldShowCommentsSection,
+        canToggleEpisodeComments,
+        meta
     ) {
         { video: Video ->
-            if (shouldShowCommentsSection) {
+            if (shouldShowCommentsSection && canToggleEpisodeComments && isRealEpisodeVideo(meta, video)) {
                 onCommentsEpisodeSelected(video)
                 commentsEntryFocusToken += 1
             }
@@ -2437,29 +2462,7 @@ private fun MetaDetailsContent(
                         }
                         fun requesterForKey(key: Any?): FocusRequester? {
                             val name = key as? String ?: return null
-                            return when {
-                                name == "hero" -> heroPlayButtonFocusRequester
-                                name == "season_tabs" -> selectedSeasonFocusRequester
-                                name.startsWith("episodes_") ->
-                                    seasonDownFocusRequester ?: selectedSeasonFocusRequester
-                                name == "cast_more_like_tabs" -> activePeopleTabFocusRequester
-                                name == "cast_or_more_like" -> when (activePeopleTab) {
-                                    PeopleSectionTab.CAST -> castSectionFocusRequester
-                                    PeopleSectionTab.MORE_LIKE_THIS -> moreLikeSectionFocusRequester
-                                    PeopleSectionTab.TRAILER -> trailerSectionFocusRequester
-                                    PeopleSectionTab.COLLECTION -> collectionSectionFocusRequester
-                                    PeopleSectionTab.RATINGS -> ratingsContentFocusRequester
-                                }
-                                name == "collection_section" -> collectionSectionFocusRequester
-                                name == "trakt_comments" -> when {
-                                    comments.isNotEmpty() -> commentsRowEntryFocusRequester
-                                    canToggleEpisodeComments -> commentsSelectedModeFocusRequester
-                                    else -> commentsRowEntryFocusRequester
-                                }
-                                name == "networks" -> networkSectionFocusRequester
-                                name == "production" -> productionSectionFocusRequester
-                                else -> null
-                            }
+                            return requesterForTarget(resolveFastLandingTarget(name, detailFocusTargetsState))
                         }
                         val primary = requesterForKey(target?.key)
                         val fallback = visibleItems.firstNotNullOfOrNull { item ->
@@ -2616,6 +2619,7 @@ private fun MetaDetailsContent(
                             selectedSeason = selectedSeason,
                             onOpenEpisodeComments = episodeCommentsClick,
                             showOpenEpisodeComments = shouldShowCommentsSection && canToggleEpisodeComments,
+                            canOpenEpisodeComments = { video -> isRealEpisodeVideo(meta, video) },
                             onMarkPreviousEpisodesWatched = onMarkPreviousEpisodesWatched,
                             upFocusRequester = if (showSeasonTabs) selectedSeasonFocusRequester else (heroPlayFocusRequester ?: heroPlayButtonFocusRequester),
                             downFocusRequester = episodesDownFocusRequester,
@@ -2916,9 +2920,9 @@ private fun MetaDetailsContent(
                         titleModeFocusRequester = commentsTitleModeFocusRequester,
                         episodeModeFocusRequester = commentsEpisodeModeFocusRequester,
                         selectedEpisode = commentsEpisodeTarget,
-                        allEpisodes = meta.videos.filter { it.season != null && it.episode != null },
+                        allEpisodes = eligibleCommentEpisodes(meta),
                         selectedSeason = selectedSeason,
-                        availableSeasons = seasons,
+                        availableSeasons = eligibleCommentSeasons(meta),
                         isLoading = isCommentsLoading,
                         isLoadingMore = isCommentsLoadingMore,
                         canLoadMore = canLoadMoreComments,
