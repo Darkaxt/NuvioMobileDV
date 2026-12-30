@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.catalog
 
+import com.nuvio.tv.data.mdblist.ListScore
 import com.nuvio.tv.domain.model.CATALOG_AUTO_LOAD_BUDGET
 import com.nuvio.tv.domain.model.CatalogFilter
 import com.nuvio.tv.domain.model.CatalogRow
@@ -106,6 +107,27 @@ class CatalogFilterLoaderTest {
         loader.start(request(filter))
         runCurrent()
         assertEquals(3, factRequests.size)
+    }
+
+    @Test
+    fun `each title keeps the number the list was filtered with`() = runTest {
+        val loader = loader(lastPage = 2)
+        loader.start(request(CatalogFilter(scoreSource = "trakt", minScore = 80)))
+        runCurrent()
+        val shown = loader.load.result.items
+        assertEquals(shown.map { it.filterKey }.toSet(), loader.load.listScores.keys)
+        assertEquals(setOf(ListScore("trakt", 90)), loader.load.listScores.values.toSet())
+
+        // The list's own numbers are only a site's when the list says so.
+        loader.start(request(CatalogFilter(minScore = 50)))
+        runCurrent()
+        assertEquals(setOf(ListScore(null, 80)), loader.load.listScores.values.toSet())
+        loader.start(request(CatalogFilter(minScore = 50)).copy(listOrigin = "tmdb"))
+        runCurrent()
+        assertEquals(setOf(ListScore("tmdb", 80)), loader.load.listScores.values.toSet())
+        loader.start(request(CatalogFilter()))
+        runCurrent()
+        assertTrue(loader.load.listScores.isEmpty())
     }
 
     @Test

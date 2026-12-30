@@ -98,7 +98,10 @@ folders, every layout) and from the See all cards on the home screen. Search res
 page for lists that are not loaded yet keep `CatalogSeeAllScreen`.
 
 - `CatalogFilterLoader` pages its own copy of the list, so filtering never grows the home rows. It
-  pauses after 500 titles without user action. MDBList is asked once per title and session, in batches.
+  pauses after 500 titles without user action.
+- Scores and age ratings come from `MdbListScoresStore`, which the posters, the hero and the title page use too: a title
+  that was answered in the last day costs no request, the user's scores server is asked first, and a failure ends in Retry.
+  `CatalogListScores` hands each poster the number its list was sorted or filtered with; see NUVIODV_TV_POSTER_SCORES_SPEC.md.
 - Focus rules are in the KDoc of `CatalogBrowseContent` and are tested with real key presses in
   `CatalogBrowseFocusTest` (Robolectric, 960x540 dp).
 - Choices are remembered per list and profile, keyed by add-on id, never by its address.

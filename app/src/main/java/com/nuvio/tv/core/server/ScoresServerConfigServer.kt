@@ -45,7 +45,7 @@ internal class ScoresServerConfigServer(
     private fun save(session: IHTTPSession): Response {
         val form = runCatching { Json.parseToJsonElement(session.body()).jsonObject }.getOrNull()
         val address = form?.text("address")
-        val isSaved = address != null && onSave(address, form.text("key").orEmpty())
+        val isSaved = address != null && onSave(address, form?.text("key").orEmpty())
         return json(if (isSaved) Response.Status.OK else Response.Status.BAD_REQUEST) { put("saved", isSaved) }
     }
 
