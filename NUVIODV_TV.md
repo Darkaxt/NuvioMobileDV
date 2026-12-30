@@ -106,6 +106,18 @@ page for lists that are not loaded yet keep `CatalogSeeAllScreen`.
   `CatalogBrowseFocusTest` (Robolectric, 960x540 dp).
 - Choices are remembered per list and profile, keyed by add-on id, never by its address.
 
+### Run record: tv-v1.1.1.5 (2026-12-31)
+
+Our own score labels on posters and the scores server (#108), original pictures in the library, spoken text in Continue Watching. Full
+run 52854249483 at 830e6c693 passed. Audited by Astra at 830e6c693: AUTHORIZE after three rounds, 13 findings fixed, deferred #174,
+#183-#186, #190-#197. The built app ran twice on an Android 11 emulator (phone image, landscape, 1920x1080 at density 320, D-pad keys;
+builds of 8bad0ec9b and e10f1af1c): no crash, memory as in 1.1.1.4 after the same steps. Never seen in the running app: the labels with
+real scores and a successful server check (both need a key), and the library change of 830e6c693. Run 52860182026 published tv-v1.1.1.5
+from 9a200b64d: NuvioDV-TV-1.1.1.5-armeabi-v7a.apk (55385076 bytes, sha256
+c9aed1d04f1bd990df4232c84eb0f7bd9c799b6ce0fbbb4a5a8941f76603cb26, matches SHA256SUMS), 11105, signer 1fb94424...d571. Not marked Latest.
+There is no second release for older installs any more: they go through tv-v1.1.1-nuviodv.4. Not installed on the box; the in-app updater
+offers it.
+
 ### Run record: tv-v1.1.1.4 (2026-12-30)
 
 Reviews for anime from AniList and MyAnimeList (#106), fresh rating posters (#109), larger player labels, a wider sign-out, the four-number
