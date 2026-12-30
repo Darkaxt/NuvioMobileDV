@@ -1,5 +1,6 @@
 package com.nuvio.app.core.storage
 
+import com.nuvio.app.features.mdblist.MdbListScoresStorage
 import com.nuvio.app.features.usenet.UsenetStartupReports
 import java.io.File
 import kotlin.test.Test
@@ -14,6 +15,8 @@ class AccountStoresTest {
     /** Stores that get their name from others. */
     private val namesOfOthers = mapOf(
         "PlatformLocalAccountDataCleaner.android.kt" to emptySet(),
+        "MdbListScoresStorage.android.kt" to
+            setOf(MdbListScoresStorage.TITLES, MdbListScoresStorage.QUOTA, MdbListScoresStorage.SERVER_TITLES),
         "UsenetPreferences.android.kt" to setOf(UsenetStartupReports.PREFERENCES),
     )
 

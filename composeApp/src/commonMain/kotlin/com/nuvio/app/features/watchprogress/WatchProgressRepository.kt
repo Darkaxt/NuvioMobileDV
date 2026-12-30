@@ -14,6 +14,7 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.player.PlayerPlaybackSnapshot
 import com.nuvio.app.features.profiles.ProfilePreload
 import com.nuvio.app.features.profiles.ProfileRepository
+import com.nuvio.app.features.mdblist.ServerTitleNumbers
 import com.nuvio.app.features.servers.ServerItemRef
 import com.nuvio.app.features.tracking.TrackingProgressProvider
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
@@ -1413,6 +1414,7 @@ object WatchProgressRepository {
             videoId = session.videoId,
         ) ?: session.parentMetaId
 
+        ServerTitleNumbers.app.keep(effectiveParentMetaId)
         val candidateEntry = WatchProgressEntry(
             contentType = session.contentType,
             parentMetaId = effectiveParentMetaId,

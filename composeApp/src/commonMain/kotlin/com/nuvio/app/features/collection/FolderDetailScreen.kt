@@ -62,6 +62,8 @@ import com.nuvio.app.features.home.PosterShape
 import com.nuvio.app.features.home.canOpenCatalog
 import com.nuvio.app.features.home.stableKey
 import com.nuvio.app.features.home.components.HomeCatalogRowSection
+import com.nuvio.app.features.mdblist.PosterScoresList
+import com.nuvio.app.features.mdblist.PosterScoresOverlay
 import com.nuvio.app.features.rpdb.rpdbPosterSelection
 import com.nuvio.app.features.watched.WatchedRepository
 import com.nuvio.app.features.watching.application.WatchingState
@@ -284,6 +286,7 @@ private fun TabbedGridContent(
                 selectedTab.error != null && selectedTab.items.isEmpty() -> ErrorMessage(selectedTab.error)
                 selectedTab.items.isEmpty() -> EmptyMessage()
                 else -> {
+                    val scoresAround = remember(selectedTab.items) { PosterScoresList.of(selectedTab.items) }
                     LazyVerticalGrid(
                         columns = GridCells.Fixed(columns),
                         state = gridState,
@@ -315,6 +318,7 @@ private fun TabbedGridContent(
                                 isInLibrary = LocalLibraryMembershipLookup.current.contains(item.id, item.type),
                                 onClick = { onPosterClick(item) },
                                 onLongClick = onPosterLongClick?.let { { it(item) } },
+                                pictureOverlay = { PosterScoresOverlay(item, rpdbPoster.primaryUrl, scoresAround) },
                             )
                         }
 

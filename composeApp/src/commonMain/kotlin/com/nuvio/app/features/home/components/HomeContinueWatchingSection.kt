@@ -6,6 +6,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -65,6 +66,8 @@ import com.nuvio.app.core.ui.posterCardClickable
 import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.cloud.CloudLibraryContentType
 import com.nuvio.app.features.cloud.cloudLibraryDisplayArtworkUrl
+import com.nuvio.app.features.mdblist.PosterScoresList
+import com.nuvio.app.features.mdblist.PosterScoresOverlay
 import com.nuvio.app.features.rpdb.rpdbPortraitSelection
 import com.nuvio.app.features.tracking.WatchProgressSource
 import com.nuvio.app.features.watchprogress.ContinueWatchingItem
@@ -379,6 +382,7 @@ private fun HomeContinueWatchingSectionContent(
             )
         }
         val displayEntries = disintegration.sync(dataSourceKey, items, disintegrationRequest)
+        val scoresAround = remember(items) { PosterScoresList.ofContinueWatching(items) }
 
         NuvioShelfSection(
             title = title ?: stringResource(Res.string.compose_settings_page_continue_watching),
@@ -408,6 +412,7 @@ private fun HomeContinueWatchingSectionContent(
                     )
                     ContinueWatchingSectionStyle.Wide -> ContinueWatchingWideCard(
                         item = item,
+                        scoresAround = scoresAround,
                         layout = layout,
                         useEpisodeThumbnails = useEpisodeThumbnails,
                         blurNextUp = blurNextUp,
@@ -416,6 +421,7 @@ private fun HomeContinueWatchingSectionContent(
                     )
                     ContinueWatchingSectionStyle.Poster -> ContinueWatchingPosterCard(
                         item = item,
+                        scoresAround = scoresAround,
                         layout = layout,
                         useEpisodeThumbnails = useEpisodeThumbnails,
                         blurNextUp = blurNextUp,
@@ -926,6 +932,7 @@ private fun continueWatchingCardBadgeText(
 @Composable
 private fun ContinueWatchingWideCard(
     item: ContinueWatchingItem,
+    scoresAround: PosterScoresList,
     layout: ContinueWatchingLayout,
     useEpisodeThumbnails: Boolean,
     blurNextUp: Boolean,
@@ -971,6 +978,7 @@ private fun ContinueWatchingWideCard(
                 }
             },
             modifier = Modifier.fillMaxHeight(),
+            overlay = { PosterScoresOverlay(item, artworkUrl, scoresAround) },
         )
         Column(
             modifier = Modifier
@@ -1072,6 +1080,7 @@ private fun ContinueWatchingWideCard(
 @Composable
 private fun ContinueWatchingPosterCard(
     item: ContinueWatchingItem,
+    scoresAround: PosterScoresList,
     layout: ContinueWatchingLayout,
     useEpisodeThumbnails: Boolean,
     blurNextUp: Boolean,
@@ -1129,6 +1138,9 @@ private fun ContinueWatchingPosterCard(
                     },
                 )
             }
+            // Above the progress bar, which has the lower edge.
+            val scoresInset = if (item.progressFraction > 0f) layout.progressHeight + 20.dp else 0.dp
+            PosterScoresOverlay(item, imageUrl, scoresAround, scoresInset)
             if (item.shufflePlayback) ShuffleBadge(Modifier.align(Alignment.TopStart).padding(8.dp))
             if (item.progressFraction <= 0f && item.seasonNumber != null && item.episodeNumber != null) {
                 Box(
@@ -1226,6 +1238,7 @@ private fun ArtworkPanel(
     contentScale: ContentScale = ContentScale.Crop,
     onError: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
+    overlay: @Composable BoxScope.() -> Unit = {},
 ) {
     Box(
         modifier = modifier
@@ -1247,6 +1260,7 @@ private fun ArtworkPanel(
                 onError = { onError?.invoke() },
             )
         }
+        overlay()
     }
 }
 

@@ -9,6 +9,10 @@ import com.nuvio.app.core.ui.rememberPosterCardStyleUiState
 import com.nuvio.app.features.home.MetaPreview
 import com.nuvio.app.features.library.LocalLibraryMembershipLookup
 import com.nuvio.app.features.home.PosterShape
+import com.nuvio.app.features.mdblist.ListScore
+import com.nuvio.app.features.mdblist.PosterScoresList
+import com.nuvio.app.features.mdblist.PosterScoresOverlay
+import com.nuvio.app.features.rpdb.chosenPosters
 import com.nuvio.app.features.rpdb.rpdbPosterSelection
 
 @Composable
@@ -21,7 +25,13 @@ fun HomePosterCard(
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
     showLandscapeOverlay: Boolean = true,
+    /** The loaded titles of its row or list, whose scores are asked for together with this one's. */
+    scoresAround: PosterScoresList = PosterScoresList.Empty,
+    /** The number its list was sorted or filtered with. */
+    listScore: ListScore? = null,
 ) {
+    @Suppress("NAME_SHADOWING")
+    val item = item.chosenPosters()
     val posterCardStyle = rememberPosterCardStyleUiState()
     val isLandscapeMode = useLandscapeBackdropMode || posterCardStyle.catalogLandscapeModeEnabled
     // Landscape cards do not use it, and it can cost a request.
@@ -56,6 +66,9 @@ fun HomePosterCard(
         isInLibrary = isInLibrary ?: LocalLibraryMembershipLookup.current.contains(item.id, item.type),
         onClick = onClick,
         onLongClick = onLongClick,
+        pictureOverlay = if (isLandscapeMode) null else {
+            { PosterScoresOverlay(item, imageUrl, scoresAround, listScore) }
+        },
     )
 }
 

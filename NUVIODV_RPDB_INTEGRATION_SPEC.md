@@ -1,5 +1,8 @@
 # NuvioDV RPDB Portrait Integration
 
+Since the app draws its own score labels, RPDB is the choice "Rating service" of "Scores on posters". Where this file speaks of its
+switch (`RPDB-2`), [NUVIODV_POSTER_SCORES_SPEC.md](NUVIODV_POSTER_SCORES_SPEC.md) replaces it; everything else holds with that choice.
+
 ## Authorization
 
 Status: `already_authorized`
