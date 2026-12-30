@@ -1,6 +1,7 @@
 package com.nuvio.tv.data.mediaserver
 
 import android.util.Log
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.profile.ProfileScopedCredentialStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +110,7 @@ class ServerRepository(
     }
 
     suspend fun connect(provider: ServerProvider, address: String, username: String, password: String): ServerConnection {
+        val account = AccountWrites.currentTicket()
         ensureLoaded()
         val startedGeneration = generation
         val profileId = loadedProfileId ?: activeProfileId
@@ -133,12 +135,12 @@ class ServerRepository(
             importWatchState = existing?.importWatchState ?: false
         )
         val libraries = provider.libraries(ServerSession(draft, signIn.token))
-        if (startedGeneration != generation || profileId != loadedProfileId) {
-            throw CancellationException("Server scope changed")
-        }
-        val connection = draft.copy(libraries = mergeLibraries(existing?.libraries.orEmpty(), libraries))
-        store(connection, signIn.token, replacedCredential = existing?.credentialRef)
-        return connection
+        return AccountWrites.writeNow(account) {
+            if (startedGeneration != generation || profileId != loadedProfileId) return@writeNow null
+            draft.copy(libraries = mergeLibraries(existing?.libraries.orEmpty(), libraries)).also { connection ->
+                store(connection, signIn.token, replacedCredential = existing?.credentialRef)
+            }
+        } ?: throw CancellationException("Server scope changed")
     }
 
     internal fun store(connection: ServerConnection, token: String, replacedCredential: String? = null) {
@@ -154,8 +156,11 @@ class ServerRepository(
     }
 
     suspend fun refreshLibraries(connectionId: String) {
+        val account = AccountWrites.currentTicket()
         val libraries = call(connectionId) { provider, session -> provider.libraries(session) }
-        updateConnection(connectionId) { it.copy(libraries = mergeLibraries(it.libraries, libraries)) }
+        AccountWrites.writeNow(account) {
+            updateConnection(connectionId) { it.copy(libraries = mergeLibraries(it.libraries, libraries)) }
+        }
     }
 
     fun setLibrarySelected(connectionId: String, libraryId: String, selected: Boolean) {
@@ -283,7 +288,12 @@ class ServerRepository(
         save(connections, synchronized(lock) { tokens })
     }
 
+    /** Not while a sign-out empties this. */
     private fun save(connections: List<ServerConnection>, updatedTokens: Map<String, String>, local: Boolean = true) {
+        AccountWrites.writeNow(AccountWrites.ticket()) { saveNow(connections, updatedTokens, local) }
+    }
+
+    private fun saveNow(connections: List<ServerConnection>, updatedTokens: Map<String, String>, local: Boolean) {
         val profileId = loadedProfileId ?: return
         val retained = updatedTokens.filterKeys { ref -> connections.any { it.credentialRef == ref } }
         if (local) {

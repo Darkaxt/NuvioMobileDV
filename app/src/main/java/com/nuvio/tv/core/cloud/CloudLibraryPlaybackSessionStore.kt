@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.cloud
 
 import android.content.Context
+import com.nuvio.tv.core.sync.AccountWrites
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.util.UUID
 import javax.inject.Inject
@@ -15,8 +16,19 @@ class CloudLibraryPlaybackSessionStore @Inject constructor(
     private val preferences = context.getSharedPreferences(PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val sessions = java.util.concurrent.ConcurrentHashMap<String, CloudLibraryPlaybackContext>()
 
+    /** Gives null, without a session, if [account] has signed out since the file was asked for. */
+    internal fun create(context: CloudLibraryPlaybackContext, account: AccountWrites.Ticket): String? =
+        AccountWrites.writeNow(account) { create(context) }
+
+    /**
+     * Runs [save] with the session of [token], and gives null without it if the session is gone, for example with the
+     * account it belonged to. A sign-out waits for [save] and clears what it saved.
+     */
+    internal fun <T : Any> whileOpen(token: String?, save: (CloudLibraryPlaybackContext) -> T?): T? =
+        AccountWrites.writeNow(AccountWrites.ticket()) { load(token)?.let(save) }
+
     @Synchronized
-    fun create(context: CloudLibraryPlaybackContext): String {
+    private fun create(context: CloudLibraryPlaybackContext): String {
         val token = UUID.randomUUID().toString()
         sessions[token] = context
         preferences.edit()

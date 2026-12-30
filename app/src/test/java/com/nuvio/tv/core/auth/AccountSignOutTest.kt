@@ -16,6 +16,7 @@ import com.nuvio.tv.core.di.NetworkModule
 import com.nuvio.tv.core.player.ExternalPlaybackMetadata
 import com.nuvio.tv.core.player.ExternalPlaybackTracker
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.data.local.AddonPreferences
 import com.nuvio.tv.data.local.ProfileDataStoreFactory
 import com.nuvio.tv.data.remote.api.AddonApi
@@ -101,7 +102,10 @@ class AccountSignOutTest {
     )
     private val signOut = AccountLocalDataResetService(
         context, factory, mockk(relaxed = true), mockk(relaxed = true), emptySet(), mockk(relaxed = true),
-        AccountSessionCleaner(context, { tracker }, { addons }, positions, sessions, http, addonHttp)
+        AccountSessionCleaner(
+            context, { tracker }, { addons }, { mockk(relaxed = true) }, { mockk(relaxed = true) },
+            { mockk(relaxed = true) }, { mockk(relaxed = true) }, positions, sessions, http, addonHttp
+        )
     )
 
     @After
@@ -138,7 +142,7 @@ class AccountSignOutTest {
             addonPreferences.addAddon("https://addon.example/$mark")
             val file = CloudLibraryFile(id = "f-$mark", name = "$mark.mkv")
             val item = CloudLibraryItem("p", "P", "i-$mark", CloudLibraryItemType.File, mark, files = listOf(file))
-            val session = sessions.create(CloudLibraryPlaybackContext(item, file.stableKey))
+            val session = sessions.create(CloudLibraryPlaybackContext(item, file.stableKey), AccountWrites.ticket())!!
             positions.save(item, file, 60_000, 600_000, completed = false)
             tracker.startTracking(
                 ExternalPlaybackMetadata(

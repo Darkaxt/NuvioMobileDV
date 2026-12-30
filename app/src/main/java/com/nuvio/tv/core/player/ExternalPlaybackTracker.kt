@@ -26,6 +26,7 @@ import com.nuvio.tv.data.repository.SkipInterval
 import com.nuvio.tv.ui.screens.player.PlayerNextEpisodeRules
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.io.IOException
+import com.nuvio.tv.core.sync.AccountWrites
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -1454,7 +1455,7 @@ class ExternalPlaybackTracker @Inject constructor(
         if (metadata.contentType.equals("cloud", ignoreCase = true)) return
         val effectiveDuration = durationMs ?: 0L
 
-        scope.launch {
+        AccountWrites.launch(scope) {
             val progress = WatchProgress(
                 contentId = metadata.contentId,
                 contentType = metadata.contentType,
@@ -1509,15 +1510,16 @@ class ExternalPlaybackTracker @Inject constructor(
         completed: Boolean
     ) {
         if (!completed && positionMs < 1_000L) return
-        val playbackContext = cloudPlaybackSessionStore.load(sessionToken) ?: return
-        val file = playbackContext.fileForVideoId(metadata.videoId) ?: return
-        cloudPlaybackProgressStore.save(
-            item = playbackContext.item,
-            file = file,
-            positionMs = positionMs,
-            durationMs = durationMs ?: 0L,
-            completed = completed
-        )
+        cloudPlaybackSessionStore.whileOpen(sessionToken) { playbackContext ->
+            val file = playbackContext.fileForVideoId(metadata.videoId) ?: return@whileOpen null
+            cloudPlaybackProgressStore.save(
+                item = playbackContext.item,
+                file = file,
+                positionMs = positionMs,
+                durationMs = durationMs ?: 0L,
+                completed = completed
+            )
+        }
     }
 
     private fun buildScrobbleItem(metadata: ExternalPlaybackMetadata): TrackingMediaReference? =

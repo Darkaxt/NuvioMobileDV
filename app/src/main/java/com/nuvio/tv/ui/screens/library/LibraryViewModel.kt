@@ -2,6 +2,7 @@ package com.nuvio.tv.ui.screens.library
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.cloud.CloudLibraryFile
 import com.nuvio.tv.core.cloud.CloudLibraryItem
@@ -441,6 +442,7 @@ class LibraryViewModel @Inject constructor(
     ) {
         val resolveKey = "${item.stableKey}:${file.stableKey}"
         if (_uiState.value.resolvingCloudFileKey != null) return
+        val account = AccountWrites.ticket()
         viewModelScope.launch {
             _uiState.update { it.copy(resolvingCloudFileKey = resolveKey, errorMessage = null) }
             val result = cloudLibraryRepository.resolvePlayback(item, file)
@@ -452,7 +454,7 @@ class LibraryViewModel @Inject constructor(
                         setError(context.getString(R.string.cloud_library_play_failed))
                         return@launch
                     }
-                    val sessionToken = cloudPlaybackSessionStore.create(playbackContext)
+                    val sessionToken = cloudPlaybackSessionStore.create(playbackContext, account) ?: return@launch
                     onResolved(
                         CloudLibraryPlaybackInfo(
                             item = item,

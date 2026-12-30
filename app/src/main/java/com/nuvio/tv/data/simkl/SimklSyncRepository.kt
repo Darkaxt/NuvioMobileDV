@@ -1,6 +1,8 @@
 package com.nuvio.tv.data.simkl
 
 import android.util.Log
+import com.nuvio.tv.core.sync.AccountWrites
+import com.nuvio.tv.core.sync.AccountSignedOutException
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.tracking.TrackingRefreshIntent
 import java.util.UUID
@@ -72,6 +74,7 @@ class SimklSyncRepository @Inject constructor(
     }
 
     suspend fun refresh(intent: TrackingRefreshIntent) = withContext(Dispatchers.IO) {
+        val account = AccountWrites.currentTicket()
         ensureLoaded()
         val profileId = profileManager.activeProfileId.value
         val generation = profileGeneration
@@ -90,8 +93,16 @@ class SimklSyncRepository @Inject constructor(
                     )
             }
         ) {
-            refreshSnapshot(profileId, generation)
+            refreshSnapshot(profileId, generation, account)
         }
+    }
+
+    /** The next account starts with profile 1 too, so no change of the profile would empty this. Its files are gone. */
+    fun forgetAccount() {
+        profileGeneration += 1L
+        loadedProfileId = profileManager.activeProfileId.value
+        _projection.value = SimklSnapshotProjection.Empty
+        _state.value = SimklSyncState(hasLoaded = true)
     }
 
     suspend fun clearCurrentProfile() = withContext(Dispatchers.IO) {
@@ -115,7 +126,9 @@ class SimklSyncRepository @Inject constructor(
 
     suspend fun removePlaybackSessions(sessionIds: Set<Long>) = withContext(Dispatchers.IO) {
         if (sessionIds.isEmpty()) return@withContext
+        val account = AccountWrites.currentTicket()
         ensureLoaded()
+        val generation = profileGeneration
         snapshotMutex.withLock {
             val profileId = profileManager.activeProfileId.value
             val current = _state.value
@@ -129,19 +142,12 @@ class SimklSyncRepository @Inject constructor(
             } else {
                 buildProjection(snapshot)
             }
-            if (onlyPlaybackChanged) {
-                storage.savePlayback(profileId, encodePlayback(storedSnapshot))
-            } else {
-                storage.save(profileId, encodeSnapshot(storedSnapshot))
-            }
-            if (profileId == profileManager.activeProfileId.value) {
-                _projection.value = projection
-                _state.value = current.copy(snapshot = storedSnapshot)
-            }
+            publish(account, profileId, generation, projection, current.copy(snapshot = storedSnapshot), onlyPlaybackChanged)
         }
     }
 
     internal suspend fun commitScrobble(result: SimklScrobbleResult) = withContext(Dispatchers.IO) {
+        val account = AccountWrites.currentTicket()
         ensureLoaded()
         val profileId = profileManager.activeProfileId.value
         val generation = profileGeneration
@@ -162,19 +168,12 @@ class SimklSyncRepository @Inject constructor(
             } else {
                 buildProjection(snapshot, updatedIndex)
             }
-            if (onlyPlaybackChanged) {
-                storage.savePlayback(profileId, encodePlayback(storedSnapshot))
-            } else {
-                storage.save(profileId, encodeSnapshot(storedSnapshot))
-            }
-            if (isCurrent(profileId, generation)) {
-                _projection.value = projection
-                _state.value = current.copy(snapshot = storedSnapshot)
-            }
+            publish(account, profileId, generation, projection, current.copy(snapshot = storedSnapshot), onlyPlaybackChanged)
         }
     }
 
     internal suspend fun commitMutation(receipt: SimklMutationReceipt) = withContext(Dispatchers.IO) {
+        val account = AccountWrites.currentTicket()
         ensureLoaded()
         val profileId = profileManager.activeProfileId.value
         val generation = profileGeneration
@@ -190,16 +189,13 @@ class SimklSyncRepository @Inject constructor(
             if (snapshot == current.snapshot) return@withLock
             val projection = buildProjection(snapshot)
             val storedSnapshot = snapshot.withFreshStorageRevision()
-            storage.save(profileId, encodeSnapshot(storedSnapshot))
-            if (isCurrent(profileId, generation)) {
-                _projection.value = projection
-                _state.value = current.copy(snapshot = storedSnapshot)
-            }
+            publish(account, profileId, generation, projection, current.copy(snapshot = storedSnapshot))
         }
     }
 
     private suspend fun loadProfile(profileId: Int) = loadMutex.withLock {
         if (loadedProfileId == profileId) return@withLock
+        val account = AccountWrites.currentTicket()
         val persistedSnapshot = storage.load(profileId)
             ?.trim()
             ?.takeIf(String::isNotEmpty)
@@ -221,14 +217,20 @@ class SimklSyncRepository @Inject constructor(
             snapshot = snapshot.copy(playback = playbackOverride)
         }
         val projection = buildProjection(snapshot)
-        if (profileId == profileManager.activeProfileId.value) {
-            loadedProfileId = profileId
-            _projection.value = projection
-            _state.value = SimklSyncState(snapshot = snapshot, hasLoaded = true)
+        AccountWrites.writeNow(account) {
+            if (profileId == profileManager.activeProfileId.value) {
+                loadedProfileId = profileId
+                _projection.value = projection
+                _state.value = SimklSyncState(snapshot = snapshot, hasLoaded = true)
+            }
         }
     }
 
-    private suspend fun refreshSnapshot(profileId: Int, generation: Long) = snapshotMutex.withLock {
+    private suspend fun refreshSnapshot(
+        profileId: Int,
+        generation: Long,
+        account: AccountWrites.Ticket
+    ) = snapshotMutex.withLock {
         val previous = _state.value
         _state.value = previous.copy(isLoading = true, errorMessage = null)
         val result = try {
@@ -237,12 +239,14 @@ class SimklSyncRepository @Inject constructor(
             throw error
         } catch (error: Throwable) {
             Log.w(TAG, "Simkl sync failed", error)
-            if (isCurrent(profileId, generation)) {
-                _state.value = previous.copy(
-                    isLoading = false,
-                    hasLoaded = true,
-                    errorMessage = error.message ?: "Unable to sync Simkl"
-                )
+            AccountWrites.writeNow(account) {
+                if (isCurrent(profileId, generation)) {
+                    _state.value = previous.copy(
+                        isLoading = false,
+                        hasLoaded = true,
+                        errorMessage = error.message ?: "Unable to sync Simkl"
+                    )
+                }
             }
             return@withLock
         }
@@ -266,10 +270,34 @@ class SimklSyncRepository @Inject constructor(
         authRepository.synchronizeUserSettings(merged.activities?.settings?.all)
         if (!isCurrent(profileId, generation)) return@withLock
         val storedSnapshot = merged.withFreshStorageRevision()
-        storage.save(profileId, encodeSnapshot(storedSnapshot))
-        if (isCurrent(profileId, generation)) {
-            _projection.value = projection
-            _state.value = SimklSyncState(snapshot = storedSnapshot, hasLoaded = true)
+        publish(account, profileId, generation, projection, SimklSyncState(snapshot = storedSnapshot, hasLoaded = true))
+    }
+
+    /** Saves and shows [next] in one step, if it still belongs to the account it was made for. */
+    private suspend fun publish(
+        account: AccountWrites.Ticket,
+        profileId: Int,
+        generation: Long,
+        projection: SimklSnapshotProjection,
+        next: SimklSyncState,
+        onlyPlayback: Boolean = false
+    ) {
+        try {
+            withContext(account) {
+                AccountWrites.write {
+                    if (!isCurrent(profileId, generation)) return@write
+                    if (onlyPlayback) {
+                        storage.savePlayback(profileId, encodePlayback(next.snapshot))
+                    } else {
+                        storage.save(profileId, encodeSnapshot(next.snapshot))
+                    }
+                    if (isCurrent(profileId, generation)) {
+                        _projection.value = projection
+                        _state.value = next
+                    }
+                }
+            }
+        } catch (_: AccountSignedOutException) {
         }
     }
 
@@ -280,16 +308,18 @@ class SimklSyncRepository @Inject constructor(
         animeIdPreference?.let { preference -> SimklAnimeIdPreferenceHolder.current = preference }
         val profileId = profileManager.activeProfileId.value
         val generation = profileGeneration
+        val account = AccountWrites.ticket()
         scope.launch {
             snapshotMutex.withLock {
                 if (!isCurrent(profileId, generation)) return@withLock
                 val current = _state.value
                 val projection = buildProjection(current.snapshot)
-                if (!isCurrent(profileId, generation) || current.snapshot !== _state.value.snapshot) {
-                    return@withLock
+                AccountWrites.writeNow(account) {
+                    if (isCurrent(profileId, generation) && current.snapshot === _state.value.snapshot) {
+                        _projection.value = projection
+                        _state.value = current.copy(projectionVersion = current.projectionVersion + 1L)
+                    }
                 }
-                _projection.value = projection
-                _state.value = current.copy(projectionVersion = current.projectionVersion + 1L)
             }
         }
     }
