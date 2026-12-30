@@ -79,13 +79,6 @@ class AnimationToggleRepository(
         Unit
     }
 
-    /** After a sign-out: the next account has the same profile numbers. */
-    fun clearLocalState(): Unit = synchronized(lock) {
-        explicitByProfile.clear()
-        ledgerErrors.clear()
-        flows.clear()
-    }
-
     /**
      * Observes the toggle for [title]. [facts] (when provided) refine the suggestion until an explicit
      * choice exists and are remembered so later launches without metadata keep the classification.

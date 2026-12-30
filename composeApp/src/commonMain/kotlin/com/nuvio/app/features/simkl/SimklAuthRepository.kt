@@ -2,6 +2,7 @@ package com.nuvio.app.features.simkl
 
 import co.touchlab.kermit.Logger
 import com.nuvio.app.core.sync.AccountWrites
+import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingCapability
 import com.nuvio.app.features.tracking.TrackingProviderDescriptor
@@ -244,10 +245,6 @@ object SimklAuthRepository : TrackingAuthProvider {
         }
     }
 
-    /** Saves what [generation] asked for, unless the profile or the account has changed since. */
-    private fun ifCurrent(generation: Long, save: () -> Unit): Boolean =
-        AccountWrites.write { if (profileGeneration == generation) save().let { true } else null } == true
-
     private fun failAuthorization(error: SimklAuthError) {
         clearPendingAuthorization()
         persistMetadata()
@@ -319,15 +316,19 @@ object SimklAuthRepository : TrackingAuthProvider {
                 persistMetadata()
                 publish(isLoading = false, error = null)
             } ?: return@withLock
-            fetchAndStoreUserSettings()
+            fetchAndStoreUserSettings(account = account)
             SimklSyncRepository.refreshAsync(
                 intent = TrackingRefreshIntent.INVALIDATED,
                 origin = SimklRefreshOrigin.AUTHORIZATION,
             )
         }
 
-    private suspend fun fetchAndStoreUserSettings(activityWatermark: String? = null): Boolean {
-        val generation = profileGeneration
+    /** Saves nothing if the profile or the account has changed since the settings were asked for. */
+    private suspend fun fetchAndStoreUserSettings(
+        activityWatermark: String? = null,
+        account: Long = AccountWrites.ticket(),
+    ): Boolean {
+        val profileId = ProfileRepository.activeProfileId
         val response = try {
             SimklApi.client.execute(
                 SimklApiRequest(
@@ -343,7 +344,8 @@ object SimklAuthRepository : TrackingAuthProvider {
         }
         val settings = runCatching { json.decodeFromString<SimklUserSettingsResponse>(response.body) }
             .getOrNull() ?: return false
-        return ifCurrent(generation) {
+        return AccountWrites.write(account) {
+            if (profileId != ProfileRepository.activeProfileId) return@write false
             storedState = storedState.copy(
                 username = settings.user?.name,
                 accountId = settings.account?.id,
@@ -353,7 +355,8 @@ object SimklAuthRepository : TrackingAuthProvider {
             )
             persistMetadata()
             publish(error = null)
-        }
+            true
+        } == true
     }
 
     private fun loadFromDisk() {

@@ -1,5 +1,6 @@
 package com.nuvio.app.features.playback.classification
 
+import com.nuvio.app.core.sync.AccountWrites
 import com.nuvio.app.features.details.MetaCompany
 import com.nuvio.app.features.details.MetaDetails
 import kotlinx.coroutines.async
@@ -282,7 +283,7 @@ class AnimationClassificationTest {
     @Test
     fun write_failure_keeps_previous_value_and_surfaces_error() = runTest {
         val failing = object : AnimationDecisionLedger {
-            override suspend fun append(event: AnimationDecisionEvent) = throw java.io.IOException("disk full")
+            override suspend fun append(event: AnimationDecisionEvent, account: Long) = throw java.io.IOException("disk full")
             override suspend fun replay(profileId: String) = LedgerReplay(emptyMap())
         }
         val repository = repo(failing)
@@ -290,6 +291,17 @@ class AnimationClassificationTest {
         assertTrue(repository.setExplicit("1", title, "Z", true, AnimationToggleSurface.Details).isFailure)
         val state = repository.state("1", title).value
         assertNull(state.explicitValue)
+    }
+
+    @Test
+    fun choice_is_not_saved_when_the_account_signs_out_in_between() = runTest {
+        val ledger = AndroidAnimationDecisionLedger(tempDir.toFile())
+        // The rules are read after the choice was made and before it is saved.
+        val repository = AnimationToggleRepository(ledger, MemoryFacts(), { AccountWrites.cleanUp {}.let { packaged } })
+        val title = CanonicalTitle.of("tmdb:5", "movie")
+        repository.setExplicit("1", title, "Z", true, AnimationToggleSurface.Details)
+        assertTrue(ledger.replay("1").latest.isEmpty())
+        assertNull(repository.state("1", title).value.explicitValue)
     }
 
     @Test

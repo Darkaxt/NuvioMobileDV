@@ -2,6 +2,7 @@ package com.nuvio.app.features.playback.classification
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.nuvio.app.core.sync.AccountWrites
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -23,18 +24,22 @@ class AndroidAnimationDecisionLedger(private val directory: File) : AnimationDec
         return File(directory, "profile-$profileId.jsonl")
     }
 
-    override suspend fun append(event: AnimationDecisionEvent) = mutex.withLock {
+    override suspend fun append(event: AnimationDecisionEvent, account: Long) = mutex.withLock {
         withContext(Dispatchers.IO) {
-            val file = fileFor(event.profileId)
-            if (!directory.isDirectory && !directory.mkdirs()) error("Cannot create $directory")
-            RandomAccessFile(file, "rw").use { raf ->
-                // An unterminated tail is an interrupted, never-acknowledged write: drop it so the new
-                // record starts on its own line and earlier history stays intact.
-                raf.setLength(lastNewlineEnd(raf))
-                raf.seek(raf.length())
-                raf.write((AnimationDecisionLedgerCodec.encode(event) + "\n").toByteArray(Charsets.UTF_8))
-                raf.fd.sync()
-            }
+            AccountWrites.write(account) { commit(event) } ?: error("The account was signed out")
+        }
+    }
+
+    private fun commit(event: AnimationDecisionEvent) {
+        val file = fileFor(event.profileId)
+        if (!directory.isDirectory && !directory.mkdirs()) error("Cannot create $directory")
+        RandomAccessFile(file, "rw").use { raf ->
+            // An unterminated tail is an interrupted, never-acknowledged write: drop it so the new
+            // record starts on its own line and earlier history stays intact.
+            raf.setLength(lastNewlineEnd(raf))
+            raf.seek(raf.length())
+            raf.write((AnimationDecisionLedgerCodec.encode(event) + "\n").toByteArray(Charsets.UTF_8))
+            raf.fd.sync()
         }
     }
 

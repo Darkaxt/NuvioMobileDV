@@ -102,6 +102,7 @@ class SignOutBetweenStepsTest {
 
     @Test
     fun otherNumbersOfWatchedSeriesAreNotSaved() = withTracker(
+        before = { WatchedRepository.updateFullyWatchedSeriesStates(mapOf("series:$SERIES:-1:-1" to true)) },
         progress = { original ->
             object : TrackingProgressProvider by original {
                 override fun showIdSiblings() = object : AbstractMap<String, Set<String>>() {
@@ -120,7 +121,6 @@ class SignOutBetweenStepsTest {
         TraktSettingsRepository.ensureLoaded()
         val settings = TraktSettingsRepository.privateField<MutableStateFlow<TrackingSettingsUiState>>("_uiState")
         settings.value = settings.value.copy(watchProgressSource = SOURCE)
-        WatchedRepository.updateFullyWatchedSeriesStates(mapOf("series:$SERIES:-1:-1" to true))
         val resolve = launch(Dispatchers.Default) { resolveWatchedBadgesBulk(emptyList(), emptyList()) }
         wipeOnceReached()
         withTimeout(30_000) { resolve.join() }
@@ -251,11 +251,16 @@ class SignOutBetweenStepsTest {
         }
     }
 
-    /** A tracker that counts as connected, with [progress] in place of its own. */
+    /**
+     * A tracker that counts as connected, with [progress] in place of its own. [before] is for what registers the real
+     * one again, as every use of the watched items does.
+     */
     private fun withTracker(
         progress: (TrackingProgressProvider) -> TrackingProgressProvider,
+        before: () -> Unit = {},
         test: suspend kotlinx.coroutines.CoroutineScope.() -> Unit,
     ) {
+        before()
         val id = assertNotNull(SOURCE.providerId)
         val auth = assertNotNull(TrackingProviderRegistry.authProvider(id))
         val original = assertNotNull(TrackingProviderRegistry.progressProvider(id))
