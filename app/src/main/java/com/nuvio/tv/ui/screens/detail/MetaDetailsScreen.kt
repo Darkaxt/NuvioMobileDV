@@ -170,7 +170,7 @@ private class DetailTapScroll {
 
 private const val RAPID_DOWN_TAP_MS = 280L
 
-private enum class PeopleSectionTab {
+internal enum class PeopleSectionTab {
     CAST,
     RATINGS,
     MORE_LIKE_THIS,

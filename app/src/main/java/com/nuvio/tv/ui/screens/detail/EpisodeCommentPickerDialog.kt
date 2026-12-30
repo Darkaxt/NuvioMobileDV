@@ -32,6 +32,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.Video
 import com.nuvio.tv.ui.components.NuvioDialog
 import com.nuvio.tv.ui.theme.NuvioTheme
+import com.nuvio.tv.ui.util.localizeEpisodeTitle
 
 @OptIn(ExperimentalTvMaterial3Api::class)
 @Composable
