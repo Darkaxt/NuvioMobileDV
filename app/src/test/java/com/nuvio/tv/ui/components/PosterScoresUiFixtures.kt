@@ -36,6 +36,7 @@ import com.nuvio.tv.data.mdblist.MdbListTitleRef
 import com.nuvio.tv.data.mdblist.MdbListTitleScores
 import com.nuvio.tv.data.mdblist.PosterScoresSource
 import com.nuvio.tv.data.mdblist.ServerTitleNumbers
+import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -63,18 +64,26 @@ internal fun ComposeTestRule.press(key: Key) {
 
 /**
  * [ComposeTestRule.waitForIdle], also with a text field in a dialog: such a field wants one more layout, which a device
- * does when it draws the window. Robolectric draws none, and the test would wait for it until it fails.
+ * does when it draws the window. Robolectric draws none, and the test would wait for it until it fails. The library only
+ * asks the window for its layout again and again while it waits, so the missing part follows each of those.
  */
 internal fun ComposeTestRule.settle() {
     repeat(20) {
         mainClock.advanceTimeByFrame()
         runOnUiThread {
             shadowOf(Looper.getMainLooper()).idle()
-            ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.layOutContent()
+            val window = ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView ?: return@runOnUiThread
+            if (laidOut?.get() !== window) {
+                laidOut = WeakReference(window)
+                window.viewTreeObserver.addOnGlobalLayoutListener { window.layOutContent() }
+            }
+            window.layOutContent()
         }
     }
     waitForIdle()
 }
+
+private var laidOut: WeakReference<View>? = null
 
 private fun View.layOutContent() {
     (this as? RootForTest)?.measureAndLayoutForTest()

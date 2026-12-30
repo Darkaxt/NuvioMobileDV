@@ -9,9 +9,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasSetTextAction
@@ -21,7 +23,8 @@ import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.text.AnnotatedString
 import com.nuvio.tv.R
 import com.nuvio.tv.TestProfileStores
 import com.nuvio.tv.core.poster.PosterScoresChoice
@@ -91,8 +94,12 @@ class ScoresSettingsFocusTest {
         assertFocused("scores_server_edit")
     }
 
+    /** OK on the focused card opens its field for the keyboard, which replaces the text. */
     private fun type(tag: String, value: String) {
-        compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).performTextReplacement(value)
+        compose.press(Key.DirectionCenter)
+        val field = compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true)
+        field.assertIsFocused()
+        field.performSemanticsAction(SemanticsActions.SetText) { it(AnnotatedString(value)) }
         compose.settle()
     }
 
@@ -139,6 +146,7 @@ class ScoresSettingsFocusTest {
         compose.onNodeWithText(text(R.string.scores_server_address_invalid)).assertExists()
         assertEquals("" to "", stored())
 
+        repeat(3) { if (!isFocusedOn("scores_server_address")) compose.press(Key.DirectionUp) }
         type("scores_server_address", "https://scores.example")
         compose.press(Key.DirectionDown)
         pressSave()
