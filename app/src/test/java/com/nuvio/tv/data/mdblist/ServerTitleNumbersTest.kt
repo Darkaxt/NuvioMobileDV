@@ -53,4 +53,25 @@ class ServerTitleNumbersTest {
         runCurrent()
         assertNull(reopened.known.value.of(id))
     }
+
+    @Test
+    fun aFullDeviceCostsOnlyTheMemoryAcrossRestarts() = runTest {
+        val storage = MdbListTestScoresStorage()
+        fun id(item: Int) = ServerItemRef("c", "$item").encode()
+        val numbers = ServerTitleNumbers(storage, backgroundScope)
+        numbers.keep(id(1), TrackingExternalIds(tmdb = 1))
+        runCurrent()
+        val before = storage.files.toMap()
+        storage.beforeWrite = { throw java.io.IOException("No space left on device") }
+        numbers.keep(id(2), TrackingExternalIds(tmdb = 2))
+        runCurrent()
+        assertEquals(TrackingExternalIds(tmdb = 2), numbers.known.value.of(id(2)))
+        assertEquals(setOf(id(1)), numbers.known.value.kept.keys)
+        assertEquals(before, storage.files)
+        // With room again the next time saves it.
+        storage.beforeWrite = {}
+        numbers.keep(id(2))
+        runCurrent()
+        assertEquals(setOf(id(1), id(2)), numbers.known.value.kept.keys)
+    }
 }

@@ -13,6 +13,7 @@ import com.nuvio.tv.core.util.isUnreleased
 import com.nuvio.tv.data.local.CatalogFilterDataStore
 import com.nuvio.tv.data.local.LayoutPreferenceDataStore
 import com.nuvio.tv.data.local.WatchedSeriesStateHolder
+import com.nuvio.tv.data.mdblist.MdbListScoresStore
 import com.nuvio.tv.data.repository.MdbListTitleFactsRepository
 import com.nuvio.tv.domain.model.CATALOG_SCORE_SOURCE_LIST
 import com.nuvio.tv.domain.model.CatalogExtra
@@ -121,10 +122,14 @@ class CatalogBrowseViewModel @Inject constructor(
     // The legacy key names the add-on by id, never by its address.
     private val listKey = launch?.row?.let { "${it.legacyKey()}:${it.extraArgs["genre"].orEmpty()}" }.orEmpty()
 
+    /** One for as long as the list is open, whatever its filter is. */
+    private val scoresOfList = MdbListScoresStore.FilterBar()
+
     private val loader = CatalogFilterLoader(
         scope = viewModelScope + Dispatchers.Default.limitedParallelism(1),
         loadPage = ::loadPage,
-        loadFacts = titleFacts::load
+        loadFacts = { titleFacts.load(it, scoresOfList) },
+        retryFacts = { titleFacts.retry(scoresOfList) }
     )
 
     private data class Setup(
@@ -200,6 +205,7 @@ class CatalogBrowseViewModel @Inject constructor(
 
     init {
         posterOptions.bind(viewModelScope)
+        viewModelScope.launch { titleFacts.show(scoresOfList) }
         if (launch != null) {
             viewModelScope.launch { setup.collect { start(launch.row, it) } }
             viewModelScope.launch {

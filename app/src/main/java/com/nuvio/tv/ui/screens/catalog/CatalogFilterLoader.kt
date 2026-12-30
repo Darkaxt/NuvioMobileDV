@@ -57,6 +57,8 @@ internal class CatalogFilterLoader(
     private val loadPage: suspend (CatalogRow) -> CatalogRow?,
     /** The facts of at least one of the titles; those without any are asked about again. Throws when there are none. */
     private val loadFacts: suspend (List<MetaPreview>) -> Map<String, CatalogTitleFacts>,
+    /** The next [loadFacts] may ask again about titles that failed. */
+    private val retryFacts: () -> Unit = {},
 ) {
     private val _state = MutableStateFlow<CatalogFilterLoad?>(null)
     val state: StateFlow<CatalogFilterLoad?> = _state.asStateFlow()
@@ -106,7 +108,9 @@ internal class CatalogFilterLoader(
 
     fun retry() {
         scope.launch {
-            _state.value = _state.value?.copy(failure = null) ?: return@launch
+            val current = _state.value ?: return@launch
+            if (current.failure == CatalogFilterFailure.SCORES) retryFacts()
+            _state.value = current.copy(failure = null)
             checkedAtUserAction = row?.items?.size ?: 0
             fill()
         }

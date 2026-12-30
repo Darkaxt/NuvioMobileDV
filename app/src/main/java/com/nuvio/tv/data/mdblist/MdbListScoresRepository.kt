@@ -94,11 +94,10 @@ internal class MdbListScoresRepository(
 
     /**
      * Waits until at least one of [titles] has its answer, and gives all that are there. Those without one are asked
-     * about; it throws when none of them can be answered now.
+     * about, but one that failed for the list of [bar] only after [retry]; it throws when none can be answered now.
      */
-    suspend fun load(titles: List<MdbListTitleRef>): Map<MdbListTitleRef, MdbListTitleScores> {
+    suspend fun load(titles: List<MdbListTitleRef>, bar: MdbListScoresStore.FilterBar): Map<MdbListTitleRef, MdbListTitleScores> {
         awaitSettings()
-        val bar = MdbListScoresStore.FilterBar()
         val session = state.value.session
         try {
             store.request(titles, bar)
@@ -114,6 +113,11 @@ internal class MdbListScoresRepository(
             store.request(emptyList(), bar)
         }
     }
+
+    fun retry(bar: MdbListScoresStore.FilterBar) = store.retry(bar)
+
+    /** The list of [bar] is open until this is cancelled; then its failures are forgotten. */
+    suspend fun showFilterBar(bar: MdbListScoresStore.FilterBar): Nothing = store.showFilterBar(bar)
 
     /** After the start or a change of profile the settings come from the disk first. */
     private suspend fun awaitSettings() {

@@ -28,6 +28,7 @@ class CatalogFilterLoaderTest {
     private var failsPages = false
     private val factRequests = mutableListOf<Int>()
     private var failsFacts = false
+    private var factRetries = 0
     private var cancelsFacts = false
     private var unanswered = emptySet<String>()
 
@@ -84,6 +85,7 @@ class CatalogFilterLoaderTest {
         loader.retry()
         runCurrent()
         assertNull(loader.load.failure)
+        assertEquals(0, factRetries)
         // The request made meanwhile still counts: 40 more than the two titles shown then.
         assertEquals(42, loader.load.result.items.size)
     }
@@ -96,11 +98,13 @@ class CatalogFilterLoaderTest {
         loader.start(request(filter))
         runCurrent()
         assertEquals(CatalogFilterFailure.SCORES, loader.load.failure)
+        assertEquals(0, factRetries)
 
         failsFacts = false
         factRequests.clear()
         loader.retry()
         runCurrent()
+        assertEquals(1, factRetries)
         assertEquals(listOf(20, 20, 20), factRequests)
         assertEquals(30, loader.load.result.items.size)
         assertEquals(0, loader.load.result.missingDataCount)
@@ -201,7 +205,8 @@ class CatalogFilterLoaderTest {
             val answered = items.filter { it.id !in unanswered }
             unanswered = emptySet()
             answered.associate { it.filterKey to CatalogTitleFacts(mapOf("trakt" to if (it.id.last() in '0'..'4') 90 else 70)) }
-        }
+        },
+        retryFacts = { factRetries++ }
     )
 
     private fun request(filter: CatalogFilter) =

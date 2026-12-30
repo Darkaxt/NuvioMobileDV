@@ -2,6 +2,7 @@ package com.nuvio.tv.data.repository
 
 import com.nuvio.tv.core.tracking.TrackingExternalIds
 import com.nuvio.tv.data.mdblist.MdbListScoresStorage
+import com.nuvio.tv.data.mdblist.MdbListScoresStore
 import com.nuvio.tv.data.mdblist.MdbListServer
 import com.nuvio.tv.data.mdblist.MdbListTestApp
 import com.nuvio.tv.data.mdblist.MdbListTestScoresServer
@@ -172,15 +173,16 @@ class MDBListRepositoryTest {
         mdbList.body = null
         val app = app(keyOnly.copy(server = pair))
         val facts = MdbListTitleFactsRepository(app.scores, app.settingsDataStore)
+        val bar = MdbListScoresStore.FilterBar()
         val items = (1..3).map { testPreview("tt$it", "movie") }
         app.server.entry = {
             if (it.endsWith("tt3")) MdbListTestScoresServer.without(it, "pending") else MdbListTestScoresServer.ok(it, 70)
         }
-        assertEquals(setOf("tt1", "tt2").map { "movie:$it" }.toSet(), facts.load(items).keys)
-        assertEquals(70, facts.load(items.take(1)).getValue(items[0].filterKey).scores["trakt"])
-        assertEquals("PG", facts.load(items.take(1)).getValue(items[0].filterKey).certification)
+        assertEquals(setOf("tt1", "tt2").map { "movie:$it" }.toSet(), facts.load(items, bar).keys)
+        assertEquals(70, facts.load(items.take(1), bar).getValue(items[0].filterKey).scores["trakt"])
+        assertEquals("PG", facts.load(items.take(1), bar).getValue(items[0].filterKey).certification)
         val before = app.server.questions.size
-        val failure = async { runCatching { facts.load(items.drop(2)) } }
+        val failure = async { runCatching { facts.load(items.drop(2), bar) } }
         advanceTimeBy(60_000)
         assertNotNull(failure.await().exceptionOrNull())
         assertTrue(app.server.questions.size in before + 1..before + 4)
@@ -191,7 +193,38 @@ class MDBListRepositoryTest {
         app.settings.value = keyOnly.copy(enabled = false)
         runCurrent()
         assertNull(facts.scoreSources.first())
-        assertFailsWith<Exception> { facts.load(items) }
+        assertFailsWith<Exception> { facts.load(items, bar) }
+    }
+
+    @Test
+    fun `a title without an answer is asked about again only after Retry or in a new list`() = runTest {
+        val app = app(keyOnly.copy(apiKey = "", server = pair))
+        val facts = MdbListTitleFactsRepository(app.scores, app.settingsDataStore)
+        val bar = MdbListScoresStore.FilterBar()
+        val list = backgroundScope.launch { facts.show(bar) }
+        val items = (1..3).map { testPreview("tt$it", "movie") }
+        val failing = mutableSetOf("tt1", "tt3")
+        app.server.entry = {
+            if (it.substringAfterLast(':') in failing) MdbListTestScoresServer.without(it, "pending") else MdbListTestScoresServer.ok(it, 70)
+        }
+        suspend fun asked(vararg wanted: Int): List<String> {
+            val before = app.server.questions.size
+            val load = async { runCatching { facts.load(wanted.map { items[it - 1] }, bar) } }
+            advanceTimeBy(60_000)
+            load.await()
+            return app.server.questions.drop(before).flatMap { it.titles }.map { it.substringAfterLast(':') }.distinct()
+        }
+        assertEquals(listOf("tt1"), asked(1))
+        assertEquals(listOf("tt2"), asked(1, 2))
+        assertEquals(emptyList<String>(), asked(1))
+        failing -= "tt1"
+        facts.retry(bar)
+        assertEquals(listOf("tt1"), asked(1))
+        assertEquals(listOf("tt3"), asked(3))
+        assertEquals(emptyList<String>(), asked(3))
+        list.cancel()
+        runCurrent()
+        assertEquals(listOf("tt3"), asked(3))
     }
 
     @Test

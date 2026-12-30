@@ -27,7 +27,11 @@ import kotlin.test.assertEquals
 internal class MdbListTestScoresStorage : MdbListScoresStorage {
     val files = mutableMapOf<String, String>()
     override fun read(name: String): String? = files[name]
-    override fun write(name: String, value: String) { files[name] = value }
+    var beforeWrite: (name: String) -> Unit = {}
+    override fun write(name: String, value: String) {
+        beforeWrite(name)
+        files[name] = value
+    }
     var beforeClear: (name: String) -> Unit = {}
     override fun clear(name: String) {
         beforeClear(name)

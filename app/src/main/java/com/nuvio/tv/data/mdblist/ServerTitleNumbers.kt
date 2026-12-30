@@ -1,5 +1,6 @@
 package com.nuvio.tv.data.mdblist
 
+import android.util.Log
 import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.core.tracking.TrackingExternalIds
 import kotlinx.coroutines.CoroutineScope
@@ -65,11 +66,14 @@ internal class ServerTitleNumbers(
                 if (_known.value.generation != now.generation) return@synchronized
                 load()
                 val kept = (_known.value.kept - id + (id to numbers)).entries.toList().takeLast(maxKept).associate { it.key to it.value }
-                storage.write(
-                    MdbListScoresStorage.SERVER_TITLES,
-                    json.encodeToString(kept.map { (title, own) -> StoredTitle(title, own.imdb, own.tmdb) }),
-                )
-                _known.update { it.copy(kept = kept) }
+                // Without room on the device it stays one of the seen titles, and is tried again the next time.
+                runCatching {
+                    storage.write(
+                        MdbListScoresStorage.SERVER_TITLES,
+                        json.encodeToString(kept.map { (title, own) -> StoredTitle(title, own.imdb, own.tmdb) }),
+                    )
+                }.onSuccess { _known.update { it.copy(kept = kept) } }
+                    .onFailure { Log.w(SCORES_LOG_TAG, "The numbers of a server title could not be saved") }
             }
         }
     }
