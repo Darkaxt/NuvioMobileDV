@@ -11,6 +11,7 @@ import android.util.Log
 import androidx.tvprovider.media.tv.Channel
 import androidx.tvprovider.media.tv.PreviewProgram
 import androidx.tvprovider.media.tv.TvContractCompat
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.MainActivity
 import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.WatchProgress
@@ -127,90 +128,95 @@ class AndroidTvChannelManager @Inject constructor(
      */
     suspend fun reconcile(items: List<WatchProgress>) = withContext(Dispatchers.IO) {
         if (!isSupported()) return@withContext
+        val account = AccountWrites.currentTicket()
         runCatching {
             val channelId = ensureChannel() ?: return@runCatching
-            val existing = queryExistingPrograms(channelId)
-            val desiredKeys = items.map { progressKey(it) }.toSet()
-
-            for ((key, rowIds) in existing) {
-                if (key !in desiredKeys) {
-                    rowIds.forEach { rowId ->
-                        context.contentResolver.delete(
-                            TvContractCompat.buildPreviewProgramUri(rowId), null, null
-                        )
-                        Log.d(TAG, "Removed program key=$key rowId=$rowId")
-                    }
-                    syncedProgramFingerprints.remove(key)
-                }
-            }
-
-            items.forEachIndexed { index, progress ->
-                val key = progressKey(progress)
-                val rowIds = existing[key]
-
-                val (imageUri, _) = when {
-                    !progress.backdrop.isNullOrBlank() -> progress.backdrop to TvContractCompat.PreviewPrograms.ASPECT_RATIO_16_9
-                    !progress.poster.isNullOrBlank() -> progress.poster to TvContractCompat.PreviewPrograms.ASPECT_RATIO_2_3
-                    else -> null to null
-                }
-                val positionMs = if (progress.position > 0) {
-                    progress.position.toInt()
-                } else {
-                    (progress.progressPercent?.let { it / 100f * progress.duration }?.toLong() ?: 0L).toInt()
-                }
-
-                val newFingerprint = ChannelProgramFingerprint(
-                    title = progress.name,
-                    position = positionMs,
-                    duration = progress.duration.toInt(),
-                    imageUri = imageUri,
-                    logoUri = progress.logo,
-                    sortOrder = index,
-                    season = progress.season,
-                    episode = progress.episode,
-                    lastEngagementTime = progress.lastWatched
-                )
-                val oldFingerprint = syncedProgramFingerprints[key]
-
-                if (!rowIds.isNullOrEmpty() && oldFingerprint != null &&
-                    oldFingerprint.title == newFingerprint.title &&
-                    oldFingerprint.imageUri == newFingerprint.imageUri &&
-                    oldFingerprint.logoUri == newFingerprint.logoUri &&
-                    oldFingerprint.sortOrder == newFingerprint.sortOrder &&
-                    oldFingerprint.season == newFingerprint.season &&
-                    oldFingerprint.episode == newFingerprint.episode &&
-                    oldFingerprint.duration == newFingerprint.duration &&
-                    abs((oldFingerprint.position ?: 0) - (newFingerprint.position ?: 0)) < 2_000
-                ) {
-                    // Item already in sync, skip database update to prevent waking up launcher
-                    return@forEachIndexed
-                }
-
-                val values = buildProgramValues(progress, channelId, index, key)
-                if (!rowIds.isNullOrEmpty()) {
-                    val primaryRowId = rowIds.first()
-                    // UPDATE the existing program row in place — keeping its row ID stable.
-                    context.contentResolver.update(
-                        TvContractCompat.buildPreviewProgramUri(primaryRowId), values, null, null
-                    )
-                    // If there are duplicate rows for the same key, delete them to clean up the database.
-                    if (rowIds.size > 1) {
-                        rowIds.drop(1).forEach { extraRowId ->
-                            context.contentResolver.delete(
-                                TvContractCompat.buildPreviewProgramUri(extraRowId), null, null
-                            )
-                            Log.d(TAG, "Removed duplicate program key=$key rowId=$extraRowId")
-                        }
-                    }
-                } else {
-                    context.contentResolver.insert(
-                        TvContractCompat.PreviewPrograms.CONTENT_URI, values
-                    )
-                }
-                syncedProgramFingerprints[key] = newFingerprint
-                Log.d(TAG, "${if (!rowIds.isNullOrEmpty()) "Updated" else "Inserted"} program key=$key pos=${values.getAsInteger("last_playback_position_millis")} dur=${values.getAsInteger("duration_millis")} pct=${progress.progressPercent}")
-            }
+            AccountWrites.writeNow(account) { publish(channelId, items) }
         }.onFailure { Log.w(TAG, "reconcile failed", it) }
+    }
+
+    private fun publish(channelId: Long, items: List<WatchProgress>) {
+        val existing = queryExistingPrograms(channelId)
+        val desiredKeys = items.map { progressKey(it) }.toSet()
+
+        for ((key, rowIds) in existing) {
+            if (key !in desiredKeys) {
+                rowIds.forEach { rowId ->
+                    context.contentResolver.delete(
+                        TvContractCompat.buildPreviewProgramUri(rowId), null, null
+                    )
+                    Log.d(TAG, "Removed program key=$key rowId=$rowId")
+                }
+                syncedProgramFingerprints.remove(key)
+            }
+        }
+
+        items.forEachIndexed { index, progress ->
+            val key = progressKey(progress)
+            val rowIds = existing[key]
+
+            val (imageUri, _) = when {
+                !progress.backdrop.isNullOrBlank() -> progress.backdrop to TvContractCompat.PreviewPrograms.ASPECT_RATIO_16_9
+                !progress.poster.isNullOrBlank() -> progress.poster to TvContractCompat.PreviewPrograms.ASPECT_RATIO_2_3
+                else -> null to null
+            }
+            val positionMs = if (progress.position > 0) {
+                progress.position.toInt()
+            } else {
+                (progress.progressPercent?.let { it / 100f * progress.duration }?.toLong() ?: 0L).toInt()
+            }
+
+            val newFingerprint = ChannelProgramFingerprint(
+                title = progress.name,
+                position = positionMs,
+                duration = progress.duration.toInt(),
+                imageUri = imageUri,
+                logoUri = progress.logo,
+                sortOrder = index,
+                season = progress.season,
+                episode = progress.episode,
+                lastEngagementTime = progress.lastWatched
+            )
+            val oldFingerprint = syncedProgramFingerprints[key]
+
+            if (!rowIds.isNullOrEmpty() && oldFingerprint != null &&
+                oldFingerprint.title == newFingerprint.title &&
+                oldFingerprint.imageUri == newFingerprint.imageUri &&
+                oldFingerprint.logoUri == newFingerprint.logoUri &&
+                oldFingerprint.sortOrder == newFingerprint.sortOrder &&
+                oldFingerprint.season == newFingerprint.season &&
+                oldFingerprint.episode == newFingerprint.episode &&
+                oldFingerprint.duration == newFingerprint.duration &&
+                abs((oldFingerprint.position ?: 0) - (newFingerprint.position ?: 0)) < 2_000
+            ) {
+                // Item already in sync, skip database update to prevent waking up launcher
+                return@forEachIndexed
+            }
+
+            val values = buildProgramValues(progress, channelId, index, key)
+            if (!rowIds.isNullOrEmpty()) {
+                val primaryRowId = rowIds.first()
+                // UPDATE the existing program row in place — keeping its row ID stable.
+                context.contentResolver.update(
+                    TvContractCompat.buildPreviewProgramUri(primaryRowId), values, null, null
+                )
+                // If there are duplicate rows for the same key, delete them to clean up the database.
+                if (rowIds.size > 1) {
+                    rowIds.drop(1).forEach { extraRowId ->
+                        context.contentResolver.delete(
+                            TvContractCompat.buildPreviewProgramUri(extraRowId), null, null
+                        )
+                        Log.d(TAG, "Removed duplicate program key=$key rowId=$extraRowId")
+                    }
+                }
+            } else {
+                context.contentResolver.insert(
+                    TvContractCompat.PreviewPrograms.CONTENT_URI, values
+                )
+            }
+            syncedProgramFingerprints[key] = newFingerprint
+            Log.d(TAG, "${if (!rowIds.isNullOrEmpty()) "Updated" else "Inserted"} program key=$key pos=${values.getAsInteger("last_playback_position_millis")} dur=${values.getAsInteger("duration_millis")} pct=${progress.progressPercent}")
+        }
     }
 
     /** Removes all preview programs from our channel (used on sign-out / history clear). */

@@ -103,7 +103,8 @@ class AccountSignOutTest {
         context, factory, mockk(relaxed = true), mockk(relaxed = true), emptySet(), mockk(relaxed = true),
         AccountSessionCleaner(
             context, { tracker }, { addons }, { mockk(relaxed = true) }, { mockk(relaxed = true) },
-            { mockk(relaxed = true) }, { mockk(relaxed = true) }, positions, sessions, http, addonHttp
+            { mockk(relaxed = true) }, { mockk(relaxed = true) }, positions, sessions,
+            { mockk(relaxed = true) }
         )
     )
 

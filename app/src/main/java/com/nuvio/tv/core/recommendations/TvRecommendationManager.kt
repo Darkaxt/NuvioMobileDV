@@ -41,7 +41,10 @@ class TvRecommendationManager @Inject constructor(
 
     // Latest progress seen while frames are on screen. Leanback IPC is deferred until playback
     // stops so the provider write does not hitch the player, and so the position is not dropped.
+    @Volatile
     private var pendingWatchNext: WatchProgress? = null
+
+    @Volatile
     private var pendingWatchNextAccount = AccountWrites.ticket()
 
     init {
@@ -93,55 +96,70 @@ class TvRecommendationManager @Inject constructor(
 
     suspend fun updateWatchNext(items: List<WatchProgress>) {
         if (!isTvDevice()) return
+        val account = AccountWrites.currentTicket()
         mutex.withLock {
             withContext(Dispatchers.IO) {
                 try {
                     val posterPattern = recommendationPosterPattern()
                     val decorated = items.withCustomPosterArt(posterPattern, rpdbImdbIds)
-                    val currentInternalIds = decorated.map { programBuilder.watchNextId(it) }.toSet()
-                    val existingInternalIds = programBuilder.getAllWatchNextInternalIds()
-
-                    // Remove only stale programs that are no longer in CW
-                    (existingInternalIds - currentInternalIds).forEach { staleId ->
-                        programBuilder.removeWatchNextProgram(staleId)
-                        syncedFingerprints.remove(staleId)
-                    }
-
-                    // Upsert current CW programs only if they actually changed
-                    decorated.forEach { p ->
-                        val id = programBuilder.watchNextId(p)
-                        val newFingerprint = ProgramFingerprint(
-                            title = p.name,
-                            position = p.position,
-                            duration = p.duration,
-                            poster = p.poster,
-                            backdrop = p.backdrop,
-                            season = p.season,
-                            episode = p.episode
-                        )
-                        val oldFingerprint = syncedFingerprints[id]
-                        if (oldFingerprint != null &&
-                            oldFingerprint.title == newFingerprint.title &&
-                            oldFingerprint.poster == newFingerprint.poster &&
-                            oldFingerprint.backdrop == newFingerprint.backdrop &&
-                            oldFingerprint.season == newFingerprint.season &&
-                            oldFingerprint.episode == newFingerprint.episode &&
-                            oldFingerprint.duration == newFingerprint.duration &&
-                            abs(oldFingerprint.position - newFingerprint.position) < 2_000L
-                        ) {
-                            // No meaningful change: skip database update to prevent waking up launcher
-                            return@forEach
-                        }
-
-                        val program = programBuilder.buildWatchNextProgram(p)
-                        programBuilder.upsertWatchNextProgram(program, id)
-                        syncedFingerprints[id] = newFingerprint
-                    }
+                    AccountWrites.writeNow(account) { publishWatchNext(decorated) }
                 } catch (e: Exception) {
                     Log.w(TAG, "updateWatchNext failed", e)
                 }
             }
         }
+    }
+
+    private fun publishWatchNext(decorated: List<WatchProgress>) {
+        val currentInternalIds = decorated.map { programBuilder.watchNextId(it) }.toSet()
+        val existingInternalIds = programBuilder.getAllWatchNextInternalIds()
+
+        // Remove only stale programs that are no longer in CW
+        (existingInternalIds - currentInternalIds).forEach { staleId ->
+            programBuilder.removeWatchNextProgram(staleId)
+            syncedFingerprints.remove(staleId)
+        }
+
+        // Upsert current CW programs only if they actually changed
+        decorated.forEach { p ->
+            val id = programBuilder.watchNextId(p)
+            val newFingerprint = ProgramFingerprint(
+                title = p.name,
+                position = p.position,
+                duration = p.duration,
+                poster = p.poster,
+                backdrop = p.backdrop,
+                season = p.season,
+                episode = p.episode
+            )
+            val oldFingerprint = syncedFingerprints[id]
+            if (oldFingerprint != null &&
+                oldFingerprint.title == newFingerprint.title &&
+                oldFingerprint.poster == newFingerprint.poster &&
+                oldFingerprint.backdrop == newFingerprint.backdrop &&
+                oldFingerprint.season == newFingerprint.season &&
+                oldFingerprint.episode == newFingerprint.episode &&
+                oldFingerprint.duration == newFingerprint.duration &&
+                abs(oldFingerprint.position - newFingerprint.position) < 2_000L
+            ) {
+                // No meaningful change: skip database update to prevent waking up launcher
+                return@forEach
+            }
+
+            val program = programBuilder.buildWatchNextProgram(p)
+            programBuilder.upsertWatchNextProgram(program, id)
+            syncedFingerprints[id] = newFingerprint
+        }
+    }
+
+    /**
+     * For a sign-out: empties the Watch Next row, which outlives the app. What still waits for its poster holds the
+     * lock, so it is not waited for: it can no longer publish.
+     */
+    fun forgetAccount() {
+        pendingWatchNext = null
+        syncedFingerprints.clear()
+        if (isTvDevice()) programBuilder.clearAllWatchNextPrograms()
     }
 
     suspend fun updateSingleWatchNextProgram(progress: WatchProgress) {

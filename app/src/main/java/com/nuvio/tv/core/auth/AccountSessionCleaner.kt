@@ -10,14 +10,14 @@ import com.nuvio.tv.core.cloud.CloudLibraryPlaybackProgressStore
 import com.nuvio.tv.core.cloud.CloudLibraryPlaybackSessionStore
 import com.nuvio.tv.core.network.AccountHttpCaches
 import com.nuvio.tv.core.player.ExternalPlaybackTracker
+import com.nuvio.tv.core.recommendations.TvRecommendationManager
+import com.nuvio.tv.core.runtime.PluginRuntimeHooks
 import com.nuvio.tv.data.local.AccountStores
 import com.nuvio.tv.data.repository.AddonRepositoryImpl
 import dagger.Lazy
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
-import javax.inject.Named
 import javax.inject.Singleton
-import okhttp3.OkHttpClient
 
 /**
  * What a sign-out clears outside the settings of the profiles. Not on the main thread.
@@ -34,8 +34,7 @@ class AccountSessionCleaner @Inject constructor(
     private val simkl: Lazy<SimklSyncRepository>,
     private val cloudPositions: CloudLibraryPlaybackProgressStore,
     private val cloudSessions: CloudLibraryPlaybackSessionStore,
-    private val httpClient: OkHttpClient,
-    @param:Named("addonPermissive") private val addonHttpClient: OkHttpClient
+    private val recommendations: Lazy<TvRecommendationManager>
 ) {
     /** Before the settings are cleared: a playback that still runs must not save into the empty ones. */
     suspend fun forgetPlayback() {
@@ -43,6 +42,7 @@ class AccountSessionCleaner @Inject constructor(
         // The sessions first: without one, no position is saved.
         attempt("cloud library sessions") { cloudSessions.clear() }
         attempt("cloud library positions") { cloudPositions.clear() }
+        attempt("the Watch Next row of the system") { recommendations.get().forgetAccount() }
     }
 
     /** What is kept in memory of what was watched. After the keys of the trackers are cleared, or they fill it again. */
@@ -59,7 +59,8 @@ class AccountSessionCleaner @Inject constructor(
         AccountStores.clearedByName.forEach { name ->
             attempt(name) { context.getSharedPreferences(name, Context.MODE_PRIVATE).edit().clear().commit() }
         }
-        attempt("HTTP caches") { AccountHttpCaches.clear(httpClient, addonHttpClient) }
+        attempt("extensions") { PluginRuntimeHooks.forgetAccount(context) }
+        attempt("HTTP caches") { AccountHttpCaches.clear(context.cacheDir) }
     }
 
     private suspend fun attempt(what: String, clear: suspend () -> Unit) {

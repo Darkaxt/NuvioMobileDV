@@ -8,6 +8,7 @@ import android.database.Cursor
 import android.net.Uri
 import android.media.tv.TvContract
 import androidx.tvprovider.media.tv.TvContractCompat
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.domain.model.WatchProgress
 import io.mockk.coEvery
 import io.mockk.every
@@ -17,6 +18,7 @@ import io.mockk.mockkStatic
 import io.mockk.unmockkAll
 import io.mockk.verify
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
 import org.junit.After
 import org.junit.Before
 import org.junit.Test
@@ -172,6 +174,22 @@ class AndroidTvChannelManagerTest {
         verify(exactly = 1) { ContentUris.withAppendedId(any(), 100L) }
         verify(exactly = 1) { contentResolver.update(any(), any(), null, null) }
         verify(exactly = 1) { contentResolver.delete(any(), null, null) }
+    }
+
+    @Test
+    fun `reconcile publishes nothing of an account that has signed out`() = runTest {
+        setupLeanback()
+        setupChannelExists()
+        stubProgramQuery(existingRows = mapOf("tt002" to 77L))
+        val account = AccountWrites.ticket()
+        AccountWrites.cleanUp {}
+
+        withContext(account) { manager.reconcile(listOf(fakeProgress("tt001", "movie"))) }
+        verify(exactly = 0) { contentResolver.insert(any(), any()) }
+        verify(exactly = 0) { contentResolver.delete(any(), any(), any()) }
+
+        manager.reconcile(listOf(fakeProgress("tt001", "movie")))
+        verify(exactly = 1) { contentResolver.insert(any(), any()) }
     }
 
     // --- helpers ---
