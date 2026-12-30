@@ -9,6 +9,8 @@ import com.nuvio.app.features.details.MetaDetailsRepository
 import com.nuvio.app.features.details.MetaVideo
 import com.nuvio.app.features.details.MetadataFetchInFlightCoordinator
 import com.nuvio.app.features.home.MetaPreview
+import com.nuvio.app.features.mdblist.PlatformMdbListAuthPersistence
+import com.nuvio.app.features.mdblist.PlatformMdbListSyncStorage
 import com.nuvio.app.features.profiles.ProfilePreload
 import com.nuvio.app.features.profiles.ProfileRepository
 import com.nuvio.app.features.profiles.ProfileStorage
@@ -19,6 +21,8 @@ import com.nuvio.app.features.servers.ServerRepository
 import com.nuvio.app.features.servers.ServerSession
 import com.nuvio.app.features.servers.ServerSignIn
 import com.nuvio.app.features.servers.ServerStorage
+import com.nuvio.app.features.simkl.SimklAuthStorage
+import com.nuvio.app.features.simkl.SimklSyncStorage
 import com.nuvio.app.features.tracking.TrackingAuthProvider
 import com.nuvio.app.features.tracking.TrackingProgressProvider
 import com.nuvio.app.features.tracking.TrackingProgressSnapshot
@@ -72,6 +76,10 @@ class SignOutBetweenStepsTest {
         ProfileStorage.initialize(context)
         PlatformLocalAccountDataCleaner.initialize(context)
         ServerStorage.initialize(context)
+        PlatformMdbListAuthPersistence.initialize(context)
+        PlatformMdbListSyncStorage.initialize(context)
+        SimklAuthStorage.initialize(context)
+        SimklSyncStorage.initialize(context)
         WatchProgressStorage.initialize(context)
         WatchedStorage.initialize(context)
         LocalAccountDataCleaner.wipe()
