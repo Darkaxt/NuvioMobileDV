@@ -22,10 +22,14 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import com.nuvio.tv.core.tracking.TrackingExternalIds
 import com.nuvio.tv.data.mdblist.ListScore
@@ -43,6 +47,7 @@ import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.WatchProgress
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
+import com.nuvio.tv.ui.screens.home.NextUpInfo
 import com.nuvio.tv.ui.theme.NuvioTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -109,7 +114,7 @@ class PosterScoresOverlayTest {
         assertEquals(
             listOf(
                 "T1, IMDb 81%, Trakt 77%", "T1, IMDb 81%, Trakt 77%", "T1, This list 64%, IMDb 81%, Trakt 77%",
-                "IMDb 81%, Trakt 77%", "T2"
+                "tt1, 1h 39m left, IMDb 81%, Trakt 77%", "T2"
             ),
             compose.spokenCards()
         )
@@ -123,7 +128,32 @@ class PosterScoresOverlayTest {
                 ContinueWatchingCard(watching("tt1"), {}, {}, cardStyle = ContinueWatchingCardStyle.CARD)
             }
         }
-        assertEquals(listOf("IMDb 81%", ""), compose.spokenCards())
+        assertEquals(listOf("tt1, 1h 39m left, IMDb 81%", ""), compose.spokenCards())
+        // The landscape card has nothing but its texts, which are read as they are.
+        compose.onNode(isCard and hasText("tt1") and hasText("1h 39m left") and hasContentDescription("IMDb", substring = true).not()).assertExists()
+    }
+
+    @Test
+    fun `continue watching says title, episode and state before the scores, or without any`() {
+        val episode = ContinueWatchingItem.NextUp(
+            NextUpInfo(
+                contentId = "tt1", contentType = "series", name = "Series", poster = poster, backdrop = null, logo = null, videoId = "tt1:2:3",
+                season = 2, episode = 3, episodeTitle = "Third", thumbnail = null, lastWatched = 1, sortTimestamp = 1
+            )
+        )
+        val styles = listOf(ContinueWatchingCardStyle.POSTER, ContinueWatchingCardStyle.WIDE)
+        val source = TestPosterScores(null, 1 to mapOf("imdb" to 81))
+        var opened = 0
+        show(source) {
+            Column { styles.forEach { ContinueWatchingCard(episode, { opened++ }, {}, cardWidth = 126.dp, imageHeight = 189.dp, cardStyle = it) } }
+        }
+        val texts = "Series, S2 E3, Third, Next"
+        assertEquals(listOf(texts, texts), compose.spokenCards())
+        source.sites.value = listOf("imdb")
+        compose.waitUntil(5_000) { compose.spokenCards().all { "IMDb" in it } }
+        assertEquals(listOf("$texts, IMDb 81%", "$texts, IMDb 81%"), compose.spokenCards())
+        compose.onAllNodes(isCard)[0].performSemanticsAction(SemanticsActions.OnClick)
+        assertEquals(1, opened)
     }
 
     @Test
@@ -136,10 +166,10 @@ class PosterScoresOverlayTest {
                 GridContentCard(film(1).copy(id = served), onClick = {})
             }
         }
-        assertEquals(listOf("", "T1"), compose.spokenCards())
+        assertEquals(listOf("$served, 1h 39m left", "T1"), compose.spokenCards())
         source.numbers.value = ServerTitleNumbers.Known(seen = mapOf(served to TrackingExternalIds(imdb = "tt2")))
         compose.waitForIdle()
-        assertEquals(listOf("IMDb 72%", "T1, IMDb 72%"), compose.spokenCards())
+        assertEquals(listOf("$served, 1h 39m left, IMDb 72%", "T1, IMDb 72%"), compose.spokenCards())
     }
 
     @Test

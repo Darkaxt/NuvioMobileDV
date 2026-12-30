@@ -1,5 +1,7 @@
 package com.nuvio.tv.ui.components
 
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import com.nuvio.tv.ui.screens.home.shuffleFocusKey
 
 import android.view.KeyEvent as AndroidKeyEvent
@@ -632,6 +634,13 @@ fun ContinueWatchingCard(
     val bgCardColor = NuvioTheme.colors.BackgroundCard
     val backgroundPainter = remember(bgCardColor) { androidx.compose.ui.graphics.painter.ColorPainter(bgCardColor) }
 
+    // The scores have a description, which would be read instead of the texts; so the texts come first as one.
+    val spoken = if (isPosterStyle || isWideStyle) {
+        listOfNotNull(titleText, episodeStr, episodeTitle, badgeText).filter { it.isNotBlank() }.distinct().joinToString()
+    } else {
+        null
+    }
+
     LightweightCard(
         onClick = {
             if (longPressTriggered) {
@@ -642,6 +651,7 @@ fun ContinueWatchingCard(
         },
         modifier = modifier
             .width(cardWidth)
+            .semantics { spoken?.let { contentDescription = it } }
             .recompositionHighlighter()
             .onPreviewKeyEvent { event ->
                 val native = event.nativeKeyEvent
