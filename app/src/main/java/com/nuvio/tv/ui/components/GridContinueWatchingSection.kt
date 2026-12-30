@@ -36,6 +36,7 @@ import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.R
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.ContinueWatchingCardStyle
 import com.nuvio.tv.ui.screens.home.ContinueWatchingItem
 import kotlin.math.abs
@@ -108,6 +109,7 @@ fun GridContinueWatchingSection(
             }
         }
 
+        val scoresAround = rememberPosterScoresList(PosterScoresList.ofContinueWatching(items))
         LazyRow(
             state = listState,
             modifier = Modifier
@@ -162,6 +164,7 @@ fun GridContinueWatchingSection(
                     cardStyle = cardStyle,
                     cornerRadius = cornerRadius,
                     isFocused = isCardFocused,
+                    scoresAround = scoresAround,
                     modifier = focusModifier
                         .onFocusChanged { focusState ->
                             isCardFocused = focusState.isFocused

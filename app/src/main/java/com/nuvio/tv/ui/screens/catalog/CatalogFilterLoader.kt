@@ -1,5 +1,6 @@
 package com.nuvio.tv.ui.screens.catalog
 
+import com.nuvio.tv.data.mdblist.ListScore
 import com.nuvio.tv.domain.model.CATALOG_AUTO_LOAD_BUDGET
 import com.nuvio.tv.domain.model.CatalogFilter
 import com.nuvio.tv.domain.model.CatalogFilterResult
@@ -27,6 +28,8 @@ data class CatalogFilterLoad(
     /** Stopped after [CATALOG_AUTO_LOAD_BUDGET] titles without user action; more can be checked. */
     val isPaused: Boolean = false,
     val failure: CatalogFilterFailure? = null,
+    /** The number each title was sorted or filtered with, for its poster. */
+    val listScores: Map<String, ListScore> = emptyMap(),
 ) {
     val isComplete: Boolean
         get() = !row.hasMore && result.pending.isEmpty() && !isLoading && failure == null
@@ -40,6 +43,8 @@ internal data class CatalogFilterRequest(
     val filter: CatalogFilter,
     val canLoadFacts: (MetaPreview) -> Boolean,
     val isVisible: (MetaPreview) -> Boolean = { true },
+    /** The site behind the list's own numbers. */
+    val listOrigin: String? = null,
 )
 
 /**
@@ -81,7 +86,8 @@ internal class CatalogFilterLoader(
         scope.launch {
             isWatched = newIsWatched
             val current = _state.value ?: return@launch
-            _state.value = current.copy(result = evaluate() ?: return@launch)
+            val result = evaluate() ?: return@launch
+            _state.value = current.copy(result = result, listScores = listScores(result))
             // Hiding watched titles can empty a page that was full.
             if (current.failure == null && !current.isPaused) fill()
         }
@@ -117,6 +123,9 @@ internal class CatalogFilterLoader(
         )
     }
 
+    private fun listScores(result: CatalogFilterResult): Map<String, ListScore> =
+        request?.let { catalogListScores(result.items, it.filter, facts, it.listOrigin) }.orEmpty()
+
     private fun fill() {
         if (job?.isActive == true) return
         job = scope.launch {
@@ -124,7 +133,7 @@ internal class CatalogFilterLoader(
                 val request = request ?: return@launch
                 val current = row ?: return@launch
                 val result = evaluate() ?: return@launch
-                val state = CatalogFilterLoad(row = current, result = result, isLoading = true)
+                val state = CatalogFilterLoad(row = current, result = result, isLoading = true, listScores = listScores(result))
                 if (result.pending.isNotEmpty()) {
                     _state.value = state
                     val loaded = try {

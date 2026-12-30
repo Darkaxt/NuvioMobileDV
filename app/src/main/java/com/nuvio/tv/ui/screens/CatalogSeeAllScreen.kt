@@ -57,11 +57,13 @@ import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
 import com.nuvio.tv.ui.components.nuvioCardDepth
 import com.nuvio.tv.ui.components.PosterCardDefaults
+import com.nuvio.tv.ui.components.rememberPosterScoresList
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.screens.home.HomeEvent
 import com.nuvio.tv.ui.screens.home.HomeViewModel
 import com.nuvio.tv.ui.screens.search.SearchEvent
 import com.nuvio.tv.ui.screens.search.SearchViewModel
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.legacyKey
 import com.nuvio.tv.domain.model.stableItemKeys
@@ -236,6 +238,7 @@ fun CatalogSeeAllScreen(
             val seeAllItemKeys = remember(catalogRow?.items) {
                 catalogRow?.stableItemKeys().orEmpty()
             }
+            val scoresAround = rememberPosterScoresList(PosterScoresList.of(catalogRow?.items.orEmpty()))
             Box(modifier = Modifier.fillMaxSize()) {
                 LazyVerticalGrid(
                     state = gridState,
@@ -268,6 +271,7 @@ fun CatalogSeeAllScreen(
                         val itemFocusKey = catalogItemFocusKey(item)
                         GridContentCard(
                             item = item,
+                            scoresAround = scoresAround,
                             posterCardStyle = posterCardStyle,
                             showLabel = uiState.posterLabelsEnabled,
                             isWatched = isWatched,

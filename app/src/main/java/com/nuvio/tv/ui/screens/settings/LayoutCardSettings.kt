@@ -337,7 +337,9 @@ internal fun LayoutCustomPosterSection(
     uiState: LayoutSettingsUiState,
     onEvent: (LayoutSettingsEvent) -> Unit,
     onConfigureViaPhone: () -> Unit,
-    focusRequester: FocusRequester
+    focusRequester: FocusRequester,
+    /** Why the address is kept without being used. */
+    unusedNote: String? = null
 ) {
     val pattern = uiState.customPosterUrlPattern
     val isActive = pattern.isNotBlank()
@@ -358,7 +360,7 @@ internal fun LayoutCustomPosterSection(
     }
     SettingsActionRow(
         title = stringResource(R.string.layout_custom_poster_qr),
-        subtitle = if (isActive) stringResource(R.string.layout_custom_poster_active) else null,
+        subtitle = if (isActive) unusedNote ?: stringResource(R.string.layout_custom_poster_active) else null,
         onClick = onConfigureViaPhone,
         modifier = Modifier.focusRequester(focusRequester)
     )

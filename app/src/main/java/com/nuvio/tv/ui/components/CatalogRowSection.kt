@@ -66,6 +66,7 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.Icon
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.CatalogRow
 import com.nuvio.tv.domain.model.stableKey
 import com.nuvio.tv.domain.model.stableItemKeys
@@ -356,7 +357,10 @@ fun CatalogRowSection(
             null
         }
 
-        CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides horizontalBringIntoViewSpec,
+            LocalPosterScoresList provides rememberPosterScoresList(PosterScoresList.of(catalogRow.items))
+        ) {
         LazyRow(
             state = listState,
             modifier = Modifier

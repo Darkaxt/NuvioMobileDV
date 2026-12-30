@@ -86,6 +86,7 @@ import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.R
 import androidx.compose.ui.res.stringResource
 import com.nuvio.tv.ui.components.PosterCardDefaults
+import com.nuvio.tv.ui.components.rememberPosterScoresList
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
@@ -100,6 +101,7 @@ import com.nuvio.tv.ui.screens.home.GridHomeContent
 import com.nuvio.tv.ui.screens.home.HeroBackdropState
 import com.nuvio.tv.ui.screens.home.HomeScreenFocusState
 import com.nuvio.tv.ui.screens.home.key
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.screens.home.ModernHomeContent
 import androidx.compose.runtime.snapshotFlow
@@ -409,6 +411,7 @@ private fun TabbedGridContent(
         }
         currentTab.catalogRow != null -> {
             val items = currentTab.catalogRow.items
+            val scoresAround = rememberPosterScoresList(PosterScoresList.of(items))
             val posterCardStyle = PosterCardStyle(
                 width = uiState.posterCardWidthDp.dp,
                 height = (uiState.posterCardWidthDp * 1.5f).dp,
@@ -511,6 +514,7 @@ private fun TabbedGridContent(
                     val focusReq = itemFocusRequesters.getOrPut(itemKey) { FocusRequester() }
                     GridContentCard(
                         item = item,
+                        scoresAround = scoresAround,
                         posterCardStyle = posterCardStyle,
                         focusRequester = focusReq,
                         isWatched = isItemWatched(item),

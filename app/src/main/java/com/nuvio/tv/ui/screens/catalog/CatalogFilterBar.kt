@@ -255,7 +255,7 @@ private fun sortLabel(sort: CatalogSort): String =
     )
 
 @Composable
-private fun scoreSourceLabel(source: String): String =
+internal fun scoreSourceLabel(source: String): String =
     when (source) {
         "imdb" -> "IMDb"
         "tmdb" -> "TMDB"

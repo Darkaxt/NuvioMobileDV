@@ -240,7 +240,8 @@ class CatalogBrowseViewModel @Inject constructor(
                 },
                 filter = setup.localFilter,
                 canLoadFacts = { setup.hasMdbList && titleFacts.canLoad(it) },
-                isVisible = { !setup.hideUnreleased || !it.isUnreleased(today) }
+                isVisible = { !setup.hideUnreleased || !it.isUnreleased(today) },
+                listOrigin = launch?.source.listScoreOrigin()
             )
         )
     }

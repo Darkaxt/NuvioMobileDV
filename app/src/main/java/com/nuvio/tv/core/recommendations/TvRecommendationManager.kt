@@ -202,7 +202,7 @@ class TvRecommendationManager @Inject constructor(
     }
 
     private suspend fun recommendationPosterPattern(): String {
-        val pattern = layoutPreferenceDataStore.customPosterUrlPattern.first()
+        val pattern = layoutPreferenceDataStore.storedCustomPosterUrlPattern.first()
         val screens = layoutPreferenceDataStore.customPosterEnabledScreens.first()
         return patternForScreen(pattern, CustomPosterScreen.TV_RECOMMENDATIONS, screens)
     }

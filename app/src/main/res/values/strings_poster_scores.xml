@@ -1,0 +1,34 @@
+<resources>
+    <string name="poster_scores_section_title">Scores and Posters</string>
+    <string name="poster_scores_section_description">Scores on posters, and artwork from an external poster service.</string>
+    <string name="poster_scores_title">Scores on posters</string>
+    <string name="poster_scores_own">Our own labels (MDBList)</string>
+    <string name="poster_scores_own_description">The normal poster with up to three labels. The sites and their order are those of the MDBList settings.</string>
+    <string name="poster_scores_own_connect">MDBList ratings have to be switched on first, with an account, an API key or a scores server; until then posters are shown without scores.</string>
+    <string name="poster_scores_service">Rating service</string>
+    <string name="poster_scores_service_description">Posters with printed scores from your own address of a rating service, on the screens it is set for.</string>
+    <string name="poster_scores_service_address">Set the address of a rating service, such as RatingPosterDB, as custom poster source below first.</string>
+    <string name="poster_scores_off">Off</string>
+    <string name="poster_scores_off_description">Posters without scores.</string>
+    <string name="poster_scores_address_unused">Kept, but only used for the Android TV home screen: this is a rating service, and Scores on posters is set to: %1$s.</string>
+    <string name="scores_server_title">Scores server</string>
+    <string name="scores_server_description">Your own server that asks MDBList for all your devices. It is asked first, and MDBList directly only when it cannot be reached. Address and key belong to this profile on this TV and are never synchronised.</string>
+    <string name="scores_server_edit">Address and key</string>
+    <string name="scores_server_address">Address (https)</string>
+    <string name="scores_server_address_invalid">Enter an https address without a user name, a question mark or a #.</string>
+    <string name="scores_server_key">Server key</string>
+    <string name="scores_server_key_kept">Saved. Leave empty to keep it.</string>
+    <string name="scores_server_key_missing">The server is only asked once its key is entered too.</string>
+    <string name="scores_server_check">Check</string>
+    <string name="scores_server_check_description">Asks the saved server once.</string>
+    <string name="scores_server_checking">Checking…</string>
+    <string name="scores_server_connected">Connected.</string>
+    <string name="scores_server_wrong_key">Wrong key: the server refused it. Until the key is changed, MDBList is asked directly.</string>
+    <string name="scores_server_not_reachable">Not reachable: there was no usable answer from this address.</string>
+    <string name="scores_server_no_mdblist_key">The server answers, but has no scores: it has no working MDBList key, or this is the address of something else.</string>
+    <string name="scores_server_phone">Configure via Phone</string>
+    <string name="scores_server_phone_instruction">Scan the QR code with your phone to enter the address and key of your scores server</string>
+    <string name="scores_server_phone_saved">Saved. The TV checks the server now.</string>
+    <string name="scores_server_phone_cleared">Removed.</string>
+    <string name="scores_server_phone_failed">Not saved: the TV did not answer.</string>
+</resources>

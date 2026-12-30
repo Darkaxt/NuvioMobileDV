@@ -30,6 +30,7 @@ import com.nuvio.tv.domain.model.DiscoverLocation
 import com.nuvio.tv.domain.model.EpisodeOptionsOverlayStyle
 import com.nuvio.tv.domain.model.FocusedPosterTrailerPlaybackTarget
 import com.nuvio.tv.domain.model.DetailImdbRatingsVisibility
+import com.nuvio.tv.core.poster.usedPosterAddress
 import com.nuvio.tv.domain.model.HomeLayout
 import com.nuvio.tv.domain.model.HomeImdbRatingsVisibility
 import kotlinx.coroutines.CoroutineScope
@@ -38,6 +39,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.map
@@ -437,9 +439,25 @@ class LayoutPreferenceDataStore @Inject constructor(
         prefs[composeHighlighterEnabledKey] ?: false
     }
 
-    /** Custom poster URL pattern with `{placeholder}` tokens. Empty string means disabled. */
-    val customPosterUrlPattern: Flow<String> = profileFlow { prefs ->
+    /** The custom poster URL pattern as set, for the settings and Android TV's own home screen. */
+    val storedCustomPosterUrlPattern: Flow<String> = profileFlow { prefs ->
         prefs[customPosterUrlPatternKey] ?: ""
+    }
+
+    /**
+     * Custom poster URL pattern with `{placeholder}` tokens. Empty string means disabled, or that it is one of a
+     * rating service and another choice is made for scores on posters.
+     */
+    val customPosterUrlPattern: Flow<String> = profileManager.activeProfileId.flatMapLatest { pid ->
+        combine(
+            factory.get(pid, FEATURE).data,
+            factory.get(pid, PosterScoresSettingsDataStore.FEATURE).data
+        ) { prefs, copy ->
+            usedPosterAddress(
+                prefs[customPosterUrlPatternKey] ?: "",
+                PosterScoresSettingsDataStore.storedPosterScoresChoice(prefs, copy)
+            )
+        }
     }
 
     val customPosterEnabledScreens: Flow<Set<com.nuvio.tv.core.poster.CustomPosterScreen>> = profileFlow { prefs ->

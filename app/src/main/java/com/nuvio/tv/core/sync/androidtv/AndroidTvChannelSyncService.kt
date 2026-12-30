@@ -121,7 +121,7 @@ class AndroidTvChannelSyncService @Inject constructor(
             .getOrDefault(emptyList())
 
         val posterPattern = patternForScreen(
-            layoutPreferenceDataStore.customPosterUrlPattern.first(),
+            layoutPreferenceDataStore.storedCustomPosterUrlPattern.first(),
             CustomPosterScreen.TV_RECOMMENDATIONS,
             layoutPreferenceDataStore.customPosterEnabledScreens.first()
         )

@@ -85,9 +85,11 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
 import coil3.request.crossfade
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PersonDetail
 import com.nuvio.tv.ui.components.GridContentCard
+import com.nuvio.tv.ui.components.rememberPosterScoresList
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.components.PosterCardDefaults
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
@@ -599,6 +601,7 @@ private fun FilmographyRow(
         restoreFocusRequester.requestFocusAfterFrames()
     }
 
+    val scoresAround = rememberPosterScoresList(PosterScoresList.of(credits))
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
@@ -621,6 +624,7 @@ private fun FilmographyRow(
 
             GridContentCard(
                 item = item,
+                scoresAround = scoresAround,
                 onClick = { onItemClick(item) },
                 onLongPress = { onItemLongPress(item) },
                 isWatched = isItemWatched(item),

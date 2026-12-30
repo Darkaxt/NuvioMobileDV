@@ -79,12 +79,14 @@ import com.nuvio.tv.core.tmdb.TmdbEntityKind
 import com.nuvio.tv.core.tmdb.TmdbEntityMediaType
 import com.nuvio.tv.core.tmdb.TmdbEntityRail
 import com.nuvio.tv.core.tmdb.TmdbEntityRailType
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.ui.components.EmptyScreenState
 import com.nuvio.tv.ui.components.ErrorState
 import com.nuvio.tv.ui.components.GridContentCard
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.PosterCardDefaults
+import com.nuvio.tv.ui.components.rememberPosterScoresList
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -566,6 +568,7 @@ private fun EntityRailRow(
                 }
             }
         }
+        val scoresAround = rememberPosterScoresList(PosterScoresList.of(rail.items))
         CompositionLocalProvider(LocalBringIntoViewSpec provides rowBringIntoViewSpec) {
             LazyRow(
                 modifier = Modifier
@@ -596,6 +599,7 @@ private fun EntityRailRow(
                     }
                     GridContentCard(
                         item = item,
+                        scoresAround = scoresAround,
                         onClick = { onItemClick(item) },
                         onLongPress = { onItemLongPress(item) },
                         posterCardStyle = posterCardStyle,

@@ -120,13 +120,16 @@ import com.nuvio.tv.ui.components.continueWatchingImageModel
 import com.nuvio.tv.ui.components.continueWatchingShouldBlur
 import com.nuvio.tv.ui.components.continueWatchingUsesEpisodeThumbnails
 import com.nuvio.tv.ui.components.LocalCardDepthStyle
+import com.nuvio.tv.ui.components.LocalPosterScoresList
 import com.nuvio.tv.ui.components.MonochromePosterPlaceholder
+import com.nuvio.tv.ui.components.PosterScoresOverlay
 import com.nuvio.tv.ui.components.TrailerPlayer
 import com.nuvio.tv.ui.components.WatchedMarker
 import com.nuvio.tv.ui.components.placeholderCardShimmer
 import com.nuvio.tv.ui.components.nuvioCardDepth
 import com.nuvio.tv.ui.components.LightweightCard
 import com.nuvio.tv.ui.components.rememberArtworkBackedFocusGlow
+import com.nuvio.tv.ui.components.rememberPosterScoresList
 import com.nuvio.tv.ui.components.rememberPlaceholderShimmerOffsetState
 import com.nuvio.tv.LocalSidebarExpanded
 import kotlin.math.abs
@@ -897,7 +900,10 @@ internal fun ModernRowSection(
                 }
         }
 
-        CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides horizontalBringIntoViewSpec,
+            LocalPosterScoresList provides rememberPosterScoresList(row.items.list.posterScores())
+        ) {
             val usesPlaceholderShimmer = row.showsPlaceholderShimmer()
             val placeholderShimmerOffsetState = if (usesPlaceholderShimmer) {
                 sharedPlaceholderShimmerOffsetState
@@ -1509,6 +1515,9 @@ private fun ModernCarouselCard(
                     )
                 }
 
+                if (!useLandscapeOverlayTreatment && !isBackdropExpanded && item.metaPreview != null) {
+                    PosterScoresOverlay(item.metaPreview, imageUrl, cardWidth)
+                }
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier

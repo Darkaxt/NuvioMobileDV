@@ -44,6 +44,8 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.R
+import com.nuvio.tv.data.mdblist.ListScore
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.CatalogFilter
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.filterKey
@@ -51,6 +53,7 @@ import com.nuvio.tv.ui.components.GridContentCard
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.LocalLandscapePosterMode
 import com.nuvio.tv.ui.components.PosterCardStyle
+import com.nuvio.tv.ui.components.rememberPosterScoresList
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsHost
 import com.nuvio.tv.ui.screens.detail.requestFocusAfterFrames
 import com.nuvio.tv.ui.theme.NuvioTheme
@@ -114,6 +117,7 @@ internal fun CatalogBrowseContent(
 ) {
     val load = state.load
     val items = remember(load?.result?.items) { load?.result?.items.orEmpty().distinctBy { it.filterKey } }
+    val scoresAround = rememberPosterScoresList(PosterScoresList.of(items))
     val showsFooter = load == null || load.isLoading || load.isPaused || load.failure != null || items.isEmpty()
 
     val gridState = rememberLazyGridState()
@@ -218,6 +222,8 @@ internal fun CatalogBrowseContent(
                     style = posterCardStyle,
                     showLabel = showLabels,
                     isWatched = state.isWatched(item),
+                    scoresAround = scoresAround,
+                    listScore = load?.listScores?.get(item.filterKey),
                     focusRequester = gridFocus.takeIf { index == entryIndex },
                     onFocused = {
                         area = FocusArea.GRID
@@ -267,6 +273,8 @@ private fun BrowsePoster(
     style: PosterCardStyle,
     showLabel: Boolean,
     isWatched: Boolean,
+    scoresAround: PosterScoresList,
+    listScore: ListScore?,
     focusRequester: FocusRequester?,
     onFocused: () -> Unit,
     onClick: () -> Unit,
@@ -278,6 +286,8 @@ private fun BrowsePoster(
             posterCardStyle = style,
             showLabel = showLabel,
             isWatched = isWatched,
+            scoresAround = scoresAround,
+            listScore = listScore,
             focusRequester = focusRequester,
             onFocused = onFocused,
             onClick = onClick,

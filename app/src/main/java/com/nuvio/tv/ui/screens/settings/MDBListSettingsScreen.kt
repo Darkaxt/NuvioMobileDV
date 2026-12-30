@@ -29,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -56,14 +57,20 @@ import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
 import com.nuvio.tv.ui.components.NuvioDialog
+import com.nuvio.tv.ui.screens.addon.QrCodeOverlay
 
 @Composable
 fun MDBListSettingsContent(
     viewModel: MDBListSettingsViewModel = hiltViewModel(),
-    initialFocusRequester: FocusRequester? = null
+    initialFocusRequester: FocusRequester? = null,
+    serverViewModel: MdbListServerSettingsViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var showApiKeyDialog by remember { mutableStateOf(false) }
+    val serverState by serverViewModel.uiState.collectAsStateWithLifecycle()
+    val phoneState by serverViewModel.phoneState.collectAsStateWithLifecycle()
+    var showServerDialog by remember { mutableStateOf(false) }
+    val phoneFocus = remember { FocusRequester() }
 
     Column(
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -116,6 +123,16 @@ fun MDBListSettingsContent(
                     )
                 }
 
+                scoresServerRows(
+                    state = serverState,
+                    enabled = uiState.enabled,
+                    phoneError = phoneState.serverError,
+                    phoneFocus = phoneFocus,
+                    onEdit = { showServerDialog = true },
+                    onPhone = serverViewModel::startPhonePage,
+                    onCheck = serverViewModel::check
+                )
+
                 item(key = "mdblist_show_on_hero") {
                     SettingsToggleRow(
                         title = stringResource(R.string.mdblist_show_on_hero_title),
@@ -159,8 +176,25 @@ fun MDBListSettingsContent(
                 }
             }
             SettingsVerticalScrollIndicators(state = mdbListState)
+            if (phoneState.isActive) {
+                QrCodeOverlay(
+                    qrBitmap = phoneState.qrCodeBitmap,
+                    serverUrl = phoneState.serverUrl,
+                    instruction = stringResource(R.string.scores_server_phone_instruction),
+                    onClose = {
+                        phoneFocus.requestFocus()
+                        serverViewModel.stopPhonePage()
+                    },
+                    qrSize = 168.dp,
+                    modifier = Modifier.clip(settingsGroupShape())
+                )
+            }
             }
         }
+    }
+
+    if (showServerDialog) {
+        ScoresServerDialog(serverState, onSave = serverViewModel::save, onDismiss = { showServerDialog = false })
     }
 
     if (showApiKeyDialog) {

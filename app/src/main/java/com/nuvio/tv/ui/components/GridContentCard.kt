@@ -51,6 +51,8 @@ import androidx.tv.material3.CardDefaults
 import androidx.tv.material3.ExperimentalTvMaterial3Api
 import androidx.tv.material3.MaterialTheme
 import androidx.tv.material3.Text
+import com.nuvio.tv.data.mdblist.ListScore
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.CardDepthSurface
@@ -77,6 +79,8 @@ fun GridContentCard(
     downFocusRequester: FocusRequester? = null,
     depthSurface: CardDepthSurface = CardDepthSurface.POSTERS,
     showReleaseInfo: Boolean = false,
+    scoresAround: PosterScoresList = LocalPosterScoresList.current,
+    listScore: ListScore? = null,
     onLongPress: (() -> Unit)? = null,
     onFocused: () -> Unit = {}
 ) {
@@ -346,6 +350,9 @@ fun GridContentCard(
                     )
                 }
 
+                if (effectivePosterShape == PosterShape.POSTER && !showLogo) {
+                    PosterScoresOverlay(item, effectiveImageUrl, posterCardStyle.width, scoresAround, listScore)
+                }
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier

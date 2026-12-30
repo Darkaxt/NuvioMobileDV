@@ -78,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.nuvio.tv.domain.model.CollectionFolder
 import com.nuvio.tv.domain.model.CardDepthSurface
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.catalogRowStableKey
 import com.nuvio.tv.domain.model.PosterShape
@@ -91,6 +92,7 @@ import com.nuvio.tv.ui.components.HeroCarousel
 import com.nuvio.tv.ui.components.LoadingIndicator
 import com.nuvio.tv.ui.components.LocalStartupSplashEnabled
 import com.nuvio.tv.ui.components.PosterCardDefaults
+import com.nuvio.tv.ui.components.rememberPosterScoresList
 import com.nuvio.tv.ui.components.PosterCardStyle
 import com.nuvio.tv.ui.components.collectionFolderCardImageUrl
 import com.nuvio.tv.ui.components.nuvioCardDepth
@@ -319,6 +321,7 @@ fun GridHomeContent(
 
     // Throttle D-pad key repeats to prevent HWUI overload when a key is held down.
 
+    val scoresAround = rememberPosterScoresList(PosterScoresList.of(gridItems) { (it as? GridItem.Content)?.item })
     val gridItemsWithKeys = remember(gridItems) {
         val occurrences = mutableMapOf<String, Int>()
         gridItems.map { item ->
@@ -758,6 +761,7 @@ fun GridHomeContent(
                         }
                         GridContentCard(
                             item = gridItem.item,
+                            scoresAround = scoresAround,
                             focusRequester = focusRequester ?: focusRequesters.getOrPut(itemKey) { FocusRequester() },
                             posterCardStyle = posterCardStyle,
                             showLabel = uiState.posterLabelsEnabled,

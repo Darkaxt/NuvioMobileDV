@@ -51,7 +51,8 @@ data class LibraryEntry(
             imdbRating = imdbRating,
             genres = genres,
             rawPosterUrl = rawPosterUrl,
-            landscapePoster = landscapePoster
+            landscapePoster = landscapePoster,
+            imdbId = imdbId
         )
     }
 }

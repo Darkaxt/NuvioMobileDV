@@ -614,6 +614,9 @@ fun ContentCard(
                     )
                 }
 
+                if (effectivePosterShape == PosterShape.POSTER && !isBackdropExpanded) {
+                    PosterScoresOverlay(item, imageUrl, baseCardWidth)
+                }
                 if (isWatched) {
                     WatchedMarker(
                         modifier = Modifier

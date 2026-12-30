@@ -43,6 +43,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import com.nuvio.tv.R
+import com.nuvio.tv.data.mdblist.PosterScoresList
 import com.nuvio.tv.domain.model.CardDepthSurface
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -226,7 +227,10 @@ fun ContinueWatchingSection(
             }
         }
 
-        CompositionLocalProvider(LocalBringIntoViewSpec provides horizontalBringIntoViewSpec) {
+        CompositionLocalProvider(
+            LocalBringIntoViewSpec provides horizontalBringIntoViewSpec,
+            LocalPosterScoresList provides rememberPosterScoresList(PosterScoresList.ofContinueWatching(items))
+        ) {
         LazyRow(
             modifier = Modifier
                 .fillMaxWidth()
@@ -451,7 +455,8 @@ fun ContinueWatchingCard(
     cardStyle: ContinueWatchingCardStyle = ContinueWatchingCardStyle.CARD,
     isFocused: Boolean = false,
     cornerRadius: Dp = NuvioTheme.radii.md,
-    posterTitleOverride: TextStyle? = null
+    posterTitleOverride: TextStyle? = null,
+    scoresAround: PosterScoresList = LocalPosterScoresList.current
 ) {
     val isPosterStyle = cardStyle == ContinueWatchingCardStyle.POSTER
     val isWideStyle = cardStyle == ContinueWatchingCardStyle.WIDE
@@ -680,6 +685,8 @@ fun ContinueWatchingCard(
     ) {
         if (isWideStyle) {
             WideCardContent(
+                item = item,
+                scoresAround = scoresAround,
                 imageRequest = imageRequest,
                 effectiveImageModel = effectiveImageModel,
                 shouldBlur = shouldBlur,
@@ -821,6 +828,12 @@ fun ContinueWatchingCard(
                     }
                 }
 
+                if (isPosterStyle) {
+                    // Above the progress bar, which lies on the poster.
+                    val barHeight = if (progress == null) 0.dp else NuvioTheme.spacing.sm + NuvioTheme.spacing.xxs * 2 + 3.dp
+                    PosterScoresOverlay(item, effectiveImageModel, cardWidth, scoresAround, barHeight)
+                }
+
                 // Remaining time badge - hide progress labels in poster style (only show next-up/new episode badges)
                 val showBadgeInPoster = progress == null
                 if (!isPosterStyle || showBadgeInPoster) {
@@ -926,6 +939,8 @@ fun ContinueWatchingCard(
 // Wide card layout with the artwork as a strip on the left and the details stacked beside it.
 @Composable
 private fun WideCardContent(
+    item: ContinueWatchingItem,
+    scoresAround: PosterScoresList,
     imageRequest: ImageRequest,
     effectiveImageModel: String?,
     shouldBlur: Boolean,
@@ -981,6 +996,7 @@ private fun WideCardContent(
                     onError = { onImageError() }
                 )
             }
+            PosterScoresOverlay(item, effectiveImageModel, stripWidth, scoresAround)
             if (shufflePlayback) EpisodeShuffleBadge(Modifier.align(Alignment.TopStart))
         }
 

@@ -179,12 +179,15 @@ private fun LayoutSectionContent(
         LayoutSection.FOCUSED_POSTER -> LayoutFocusedPosterSection(uiState, onEvent)
         LayoutSection.POSTER_CARD -> LayoutPosterCardSection(uiState, onEvent)
         LayoutSection.CARD_DEPTH -> LayoutCardDepthSection(uiState, onEvent)
-        LayoutSection.CUSTOM_POSTERS -> LayoutCustomPosterSection(
-            uiState = uiState,
-            onEvent = onEvent,
-            onConfigureViaPhone = viewModel::startCustomPosterQrMode,
-            focusRequester = customPosterQrFocusRequester
-        )
+        LayoutSection.CUSTOM_POSTERS -> PosterScoresSection(uiState.customPosterUrlPattern) { unusedNote ->
+            LayoutCustomPosterSection(
+                uiState = uiState,
+                onEvent = onEvent,
+                onConfigureViaPhone = viewModel::startCustomPosterQrMode,
+                focusRequester = customPosterQrFocusRequester,
+                unusedNote = unusedNote
+            )
+        }
         LayoutSection.DETAIL_PAGE -> LayoutDetailPageSection(uiState, onEvent)
         LayoutSection.STREAMS -> LayoutStreamsSection(
             streamBadgeUiState = streamBadgeUiState,

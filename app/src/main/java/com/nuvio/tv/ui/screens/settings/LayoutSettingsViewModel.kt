@@ -421,7 +421,7 @@ class LayoutSettingsViewModel @Inject constructor(
                 }
         }
         viewModelScope.launch {
-            layoutPreferenceDataStore.customPosterUrlPattern
+            layoutPreferenceDataStore.storedCustomPosterUrlPattern
                 .distinctUntilChanged()
                 .collect { pattern ->
                     updateUiStateIfChanged { it.copy(customPosterUrlPattern = pattern) }
