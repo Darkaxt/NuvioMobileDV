@@ -2,15 +2,13 @@ package com.nuvio.tv.core.runtime
 
 import android.app.Activity
 import android.app.Application
-import android.content.Context
 import android.os.Build
 import android.util.Log
-import android.webkit.CookieManager
 import com.lagradost.cloudstream3.AcraApplication
 import com.lagradost.cloudstream3.app
 import com.lagradost.nicehttp.ignoreAllSSLErrors
 import com.nuvio.tv.NuvioApplication
-import com.nuvio.tv.core.network.AccountHttpCaches
+import okhttp3.Cache
 import okhttp3.OkHttpClient
 import org.conscrypt.Conscrypt
 import java.io.File
@@ -57,30 +55,16 @@ object PluginRuntimeHooks {
                     .followRedirects(true)
                     .followSslRedirects(true)
                     .ignoreAllSSLErrors()
-                    .cache(AccountHttpCaches.open(currentApp.cacheDir, "http_cache", 50L * 1024L * 1024L))
-                    .let(AccountHttpCaches::guard)
+                    .cache(Cache(
+                        directory = File(currentApp.cacheDir, "http_cache"),
+                        maxSize = 50L * 1024L * 1024L
+                    ))
                     .build()
             } catch (e: Throwable) {
                 Log.w("NuvioApplication", "Failed to initialize NiceHttp client (API ${Build.VERSION.SDK_INT}): ${e.message}")
             }
             
             isCloudstreamInitialized = true
-        }
-    }
-
-    /** What the loaded extensions keep in memory. */
-    @Volatile
-    internal var unloadExtensions: () -> Unit = {}
-
-    /** For a sign-out: loads nothing that is not loaded yet. The caches and cookies are those of AccountHttpCaches. */
-    fun forgetAccount(context: Context) {
-        unloadExtensions()
-        // The WebView that solves challenges for them keeps its cookies on the disk.
-        if (File(context.dataDir, "app_webview").exists()) {
-            CookieManager.getInstance().apply {
-                removeAllCookies(null)
-                flush()
-            }
         }
     }
 

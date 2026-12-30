@@ -611,9 +611,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                             }
                             runCatching {
                                 if (profileManager.activeProfileId.value == pipelineProfileId) {
-                                    withContext(pipelineAccount) {
-                                        cwEnrichmentCache.saveInProgressSnapshot(ipSnap, profileId = pipelineProfileId)
-                                    }
+                                    cwEnrichmentCache.saveInProgressSnapshot(ipSnap)
                                 }
                             }
                         }
@@ -912,7 +910,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                                     dismissedNextUpKeys = dismissedNextUp,
                                                     sortMode = continueWatchingSortMode,
                                                     pipelineProfileId = pipelineProfileId,
-                                                    account = pipelineAccount,
                                                     persistSnapshot = false
                                                 )
                                             }
@@ -948,7 +945,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                                 dismissedNextUpKeys = dismissedNextUp,
                                                 sortMode = continueWatchingSortMode,
                                                 pipelineProfileId = pipelineProfileId,
-                                                account = pipelineAccount,
                                                 persistSnapshot = false
                                             )
                                             val nextContentMs = cwBadgeNextSeasonMs[seed.contentId]
@@ -987,7 +983,6 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                                         dismissedNextUpKeys = dismissedNextUp,
                                         sortMode = continueWatchingSortMode,
                                         pipelineProfileId = pipelineProfileId,
-                                        account = pipelineAccount,
                                         persistSnapshot = true
                                     )
                                 }
@@ -1190,14 +1185,8 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                         )
                     }
                     if (profileManager.activeProfileId.value == pipelineProfileId) {
-                        withContext(pipelineAccount) {
-                            runCatching {
-                                cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true, profileId = pipelineProfileId)
-                            }
-                            runCatching {
-                                cwEnrichmentCache.saveInProgressSnapshot(ipSnap, force = true, profileId = pipelineProfileId)
-                            }
-                        }
+                        runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnap, force = true) }
+                        runCatching { cwEnrichmentCache.saveInProgressSnapshot(ipSnap, force = true) }
                     }
                 }
 
@@ -1217,8 +1206,7 @@ internal fun HomeViewModel.loadContinueWatchingPipeline() {
                 val changed = enrichVisibleContinueWatchingItems(
                     finalItems = normalItems,
                     debug = debug,
-                    pipelineProfileId = pipelineProfileId,
-                    account = pipelineAccount
+                    pipelineProfileId = pipelineProfileId
                 )
                 debug.recordEnrichmentComplete(
                     elapsedMs = SystemClock.elapsedRealtime() - enrichStartMs,
@@ -1579,8 +1567,7 @@ private suspend fun HomeViewModel.buildLightweightNextUpItems(
 private suspend fun HomeViewModel.enrichVisibleContinueWatchingItems(
     finalItems: List<ContinueWatchingItem>,
     debug: CwDebugSession? = null,
-    pipelineProfileId: Int,
-    account: AccountWrites.Ticket
+    pipelineProfileId: Int
 ): Boolean = coroutineScope {
     if (finalItems.isEmpty()) return@coroutineScope false
 
@@ -1712,8 +1699,7 @@ private suspend fun HomeViewModel.enrichVisibleContinueWatchingItems(
     persistLocalContinueWatchingMetadata(
         originalItems = finalItems,
         enrichedItems = sortedEnrichedItems,
-        pipelineProfileId = pipelineProfileId,
-        account = account
+        pipelineProfileId = pipelineProfileId
     )
     true
 }
@@ -2637,8 +2623,7 @@ internal fun buildNextUpSeedCacheKey(
 private fun HomeViewModel.persistLocalContinueWatchingMetadata(
     originalItems: List<ContinueWatchingItem>,
     enrichedItems: List<ContinueWatchingItem>,
-    pipelineProfileId: Int,
-    account: AccountWrites.Ticket
+    pipelineProfileId: Int
 ) {
     val localItems = enrichedItems.indices.mapNotNull { index ->
         val original = originalItems.getOrNull(index) as? ContinueWatchingItem.InProgress ?: return@mapNotNull null
@@ -2651,7 +2636,7 @@ private fun HomeViewModel.persistLocalContinueWatchingMetadata(
 
     // Build next-up snapshot for cache
     val brokenUrls = com.nuvio.tv.ui.components.brokenImageUrls
-    AccountWrites.launch(viewModelScope, Dispatchers.IO + account) {
+    viewModelScope.launch(Dispatchers.IO) {
         if (profileManager.activeProfileId.value != pipelineProfileId) return@launch
         val ratingVisibility = layoutPreferenceDataStore.detailImdbRatingsVisibility.first()
         val nextUpSnapshot = currentUiItems.mapNotNull { item ->
@@ -2719,14 +2704,10 @@ private fun HomeViewModel.persistLocalContinueWatchingMetadata(
         }
 
         if (nextUpSnapshot.isNotEmpty()) {
-            runCatching {
-                cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true, profileId = pipelineProfileId)
-            }
+            runCatching { cwEnrichmentCache.saveNextUpSnapshot(nextUpSnapshot, force = true) }
         }
         if (inProgressSnapshot.isNotEmpty()) {
-            runCatching {
-                cwEnrichmentCache.saveInProgressSnapshot(inProgressSnapshot, force = true, profileId = pipelineProfileId)
-            }
+            runCatching { cwEnrichmentCache.saveInProgressSnapshot(inProgressSnapshot, force = true) }
         }
         val persistable = localItems.filter { it.hasRenderableMetadata() }
         if (persistable.isEmpty()) return@launch

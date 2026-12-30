@@ -824,10 +824,10 @@ class StartupSyncService @Inject constructor(
                 val filteredInProgress = cachedInProgress.filter { it.contentId in currentContentIds }
                 val filteredNextUp = cachedNextUp.filter { it.contentId in currentContentIds }
                 if (filteredInProgress.size != cachedInProgress.size) {
-                    cwEnrichmentCache.saveInProgressSnapshot(filteredInProgress, force = true, profileId = profileId)
+                    cwEnrichmentCache.saveInProgressSnapshot(filteredInProgress, force = true)
                 }
                 if (filteredNextUp.size != cachedNextUp.size) {
-                    cwEnrichmentCache.saveNextUpSnapshot(filteredNextUp, force = true, profileId = profileId)
+                    cwEnrichmentCache.saveNextUpSnapshot(filteredNextUp, force = true)
                 }
             }
             if (pushUnsynced && syncResult.preservedLocalItems) {

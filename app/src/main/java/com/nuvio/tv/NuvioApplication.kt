@@ -7,7 +7,6 @@ import android.os.Build
 import android.os.StrictMode
 import coil3.ImageLoader
 import coil3.SingletonImageLoader
-import com.nuvio.tv.core.network.ExtensionCookies
 import com.nuvio.tv.core.image.CustomPosterFallbackInterceptor
 import coil3.disk.DiskCache
 import coil3.memory.MemoryCache
@@ -37,8 +36,11 @@ import com.nuvio.tv.data.mediaserver.ServerUserStateProjection
 import com.nuvio.tv.data.simkl.SimklAnimeIdPreferenceHolder
 import com.nuvio.tv.ui.screens.settings.MemoryBudget
 import dagger.hilt.android.HiltAndroidApp
+import okhttp3.Cookie
 import okhttp3.CookieJar
+import okhttp3.HttpUrl
 import okhttp3.OkHttpClient
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
@@ -58,7 +60,28 @@ class NuvioApplication : Application(), SingletonImageLoader.Factory {
          * Accessible so the player's OkHttpClient can share cookies
          * obtained during scraping (e.g., session tokens needed for playback).
          */
-        val extensionCookieJar: CookieJar = ExtensionCookies
+        val extensionCookieJar: CookieJar = object : CookieJar {
+            private val store = ConcurrentHashMap<String, MutableList<Cookie>>()
+
+            override fun loadForRequest(url: HttpUrl): List<Cookie> {
+                val hostCookies = store[url.host] ?: return emptyList()
+                synchronized(hostCookies) {
+                    return hostCookies.filter { cookie ->
+                        cookie.expiresAt > System.currentTimeMillis()
+                    }
+                }
+            }
+
+            override fun saveFromResponse(url: HttpUrl, cookies: List<Cookie>) {
+                val hostCookies = store.getOrPut(url.host) { mutableListOf() }
+                synchronized(hostCookies) {
+                    cookies.forEach { newCookie ->
+                        hostCookies.removeAll { it.name == newCookie.name }
+                        hostCookies.add(newCookie)
+                    }
+                }
+            }
+        }
     }
 
     @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)

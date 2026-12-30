@@ -12,7 +12,6 @@ import com.lagradost.cloudstream3.plugins.CloudstreamPlugin
 import com.lagradost.cloudstream3.utils.ExtractorApi
 import com.lagradost.cloudstream3.utils.extractorApis
 import com.nuvio.tv.core.plugin.TestDiagnostics
-import com.nuvio.tv.core.runtime.PluginRuntimeHooks
 import dalvik.system.DexClassLoader
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
@@ -188,15 +187,6 @@ class ExternalExtensionLoader @Inject constructor(
 
     /** Tracks which scraper IDs have already been scanned for extractors */
     private val extractorPreloadedIds = java.util.Collections.synchronizedSet(mutableSetOf<String>())
-
-    init {
-        // Extensions keep sign-ins and cookies in their own objects.
-        PluginRuntimeHooks.unloadExtensions = {
-            apiCache.clear()
-            classLoaderCache.clear()
-            extractorPreloadedIds.clear()
-        }
-    }
 
     private val extensionsDir: File
         get() = File(context.filesDir, "cs_extensions").also { it.mkdirs() }

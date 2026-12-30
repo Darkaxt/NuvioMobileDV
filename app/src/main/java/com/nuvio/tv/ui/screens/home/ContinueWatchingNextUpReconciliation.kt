@@ -1,6 +1,5 @@
 package com.nuvio.tv.ui.screens.home
 
-import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.data.local.CachedNextUpItem
 import com.nuvio.tv.domain.model.ContinueWatchingSortMode
 import kotlinx.coroutines.Dispatchers
@@ -54,7 +53,6 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
     dismissedNextUpKeys: Set<String>,
     sortMode: ContinueWatchingSortMode,
     pipelineProfileId: Int,
-    account: AccountWrites.Ticket,
     persistSnapshot: Boolean
 ) {
     if (resolvedItems.isEmpty() && conclusivelyProcessedContentIds.isEmpty()) return
@@ -96,12 +94,12 @@ internal suspend fun HomeViewModel.applyConclusiveOlderNextUpResults(
     }
 
     if (!persistSnapshot) return
-    withContext(Dispatchers.IO + account) {
+    withContext(Dispatchers.IO) {
         if (profileManager.activeProfileId.value != pipelineProfileId) return@withContext
         val snapshot = (_uiState.value.continueWatchingItems + _uiState.value.upcomingItems)
             .toCachedNextUpSnapshot(com.nuvio.tv.ui.components.brokenImageUrls)
         runCatching {
-            cwEnrichmentCache.saveNextUpSnapshot(snapshot, force = true, profileId = pipelineProfileId)
+            cwEnrichmentCache.saveNextUpSnapshot(snapshot, force = true)
         }
     }
 }
