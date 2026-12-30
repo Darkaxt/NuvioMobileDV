@@ -3,6 +3,8 @@ package com.nuvio.tv.core.recommendations
 import android.content.Context
 import android.content.pm.PackageManager
 import android.util.Log
+import com.nuvio.tv.core.sync.AccountSignedOutException
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.core.poster.CustomPosterScreen
 import com.nuvio.tv.core.poster.patternForScreen
 import com.nuvio.tv.core.poster.withCustomPosterArt
@@ -40,6 +42,7 @@ class TvRecommendationManager @Inject constructor(
     // Latest progress seen while frames are on screen. Leanback IPC is deferred until playback
     // stops so the provider write does not hitch the player, and so the position is not dropped.
     private var pendingWatchNext: WatchProgress? = null
+    private var pendingWatchNextAccount = AccountWrites.ticket()
 
     init {
         deferScope.launch {
@@ -143,11 +146,15 @@ class TvRecommendationManager @Inject constructor(
 
     suspend fun updateSingleWatchNextProgram(progress: WatchProgress) {
         if (!isTvDevice()) return
+        val account = AccountWrites.currentTicket()
         mutex.withLock {
-            pendingWatchNext = progress
+            AccountWrites.writeNow(account) {
+                pendingWatchNext = progress
+                pendingWatchNextAccount = account
+            } ?: return@withLock
             if (isPlaybackActive.value) return@withLock
             pendingWatchNext = null
-            upsertSingleWatchNextLocked(progress)
+            withContext(account) { upsertSingleWatchNextLocked(progress) }
         }
     }
 
@@ -157,7 +164,7 @@ class TvRecommendationManager @Inject constructor(
             if (isPlaybackActive.value) return@withLock
             val progress = pendingWatchNext ?: return@withLock
             pendingWatchNext = null
-            upsertSingleWatchNextLocked(progress)
+            withContext(pendingWatchNextAccount) { upsertSingleWatchNextLocked(progress) }
         }
     }
 
@@ -193,8 +200,11 @@ class TvRecommendationManager @Inject constructor(
                 }
 
                 val program = programBuilder.buildWatchNextProgram(decorated)
-                programBuilder.upsertWatchNextProgram(program, id)
-                syncedFingerprints[id] = newFingerprint
+                AccountWrites.write {
+                    programBuilder.upsertWatchNextProgram(program, id)
+                    syncedFingerprints[id] = newFingerprint
+                }
+            } catch (_: AccountSignedOutException) {
             } catch (e: Exception) {
                 Log.w(TAG, "updateSingleWatchNextProgram failed", e)
             }

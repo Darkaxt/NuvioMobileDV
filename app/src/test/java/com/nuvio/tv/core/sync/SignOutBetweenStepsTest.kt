@@ -1,10 +1,21 @@
 package com.nuvio.tv.core.sync
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import com.nuvio.tv.core.auth.AccountLocalDataResetService
 import com.nuvio.tv.core.auth.AccountSessionCleaner
+import com.nuvio.tv.core.cloud.CloudLibraryFile
+import com.nuvio.tv.core.cloud.CloudLibraryItem
+import com.nuvio.tv.core.cloud.CloudLibraryItemType
+import com.nuvio.tv.core.cloud.CloudLibraryPlaybackContext
+import com.nuvio.tv.core.cloud.CloudLibraryPlaybackSessionStore
 import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.tracking.TrackingRefreshIntent
@@ -38,6 +49,8 @@ import com.nuvio.tv.domain.repository.LibraryRepository
 import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.repository.WatchProgressRepository
 import com.nuvio.tv.ui.components.posteroptions.PosterOptionsController
+import com.nuvio.tv.ui.screens.player.PlayerRuntimeController
+import com.nuvio.tv.ui.screens.player.saveWatchProgressInternal
 import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
@@ -46,16 +59,21 @@ import java.io.File
 import java.nio.file.Files
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -163,6 +181,149 @@ class SignOutBetweenStepsTest {
         assertNothingIsSaved()
         badges.updateWithValidation(setOf("new"), setOf("new"))
         assertEquals(setOf("new"), badges.fullyWatchedSeriesIds.value)
+    }
+
+    @Test
+    fun `badges read from the disk of the old account are not kept for the next one`() = runBlocking {
+        val slow = object : DataStore<Preferences> {
+            override val data = flow {
+                asked.complete(Unit)
+                mayAnswer.await()
+                emit(
+                    preferencesOf(
+                        stringSetPreferencesKey("fully_watched_ids") to setOf(MARK),
+                        intPreferencesKey("validation_reset_version") to 1
+                    )
+                )
+            }
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = emptyPreferences()
+        }
+        val holder = WatchedSeriesStateHolder(mockk { every { get(any(), any()) } returns slow }, profiles)
+        val read = scope.launch { holder.loadFromDisk(1) }
+        withTimeout(20_000) { asked.await() }
+        AccountWrites.cleanUp { holder.forgetAccount() }
+        mayAnswer.complete(Unit)
+        withTimeout(20_000) { read.join() }
+
+        assertEquals(emptySet<String>(), holder.fullyWatchedSeriesIds.value)
+    }
+
+    @Test
+    fun `nothing but the clean-up writes until every clean-up has ended`() = runBlocking {
+        val store = factory.get(1, "watched_items")
+        suspend fun change() = scope.async { runCatching { store.edit { it[stringPreferencesKey("items")] = MARK } } }
+            .await()
+        suspend fun changeWithTicket() = scope.async(AccountWrites.ticket()) {
+            runCatching { store.edit { it[stringPreferencesKey("items")] = MARK } }
+        }.await()
+        AccountWrites.cleanUp {
+            store.edit { it.clear() }
+            // A second one starts and ends meanwhile.
+            scope.launch { AccountWrites.cleanUp {} }.join()
+            assertTrue("a change made just then is dropped quietly", change().isSuccess)
+            assertTrue(changeWithTicket().exceptionOrNull() is AccountSignedOutException)
+            assertTrue(store.data.first().asMap().isEmpty())
+        }
+        assertTrue(store.data.first().asMap().isEmpty())
+        assertNothingIsSaved()
+
+        change()
+        assertEquals(1, store.data.first().asMap().size)
+    }
+
+    @Test
+    fun `a progress the player saves late is not kept for the next account`() = runBlocking {
+        val uncaught = mutableListOf<Throwable>()
+        val screen = CoroutineScope(scope.coroutineContext + CoroutineExceptionHandler { _, error -> uncaught += error })
+        val ended = CompletableDeferred<Unit>()
+        val repository = mockk<WatchProgressRepository>(relaxed = true) {
+            coEvery { normalizeParentContentId(any(), any(), any()) } coAnswers {
+                currentCoroutineContext().job.invokeOnCompletion { ended.complete(Unit) }
+                asked.complete(Unit)
+                mayAnswer.await()
+                firstArg()
+            }
+            coEvery { saveProgress(any(), any(), any()) } coAnswers {
+                factory.get(1, "watch_progress").edit { it[stringPreferencesKey("progress")] = MARK }
+            }
+        }
+        val player = mockk<PlayerRuntimeController>(relaxed = true) {
+            every { scope } returns AccountWrites.scopeOfAccount(screen)
+            every { contentType } returns "movie"
+            every { contentId } returns "tt1"
+            every { profileId } returns 1
+            every { currentVideoId } returns "tt1"
+            every { hasMarkedCurrentEpisodeCompleted } returns false
+            every { watchProgressRepository } returns repository
+        }
+        player.saveWatchProgressInternal(position = 5_000L, duration = 100_000L)
+        withTimeout(20_000) { asked.await() }
+        wipe()
+        mayAnswer.complete(Unit)
+        withTimeout(20_000) { ended.await() }
+
+        assertNothingIsSaved()
+        assertEquals(emptyList<Throwable>(), uncaught)
+        AccountWrites.scopeOfAccount(screen).launch { error("a fault of its own") }.join()
+        assertEquals(listOf("a fault of its own"), uncaught.map { it.message })
+    }
+
+    @Test
+    fun `a cloud position whose session was just found goes with the account`() = runBlocking {
+        val sessions = CloudLibraryPlaybackSessionStore(context)
+        val file = CloudLibraryFile("1", MARK)
+        val opened = CloudLibraryPlaybackContext(
+            CloudLibraryItem("fake", "Fake", "1", CloudLibraryItemType.Torrent, MARK, files = listOf(file)), file.stableKey
+        )
+        val account = AccountWrites.ticket()
+        val token = sessions.create(opened, account)
+        var position: Long? = null
+        val found = CountDownLatch(1)
+        val saving = scope.launch {
+            sessions.whileOpen(token) {
+                found.countDown()
+                // With the fix the clean-up waits for this.
+                Thread.sleep(1_000)
+                position = 5_000L
+            }
+        }
+        assertTrue(found.await(20, TimeUnit.SECONDS))
+        AccountWrites.cleanUp {
+            sessions.clear()
+            position = null
+        }
+        withTimeout(20_000) { saving.join() }
+
+        assertEquals(null, position)
+        sessions.whileOpen(token) { position = 6_000L }
+        assertEquals("the session is gone", null, position)
+        assertEquals("a file asked for before the sign-out", null, sessions.create(opened, account))
+    }
+
+    @Test
+    fun `a backup that is just being written goes with the account`() = runBlocking {
+        val backups = File(directory, "datastore").apply { mkdirs() }
+        val lock = factory.javaClass.getDeclaredField("shadowLock").apply { isAccessible = true }.get(factory)!!
+        val writing = CountDownLatch(1)
+        val copy = CountDownLatch(1)
+        val writer = thread {
+            synchronized(lock) {
+                writing.countDown()
+                copy.await(20, TimeUnit.SECONDS)
+                File(backups, "watched_items.preferences_pb.bak").writeText(MARK)
+            }
+        }
+        assertTrue(writing.await(20, TimeUnit.SECONDS))
+        val cleanUp = scope.launch { wipe() }
+        // Long enough for the clean-up to come to the backups, where it waits.
+        delay(1_500)
+        assertFalse(cleanUp.isCompleted)
+        copy.countDown()
+        writer.join()
+        withTimeout(20_000) { cleanUp.join() }
+
+        assertNothingIsSaved()
     }
 
     /** The metadata of the series is still being fetched when the account signs out. */

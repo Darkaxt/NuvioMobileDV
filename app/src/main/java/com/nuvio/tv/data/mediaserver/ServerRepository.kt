@@ -288,7 +288,12 @@ class ServerRepository(
         save(connections, synchronized(lock) { tokens })
     }
 
+    /** Not while a sign-out empties this. */
     private fun save(connections: List<ServerConnection>, updatedTokens: Map<String, String>, local: Boolean = true) {
+        AccountWrites.writeNow(AccountWrites.ticket()) { saveNow(connections, updatedTokens, local) }
+    }
+
+    private fun saveNow(connections: List<ServerConnection>, updatedTokens: Map<String, String>, local: Boolean) {
         val profileId = loadedProfileId ?: return
         val retained = updatedTokens.filterKeys { ref -> connections.any { it.credentialRef == ref } }
         if (local) {

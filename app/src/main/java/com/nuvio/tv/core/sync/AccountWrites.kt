@@ -3,6 +3,7 @@ package com.nuvio.tv.core.sync
 import kotlin.coroutines.AbstractCoroutineContextElement
 import kotlin.coroutines.CoroutineContext
 import kotlin.coroutines.EmptyCoroutineContext
+import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -22,17 +23,18 @@ internal class AccountSignedOutException : IllegalStateException("The account of
  *
  * A pull runs with a [Ticket] in its context, and what saves for it does so within [write]: ProfileDataStoreFactory
  * for every store it opens, the callers for the few others. A write without a ticket, as of a setting changed on this
- * device, always goes through. The clean-up of a sign-out runs in [cleanUp], which ends all tickets and waits for
- * the writes that have begun, never for a pull: a pull that finds its session ended runs the clean-up itself.
- * A ticket taken while a clean-up runs is worth nothing.
+ * device, counts for the account of now. The clean-up of a sign-out runs in [cleanUp], which ends all tickets and waits
+ * for the writes that have begun, never for a pull: a pull that finds its session ended runs the clean-up itself.
+ * While one runs, nothing but the clean-up itself can write, with or without a ticket.
  */
 internal object AccountWrites {
+    /** Without an [account] it is the one of the clean-up. */
     class Ticket internal constructor(internal val account: Long?) : AbstractCoroutineContextElement(Key) {
         companion object Key : CoroutineContext.Key<Ticket>
     }
 
     private data class State(val account: Long = 0, val writing: Int = 0, val cleanUps: Int = 0) {
-        fun admits(ticket: Long) = cleanUps == 0 && ticket == account
+        fun admits(ticket: Long?) = cleanUps == 0 && (ticket == null || ticket == account)
     }
 
     private val state = MutableStateFlow(State())
@@ -57,10 +59,27 @@ internal object AccountWrites {
         }
     }
 
-    /** Runs [block], or throws [AccountSignedOutException] if the account of the caller's ticket has gone. */
+    /**
+     * [scope] for everything that is started for the account of now, however late, with what it starts in turn. When a
+     * save finds that account gone, the job just ends.
+     */
+    fun scopeOfAccount(scope: CoroutineScope): CoroutineScope {
+        val previous = scope.coroutineContext[CoroutineExceptionHandler]
+        return CoroutineScope(
+            scope.coroutineContext + ticket() + CoroutineExceptionHandler { context, error ->
+                if (error is AccountSignedOutException) return@CoroutineExceptionHandler
+                if (previous != null) return@CoroutineExceptionHandler previous.handleException(context, error)
+                val thread = Thread.currentThread()
+                thread.uncaughtExceptionHandler?.uncaughtException(thread, error)
+            }
+        )
+    }
+
+    /** Runs [block], or throws [AccountSignedOutException] if the account it would write for has gone. */
     suspend fun <T> write(block: suspend () -> T): T {
-        val account = currentCoroutineContext()[Ticket]?.account ?: return block()
-        if (!begin(account)) throw AccountSignedOutException()
+        val ticket = currentCoroutineContext()[Ticket]
+        if (ticket != null && ticket.account == null) return block()
+        if (!begin(ticket?.account)) throw AccountSignedOutException()
         try {
             return block()
         } finally {
@@ -79,7 +98,7 @@ internal object AccountWrites {
         }
     }
 
-    private fun begin(account: Long): Boolean {
+    private fun begin(account: Long?): Boolean {
         while (true) {
             val now = state.value
             if (!now.admits(account)) return false

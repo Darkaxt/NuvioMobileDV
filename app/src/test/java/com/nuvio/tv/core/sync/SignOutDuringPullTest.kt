@@ -14,7 +14,6 @@ import com.nuvio.tv.data.local.ProfileDataStoreFactory
 import com.nuvio.tv.data.local.TraktSettingsDataStore
 import com.nuvio.tv.data.local.WatchProgressSource
 import com.nuvio.tv.data.local.WatchedItemsPreferences
-import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.domain.model.AuthState
 import com.nuvio.tv.domain.model.UserProfile
 import com.nuvio.tv.domain.model.WatchedItem
@@ -212,19 +211,6 @@ class SignOutDuringPullTest {
         withTimeout(20_000) { push.await() }
 
         assertEquals(0L, watched.getLastSuccessfulPushMs(1))
-    }
-
-    @Test
-    fun `badges of the old account are not kept in memory for the next one`() = runBlocking {
-        val badges = WatchedSeriesStateHolder(factory, profiles).also(services::add)
-        badges.loadFromDisk(1)
-        badges.update(setOf(MARK))
-        withTimeout(20_000) { while (savedFiles().isEmpty()) delay(20) }
-
-        signOut()
-        badges.loadFromDisk(1)
-
-        assertEquals(emptySet<String>(), badges.fullyWatchedSeriesIds.value)
     }
 
     @Test
