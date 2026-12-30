@@ -7,9 +7,12 @@ import android.graphics.Canvas
 import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Shader
+import android.os.Looper
 import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.node.RootForTest
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -39,6 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.rules.ExternalResource
 import org.junit.rules.RuleChain
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowDialog
 
 /** [compose] with an activity the test application does not declare; the app's picture loader is reset afterwards. */
 internal fun tvRules(compose: ComposeTestRule): RuleChain = RuleChain.outerRule(object : ExternalResource() {
@@ -54,7 +58,27 @@ internal fun tvRules(compose: ComposeTestRule): RuleChain = RuleChain.outerRule(
 /** An open dialog is a window of its own and receives the keys. */
 internal fun ComposeTestRule.press(key: Key) {
     onAllNodes(isRoot()).onLast().performKeyInput { pressKey(key) }
+    settle()
+}
+
+/**
+ * [ComposeTestRule.waitForIdle], also with a text field in a dialog: such a field wants one more layout, which a device
+ * does when it draws the window. Robolectric draws none, and the test would wait for it until it fails.
+ */
+internal fun ComposeTestRule.settle() {
+    repeat(20) {
+        mainClock.advanceTimeByFrame()
+        runOnUiThread {
+            shadowOf(Looper.getMainLooper()).idle()
+            ShadowDialog.getLatestDialog()?.takeIf { it.isShowing }?.window?.decorView?.layOutContent()
+        }
+    }
     waitForIdle()
+}
+
+private fun View.layOutContent() {
+    (this as? RootForTest)?.measureAndLayoutForTest()
+    if (this is ViewGroup) for (index in 0 until childCount) getChildAt(index).layOutContent()
 }
 
 /** Scores by the number of "tt" ids; it counts how often a card came up and asked. */

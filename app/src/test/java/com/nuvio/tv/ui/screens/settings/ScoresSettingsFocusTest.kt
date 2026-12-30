@@ -31,6 +31,7 @@ import com.nuvio.tv.data.mdblist.MdbListServerSource
 import com.nuvio.tv.data.mdblist.MdbListTestHarness
 import com.nuvio.tv.data.mdblist.MdbListTestScoresServer
 import com.nuvio.tv.ui.components.press
+import com.nuvio.tv.ui.components.settle
 import com.nuvio.tv.ui.components.tvRules
 import com.nuvio.tv.ui.theme.NuvioTheme
 import io.mockk.every
@@ -90,8 +91,10 @@ class ScoresSettingsFocusTest {
         assertFocused("scores_server_edit")
     }
 
-    private fun type(tag: String, value: String) =
+    private fun type(tag: String, value: String) {
         compose.onNode(hasSetTextAction() and hasAnyAncestor(hasTestTag(tag)), useUnmergedTree = true).performTextReplacement(value)
+        compose.settle()
+    }
 
     /** From the field of the key. */
     private fun pressSave() {
@@ -158,7 +161,7 @@ class ScoresSettingsFocusTest {
         type("scores_server_address", "https://scores.example")
         // The system hands Back to the dialog, not to its focused node.
         compose.runOnUiThread { ShadowDialog.getLatestDialog().onBackPressed() }
-        compose.waitForIdle()
+        compose.settle()
         compose.onNodeWithTag("scores_server_address").assertDoesNotExist()
         assertEquals("" to "", stored())
     }
