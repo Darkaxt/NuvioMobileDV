@@ -241,8 +241,12 @@ internal data class DetailFocusTargetsState(
 internal fun hasMountedRatingsTabs(isLoading: Boolean, error: String?, videos: List<Video>): Boolean =
     !isLoading && error == null && videos.any { (it.season ?: 0) > 0 }
 
-internal fun hasMountedRatingsGrid(isLoading: Boolean, error: String?, videos: List<Video>): Boolean =
-    !isLoading && error == null && videos.any { (it.season ?: 0) > 0 && it.episode != null }
+internal fun hasMountedRatingsGrid(isLoading: Boolean, error: String?, videos: List<Video>): Boolean {
+    if (isLoading || error != null) return false
+    val positiveSeasons = videos.mapNotNull { it.season }.filter { it > 0 }.distinct()
+    if (positiveSeasons.isEmpty()) return false
+    return positiveSeasons.all { season -> videos.any { it.season == season && it.episode != null } }
+}
 
 internal fun resolveCommentsUpTarget(state: DetailFocusTargetsState): DetailFocusTarget = when {
     state.shouldSplitCollection && state.hasCollection -> DetailFocusTarget.COLLECTION_SECTION

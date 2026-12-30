@@ -378,11 +378,17 @@ class TvAuditRound1RegressionTest {
     fun issue135_detailFocusTargetsNeverSelectUnmountedRatingsOrComments() {
         val s0Only = listOf(Video("s0e1", "Special", null, null, null, season = 0, episode = 1))
         val s1Numbered = listOf(Video("s1e1", "Ep 1", null, null, null, season = 1, episode = 1))
+        val s1UnnumberedS2Numbered = listOf(
+            Video("s1-noep", "Recap", null, null, null, season = 1, episode = null),
+            Video("s2e1", "Ep 1", null, null, null, season = 2, episode = 1)
+        )
         assertFalse(hasMountedRatingsTabs(isLoading = true, error = null, videos = s1Numbered))
         assertFalse(hasMountedRatingsTabs(isLoading = false, error = "err", videos = s1Numbered))
         assertFalse(hasMountedRatingsTabs(isLoading = false, error = null, videos = s0Only))
         assertTrue(hasMountedRatingsTabs(isLoading = false, error = null, videos = s1Numbered))
         assertTrue(hasMountedRatingsGrid(isLoading = false, error = null, videos = s1Numbered))
+        assertTrue(hasMountedRatingsTabs(isLoading = false, error = null, videos = s1UnnumberedS2Numbered))
+        assertFalse(hasMountedRatingsGrid(isLoading = false, error = null, videos = s1UnnumberedS2Numbered))
 
         val base = DetailFocusTargetsState(
             isSeries = true,
@@ -406,8 +412,9 @@ class TvAuditRound1RegressionTest {
         // Ratings active without tabs bar either: falls back to episodes row (or hero for movie).
         assertEquals(DetailFocusTarget.SEASON_DOWN, resolveCommentsUpTarget(base.copy(hasVisiblePeopleTabs = false)))
         assertEquals(DetailFocusTarget.HERO_PLAY, resolveCommentsUpTarget(base.copy(hasVisiblePeopleTabs = false, isSeries = false)))
-        // Ratings grid mounted: Up targets ratingsGrid.
+        // Ratings grid mounted: Up targets ratingsGrid; season tabs mounted without grid (e.g. season 1 unnumbered, season 2 numbered): Up targets ratingsContent.
         assertEquals(DetailFocusTarget.RATINGS_GRID, resolveCommentsUpTarget(base.copy(hasRatingsTabs = true, hasRatingsGrid = true)))
+        assertEquals(DetailFocusTarget.RATINGS_CONTENT, resolveCommentsUpTarget(base.copy(hasRatingsTabs = true, hasRatingsGrid = false)))
         // Split collection takes precedence above comments.
         assertEquals(DetailFocusTarget.COLLECTION_SECTION, resolveCommentsUpTarget(base.copy(shouldSplitCollection = true, hasCollection = true)))
         // Other people tabs target their mounted section.
