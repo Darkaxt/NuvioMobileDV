@@ -43,4 +43,22 @@ class AccountStoresTest {
         assertEquals("no longer used", emptySet<String>(), lists.flatten().toSet() - used)
         assertEquals("listed twice", lists.flatten().toSet().size, lists.sumOf { it.size })
     }
+
+    @Test
+    fun `every folder in the cache is emptied by a sign-out or stays for a reason`() {
+        val opening = Regex("""(?:\w\.cacheDir,|\bcacheDir\.resolve\()\s*([^,\s)]+)""")
+        val used = mutableSetOf<String>()
+        sources.listFiles().orEmpty().filter { !it.name.contains("test", ignoreCase = true) }
+            .flatMap { it.walk().filter { file -> file.extension == "kt" } }
+            .forEach { file ->
+                val text = file.readText()
+                opening.findAll(text).map { it.groupValues[1] }.forEach { name ->
+                    val constant = if (name.startsWith('"')) null else Regex("""val $name\s*=\s*("[^"]+")""").find(text)
+                    val literal = constant?.groupValues?.get(1) ?: name
+                    assertTrue("Which folder does ${file.name} open with $name?", literal.startsWith('"'))
+                    used += literal.trim('"').substringBefore('/')
+                }
+            }
+        assertEquals(AccountStores.httpCaches + AccountStores.cachesOfTheDevice.keys, used)
+    }
 }

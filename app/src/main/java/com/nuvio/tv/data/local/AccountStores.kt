@@ -55,4 +55,18 @@ internal object AccountStores {
         "nuvio-engine/state" to "belongs to the engine's payload cache on this device",
         "updates" to "downloaded updates of the app"
     )
+
+    /** The folders in the cache with answers of servers, which AccountHttpCaches empties. */
+    val httpCaches = setOf("http_cache", "http_cache_v2", "addon_http_cache")
+
+    /** The other folders in the cache, with the reason why a sign-out leaves them. */
+    val cachesOfTheDevice = mapOf(
+        "badge_cache" to "pictures of badges",
+        "image_cache" to "posters and other pictures",
+        "member_profile_avatars" to "the public catalogue of avatars",
+        "member_profile_backgrounds" to "the public catalogue of backgrounds",
+        "nuvio-engine" to "the engine's payload cache, limited in its settings",
+        "nuvio_vod_cache" to "parts of the running film, emptied at each start",
+        "subtitles" to "subtitle files for the player, replaced with each film"
+    )
 }

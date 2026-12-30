@@ -93,6 +93,8 @@ class SignOutBetweenStepsTest {
     private val context = mockk<Context>(relaxed = true) {
         every { applicationContext } returns this
         every { filesDir } returns directory
+        every { dataDir } returns directory
+        every { cacheDir } returns File(directory, "cache")
     }
     private val factory = ProfileDataStoreFactory(context)
     private val profiles = mockk<ProfileManager>(relaxed = true) {
@@ -115,7 +117,7 @@ class SignOutBetweenStepsTest {
             context, { mockk(relaxed = true) }, { mockk(relaxed = true) },
             { mockk<WatchProgressRepositoryImpl>(relaxed = true) }, { badges },
             { mockk<TraktProgressService>(relaxed = true) }, { simkl },
-            mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true)
+            mockk(relaxed = true), mockk(relaxed = true), { mockk(relaxed = true) }
         )
     )
     private val asked = CompletableDeferred<Unit>()

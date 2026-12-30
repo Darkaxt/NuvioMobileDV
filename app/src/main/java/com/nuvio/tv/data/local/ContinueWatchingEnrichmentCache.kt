@@ -5,6 +5,7 @@ import android.util.Log
 import com.google.gson.Gson
 import com.google.gson.reflect.TypeToken
 import com.nuvio.tv.core.profile.ProfileManager
+import com.nuvio.tv.core.sync.AccountWrites
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
@@ -95,8 +96,7 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
 
     // --- Next Up snapshot cache ---
 
-    private fun nextUpFile(): File {
-        val profileId = profileManager.activeProfileId.value
+    private fun nextUpFile(profileId: Int = profileManager.activeProfileId.value): File {
         val dir = File(context.filesDir, "cw_enrichment")
         dir.mkdirs()
         return File(dir, "nextup_${profileId}.json")
@@ -117,9 +117,16 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
     }
 
     /**
+     * Saves nothing if the account of the caller has signed out.
      * @param force bypass throttle and content-change check (use at end of pipeline or for clears)
+     * @param profileId the one [items] were made for
      */
-    suspend fun saveNextUpSnapshot(items: List<CachedNextUpItem>, force: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun saveNextUpSnapshot(
+        items: List<CachedNextUpItem>,
+        force: Boolean = false,
+        profileId: Int = profileManager.activeProfileId.value
+    ) = withContext(Dispatchers.IO) {
+        val account = AccountWrites.currentTicket()
         val contentHash = items.hashCode()
         if (!force) {
             if (contentHash == lastNextUpHash) return@withContext
@@ -128,11 +135,13 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
         }
         mutex.withLock {
             try {
-                val file = nextUpFile()
-                atomicWrite(file, gson.toJson(items))
-                lastNextUpWriteMs = System.currentTimeMillis()
-                lastNextUpHash = contentHash
-                _snapshotVersion.value++
+                val content = gson.toJson(items)
+                AccountWrites.writeNow(account) {
+                    atomicWrite(nextUpFile(profileId), content)
+                    lastNextUpWriteMs = System.currentTimeMillis()
+                    lastNextUpHash = contentHash
+                    _snapshotVersion.value++
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to write next-up cache: ${e.message}")
             }
@@ -141,8 +150,7 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
 
     // --- In-progress snapshot cache ---
 
-    private fun inProgressFile(): File {
-        val profileId = profileManager.activeProfileId.value
+    private fun inProgressFile(profileId: Int = profileManager.activeProfileId.value): File {
         val dir = File(context.filesDir, "cw_enrichment")
         dir.mkdirs()
         return File(dir, "inprogress_${profileId}.json")
@@ -163,9 +171,16 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
     }
 
     /**
+     * Saves nothing if the account of the caller has signed out.
      * @param force bypass throttle and content-change check (use at end of pipeline or for clears)
+     * @param profileId the one [items] were made for
      */
-    suspend fun saveInProgressSnapshot(items: List<CachedInProgressItem>, force: Boolean = false) = withContext(Dispatchers.IO) {
+    suspend fun saveInProgressSnapshot(
+        items: List<CachedInProgressItem>,
+        force: Boolean = false,
+        profileId: Int = profileManager.activeProfileId.value
+    ) = withContext(Dispatchers.IO) {
+        val account = AccountWrites.currentTicket()
         val contentHash = items.hashCode()
         if (!force) {
             if (contentHash == lastInProgressHash) return@withContext
@@ -174,11 +189,13 @@ class ContinueWatchingEnrichmentCache @Inject constructor(
         }
         mutex.withLock {
             try {
-                val file = inProgressFile()
-                atomicWrite(file, gson.toJson(items))
-                lastInProgressWriteMs = System.currentTimeMillis()
-                lastInProgressHash = contentHash
-                _snapshotVersion.value++
+                val content = gson.toJson(items)
+                AccountWrites.writeNow(account) {
+                    atomicWrite(inProgressFile(profileId), content)
+                    lastInProgressWriteMs = System.currentTimeMillis()
+                    lastInProgressHash = contentHash
+                    _snapshotVersion.value++
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Failed to write in-progress cache: ${e.message}")
             }
