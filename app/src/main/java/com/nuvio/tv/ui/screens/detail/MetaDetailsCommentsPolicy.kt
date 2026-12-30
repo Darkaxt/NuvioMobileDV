@@ -205,6 +205,21 @@ internal fun resolveCommentsRowFocusTarget(
     else -> CommentsRowFocusTarget.SKIP_TO_ABOVE
 }
 
+/** Where the comments row is in the title page's list, after the rows that are really shown. */
+internal fun commentsRowIndex(
+    showSeasonTabs: Boolean,
+    showEpisodesRow: Boolean,
+    hasPeopleSection: Boolean,
+    hasPeopleTabs: Boolean,
+    hasCollectionRow: Boolean
+): Int = 1 + listOf(
+    showSeasonTabs,
+    showEpisodesRow,
+    hasPeopleSection && hasPeopleTabs,
+    hasPeopleSection,
+    hasCollectionRow
+).count { it }
+
 internal enum class DetailFocusTarget {
     HERO_PLAY,
     HERO_PLAY_BUTTON,
