@@ -36,6 +36,10 @@ class PosterScoresTest {
             listOf(ListScore("trakt", 60), ListScore("imdb", 73), ListScore("tmdb", 72)),
             posterScores(scores, sites, ListScore("trakt", 60)),
         )
+        assertEquals(
+            listOf(ListScore("trakt", 60), ListScore("imdb", 73)),
+            posterScores(mapOf("trakt" to 71, "imdb" to 73), sites, ListScore("trakt", 60)),
+        )
         // The number of an add-on's own list says nothing about any site.
         assertEquals(
             listOf(ListScore(null, 81), ListScore("imdb", 73), ListScore("tmdb", 72)),

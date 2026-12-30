@@ -12,6 +12,7 @@ class HtmlEntityDecodingTest {
             "&amp;#39; and &amp;amp;lt;" to "' and &lt;",
             "&#128512;&#x1F600;" to "\uD83D\uDE00\uD83D\uDE00",
             "&#38;#x41;" to "A",
+            "&amp;#38;#x41;" to "A",
             "&#; &#x; &#xZZ; &#12a; &#55296; &#1114112; &#99999999999; &#7; &#39" to
                 "&#; &#x; &#xZZ; &#12a; &#55296; &#1114112; &#99999999999; &#7; &#39"
         ).forEach { (input, expected) ->

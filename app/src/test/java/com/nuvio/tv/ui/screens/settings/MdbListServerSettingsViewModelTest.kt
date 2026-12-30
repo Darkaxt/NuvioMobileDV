@@ -105,6 +105,10 @@ class MdbListServerSettingsViewModelTest {
         runCurrent()
         assertEquals(ScoresServerUiState(), viewModel.uiState.value)
         assertEquals("", store.settings.first().server?.address.orEmpty())
+        // Also with the same pair: the result of the other profile's check is not this one's.
+        store.setServer(address, "made-up", 2)
+        runCurrent()
+        assertEquals(ScoresServerUiState(address, hasKey = true, status = null), viewModel.uiState.value)
         profiles.active.value = 1
         runCurrent()
         assertEquals(address, viewModel.uiState.value.address)

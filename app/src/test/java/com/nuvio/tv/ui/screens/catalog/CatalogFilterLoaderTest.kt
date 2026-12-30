@@ -29,6 +29,7 @@ class CatalogFilterLoaderTest {
     private val factRequests = mutableListOf<Int>()
     private var failsFacts = false
     private var cancelsFacts = false
+    private var unanswered = emptySet<String>()
 
     @Test
     fun `pages load until the screen is full and again near the end`() = runTest {
@@ -110,6 +111,22 @@ class CatalogFilterLoaderTest {
     }
 
     @Test
+    fun `titles left out of an answer are asked about again, and no answer at all is a failure`() = runTest {
+        unanswered = setOf("tt1", "tt2")
+        val loader = loader(lastPage = 0)
+        loader.start(request(CatalogFilter(scoreSource = "trakt", minScore = 80)).let { it.copy(seed = it.seed.copy(hasMore = false)) })
+        runCurrent()
+        assertEquals(listOf(20, 2), factRequests)
+        assertEquals(10, loader.load.result.items.size)
+
+        unanswered = (0 until 20).map { "tt$it" }.toSet()
+        val other = loader(lastPage = 0)
+        other.start(request(CatalogFilter(scoreSource = "trakt", minScore = 80)))
+        runCurrent()
+        assertEquals(CatalogFilterFailure.SCORES, other.load.failure)
+    }
+
+    @Test
     fun `each title keeps the number the list was filtered with`() = runTest {
         val loader = loader(lastPage = 2)
         loader.start(request(CatalogFilter(scoreSource = "trakt", minScore = 80)))
@@ -181,7 +198,9 @@ class CatalogFilterLoaderTest {
             factRequests += items.size
             if (failsFacts) throw IOException("quota")
             if (cancelsFacts) throw CancellationException("MDBList account changed")
-            items.associate { it.filterKey to CatalogTitleFacts(mapOf("trakt" to if (it.id.last() in '0'..'4') 90 else 70)) }
+            val answered = items.filter { it.id !in unanswered }
+            unanswered = emptySet()
+            answered.associate { it.filterKey to CatalogTitleFacts(mapOf("trakt" to if (it.id.last() in '0'..'4') 90 else 70)) }
         }
     )
 
