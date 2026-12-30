@@ -382,7 +382,7 @@ class LibraryRepositoryImpl @Inject internal constructor(
                 }.getOrNull().let { (it as? NetworkResult.Success)?.data }
                 if (meta == null) posterLookups -= Triple(profileId, item.type, item.id)
                 // An add-on may itself give pictures with scores; those stay.
-                val original = meta?.let { it.rawPosterUrl?.takeIf(String::isNotBlank) ?: it.poster }
+                val original = meta?.originalPoster
                     ?.takeUnless { it.isBlank() || CustomPosterUrlResolver.isRatingPosterUrl(it) }
                 if (original != null && libraryPreferences.updatePoster(item.id, item.type, item.poster.orEmpty(), original, profileId)) {
                     isChanged = true

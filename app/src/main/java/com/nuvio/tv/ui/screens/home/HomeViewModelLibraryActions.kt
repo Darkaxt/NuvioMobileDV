@@ -471,7 +471,6 @@ private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntry
         ?.getOrNull(1)
         ?.toIntOrNull()
     val parsedIds = parseContentIds(id)
-    val original = rawPosterUrl?.takeIf { it.isNotBlank() }
     return LibraryEntryInput(
         itemId = id,
         itemType = apiType,
@@ -482,8 +481,8 @@ private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntry
         imdbId = parsedIds.imdb,
         tmdbId = parsedIds.tmdb,
         // As in the poster options: the original portrait, never a generated poster.
-        poster = original ?: poster,
-        posterShape = if (original != null && posterShape == PosterShape.LANDSCAPE) PosterShape.POSTER else posterShape,
+        poster = originalPoster,
+        posterShape = if (!rawPosterUrl.isNullOrBlank() && posterShape == PosterShape.LANDSCAPE) PosterShape.POSTER else posterShape,
         background = background,
         logo = logo,
         description = description,

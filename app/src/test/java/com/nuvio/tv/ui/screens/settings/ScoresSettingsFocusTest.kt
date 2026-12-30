@@ -232,7 +232,13 @@ class ScoresSettingsFocusTest {
             compose.press(Key.DirectionDown)
             assertFocused("scores_server_phone")
             compose.press(Key.DirectionCenter)
-            compose.waitUntil(20_000) { ownServer.phoneState.value.isActive }
+            repeat(200) {
+                if (!ownServer.phoneState.value.isActive) {
+                    Thread.sleep(20)
+                    compose.settle()
+                }
+            }
+            assertTrue(ownServer.phoneState.value.isActive)
             compose.activityRule.scenario.moveToState(Lifecycle.State.CREATED)
             assertFalse(ownServer.phoneState.value.isActive)
             compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)

@@ -565,7 +565,7 @@ private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntry
     // stretched/cropped landscape inside a portrait card.
     val isLandscapeSource = posterShape == com.nuvio.tv.domain.model.PosterShape.LANDSCAPE
     // A generated poster is replaced as well: whether one is shown is chosen anew for every display.
-    val savedPoster = rawPosterUrl?.takeIf { it.isNotBlank() } ?: poster
+    val savedPoster = originalPoster
     val savedShape = if (isLandscapeSource) com.nuvio.tv.domain.model.PosterShape.POSTER else posterShape
     return LibraryEntryInput(
         itemId = id,

@@ -200,7 +200,7 @@ class MDBListRepositoryTest {
     fun `a title without an answer is asked about again only after Retry or in a new list`() = runTest {
         val app = app(keyOnly.copy(apiKey = "", server = pair))
         val facts = MdbListTitleFactsRepository(app.scores, app.settingsDataStore)
-        val bar = MdbListScoresStore.FilterBar()
+        var bar = MdbListScoresStore.FilterBar()
         val list = backgroundScope.launch { facts.show(bar) }
         val items = (1..3).map { testPreview("tt$it", "movie") }
         val failing = mutableSetOf("tt1", "tt3")
@@ -224,6 +224,8 @@ class MDBListRepositoryTest {
         assertEquals(emptyList<String>(), asked(3))
         list.cancel()
         runCurrent()
+        assertTrue(app.scores.state.value.lists.isEmpty())
+        bar = MdbListScoresStore.FilterBar()
         assertEquals(listOf("tt3"), asked(3))
     }
 

@@ -137,7 +137,7 @@ class PosterScoresOverlayTest {
     fun `continue watching says title, episode and state before the scores, or without any`() {
         val episode = ContinueWatchingItem.NextUp(
             NextUpInfo(
-                contentId = "tt1", contentType = "series", name = "Series", poster = poster, backdrop = null, logo = null, videoId = "tt1:2:3",
+                contentId = "tt1", contentType = "movie", name = "Series", poster = poster, backdrop = null, logo = null, videoId = "tt1:2:3",
                 season = 2, episode = 3, episodeTitle = "Third", thumbnail = null, lastWatched = 1, sortTimestamp = 1
             )
         )
