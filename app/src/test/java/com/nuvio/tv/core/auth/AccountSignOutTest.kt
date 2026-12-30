@@ -142,7 +142,7 @@ class AccountSignOutTest {
             addonPreferences.addAddon("https://addon.example/$mark")
             val file = CloudLibraryFile(id = "f-$mark", name = "$mark.mkv")
             val item = CloudLibraryItem("p", "P", "i-$mark", CloudLibraryItemType.File, mark, files = listOf(file))
-            val session = sessions.create(CloudLibraryPlaybackContext(item, file.stableKey), AccountWrites.ticket())
+            val session = sessions.create(CloudLibraryPlaybackContext(item, file.stableKey), AccountWrites.ticket())!!
             positions.save(item, file, 60_000, 600_000, completed = false)
             tracker.startTracking(
                 ExternalPlaybackMetadata(
