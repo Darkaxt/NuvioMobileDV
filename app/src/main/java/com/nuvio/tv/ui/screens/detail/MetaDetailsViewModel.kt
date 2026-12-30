@@ -2808,7 +2808,7 @@ class MetaDetailsViewModel @Inject constructor(
             traktId = parsedIds.trakt,
             imdbId = parsedIds.imdb,
             tmdbId = parsedIds.tmdb,
-            poster = poster,
+            poster = rawPosterUrl?.takeIf { it.isNotBlank() } ?: poster,
             posterShape = posterShape,
             background = background,
             logo = logo,

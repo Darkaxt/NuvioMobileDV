@@ -160,6 +160,22 @@ class LibraryPreferences @Inject constructor(
         }
     }
 
+    /** Replaces the picture [from] of one title, also on the other devices; false when it is not saved with it. */
+    suspend fun updatePoster(id: String, type: String, from: String, to: String, profileId: Int): Boolean {
+        var isChanged = false
+        store(profileId).edit { preferences ->
+            val state = preferences.toLibrarySyncState()
+            val item = state.items.find { it.id == id && it.type.equals(type, ignoreCase = true) && it.poster == from }
+            isChanged = item != null
+            if (item != null) {
+                preferences.writeLibrarySyncState(
+                    LibrarySyncReducer.upsertLocal(state, item.copy(poster = to), System.currentTimeMillis())
+                )
+            }
+        }
+        return isChanged
+    }
+
     override suspend fun getSyncState(profileId: Int): LibrarySyncState {
         return store(profileId).data.first().toLibrarySyncState()
     }

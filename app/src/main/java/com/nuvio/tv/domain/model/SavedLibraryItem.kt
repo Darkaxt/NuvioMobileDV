@@ -13,7 +13,10 @@ data class SavedLibraryItem(
     val genres: List<String>,
     val addonBaseUrl: String?,
     val logo: String? = null,
-    val addedAt: Long = 0L
+    val addedAt: Long = 0L,
+    /** The numbers of a media server title, whose own id says nothing outside its server; only on this device. */
+    val imdbId: String? = null,
+    val tmdbId: Long? = null
 ) {
     fun toMetaPreview(): MetaPreview {
         return MetaPreview(

@@ -1,9 +1,13 @@
 package com.nuvio.tv.data.repository
 
 import android.content.Context
+import com.nuvio.tv.TestProfileStores
 import com.nuvio.tv.core.auth.AuthManager
+import com.nuvio.tv.core.network.NetworkResult
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.LibrarySyncService
+import com.nuvio.tv.core.tracking.LOCAL_LIBRARY_LIST_KEY
+import com.nuvio.tv.core.tracking.TrackingExternalIds
 import com.nuvio.tv.core.tracking.TrackingLibraryProvider
 import com.nuvio.tv.core.tracking.TrackingListManager
 import com.nuvio.tv.core.tracking.TrackingLibraryProviderRegistry
@@ -13,6 +17,10 @@ import com.nuvio.tv.core.tracking.TrackingProviderId
 import com.nuvio.tv.core.tracking.TrackingRefreshIntent
 import com.nuvio.tv.data.local.LibraryPreferences
 import com.nuvio.tv.data.local.TraktSettingsDataStore
+import com.nuvio.tv.data.mdblist.MdbListTestScoresStorage
+import com.nuvio.tv.data.mdblist.ServerTitleNumbers
+import com.nuvio.tv.data.mdblist.testMeta
+import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.domain.model.LibraryEntry
 import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.LibraryListTab
@@ -24,10 +32,13 @@ import com.nuvio.tv.domain.repository.MetaRepository
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -193,22 +204,97 @@ class LibraryRepositoryTrackingTest {
         assertEquals(listOf(TrackingRefreshIntent.USER_INITIATED), providers.last().refreshIntents)
     }
 
+    private val trakt = setOf(FakeLibraryProvider(TrackingProviderId.TRAKT, tab("trakt:watchlist", TrackingProviderId.TRAKT)))
+    private val local = MutableStateFlow(LibrarySourceMode.LOCAL)
+
+    @Test
+    fun `a server title saved without being opened keeps its numbers over a restart`() = runTest {
+        val profiles = TestProfileStores()
+        val storage = MdbListTestScoresStorage()
+        val ids = (1..2).map { ServerItemRef("c", "library-$it").encode() }
+        val numbers = TrackingExternalIds(imdb = "tt7", tmdb = 7)
+        val titles = ServerTitleNumbers(storage, backgroundScope)
+        titles.see(ids.associateWith { numbers })
+        val repository = repository(local, trakt, LibraryPreferences(profiles.factory, profiles.profileManager), serverTitles = titles)
+        repository.toggleDefault(LibraryEntryInput(ids[0], "movie", "One"))
+        repository.applyMembershipChanges(LibraryEntryInput(ids[1], "movie", "Two"), ListMembershipChanges(mapOf(LOCAL_LIBRARY_LIST_KEY to true)))
+        runCurrent()
+        assertEquals(emptyMap<String, String>(), storage.files)
+
+        val later = ServerTitleNumbers(storage, backgroundScope)
+        val restarted = repository(local, trakt, LibraryPreferences(profiles.factory, profiles.profileManager), serverTitles = later)
+        assertEquals(ids.toSet(), restarted.libraryItems.first().map { it.id }.toSet())
+        assertEquals(listOf(numbers, numbers), ids.map { later.known.value.of(it) })
+        // It is a number for scores; the title still belongs to its server.
+        assertTrue(restarted.libraryItems.first().all { it.imdbId == null })
+    }
+
+    @Test
+    fun `a saved picture of the rating service is replaced by the original one`() = runTest {
+        val profiles = TestProfileStores()
+        val preferences = LibraryPreferences(profiles.factory, profiles.profileManager)
+        fun printed(id: String) = "https://api.ratingposterdb.com/made-up/imdb/poster-default/$id.jpg"
+        val original = "https://pictures.example/original.jpg"
+        var isOnline = false
+        val asked = ConcurrentLinkedQueue<String>()
+        val metas = mockk<MetaRepository> {
+            every { getMetaFromPrimaryAddon("movie", any()) } answers {
+                val id = secondArg<String>()
+                asked += id
+                val answer = testMeta(id, "movie")
+                flowOf(
+                    when {
+                        id == "tt2" -> NetworkResult.Success(answer.copy(poster = printed(id)))
+                        isOnline -> NetworkResult.Success(answer.copy(poster = printed(id), rawPosterUrl = original))
+                        else -> NetworkResult.Error("offline")
+                    }
+                )
+            }
+        }
+        val repository = repository(local, trakt, preferences, metas)
+        for ((id, poster) in listOf("tt1" to printed("tt1"), "tt2" to printed("tt2"), "tt3" to "https://pictures.example/own.jpg")) {
+            repository.toggleDefault(LibraryEntryInput(id, "movie", id, poster = poster))
+        }
+        val addedAt = preferences.getAllItems(1).associate { it.id to it.addedAt }
+        fun waitUntil(done: () -> Boolean) = repeat(400) { if (!done()) Thread.sleep(5) }
+
+        repository.libraryItems.first()
+        waitUntil { asked.size == 2 }
+        Thread.sleep(50)
+        assertEquals(printed("tt1"), preferences.getAllItems(1).first { it.id == "tt1" }.poster)
+        isOnline = true
+        repository.libraryItems.first()
+        waitUntil { runBlocking { preferences.getAllItems(1).first { it.id == "tt1" }.poster } == original }
+        assertEquals(
+            mapOf("tt1" to original, "tt2" to printed("tt2"), "tt3" to "https://pictures.example/own.jpg"),
+            preferences.getAllItems(1).associate { it.id to it.poster }
+        )
+        assertEquals(addedAt, preferences.getAllItems(1).associate { it.id to it.addedAt })
+        // An add-on's own picture with scores is looked up once.
+        assertEquals(1, asked.count { it == "tt2" })
+        assertTrue("tt3" !in asked)
+    }
+
     private fun repository(
         sourceMode: MutableStateFlow<LibrarySourceMode>,
-        providers: Set<TrackingLibraryProvider>
+        providers: Set<TrackingLibraryProvider>,
+        preferences: LibraryPreferences = mockk(relaxed = true),
+        metaRepository: MetaRepository = mockk(relaxed = true),
+        serverTitles: ServerTitleNumbers = mockk(relaxed = true)
     ): LibraryRepositoryImpl {
         val settings = mockk<TraktSettingsDataStore>(relaxed = true) {
             every { librarySourceMode } returns sourceMode
         }
         return LibraryRepositoryImpl(
             appContext = mockk<Context>(relaxed = true),
-            libraryPreferences = mockk<LibraryPreferences>(relaxed = true),
+            libraryPreferences = preferences,
             traktSettingsDataStore = settings,
             librarySyncService = mockk<LibrarySyncService>(relaxed = true),
             authManager = mockk<AuthManager>(relaxed = true),
-            metaRepository = mockk<MetaRepository>(relaxed = true),
+            metaRepository = metaRepository,
             trackingProviders = TrackingLibraryProviderRegistry(providers),
-            profileManager = mockk<ProfileManager> { every { activeProfileId } returns MutableStateFlow(1) }
+            profileManager = mockk<ProfileManager> { every { activeProfileId } returns MutableStateFlow(1) },
+            serverTitles = serverTitles
         )
     }
 

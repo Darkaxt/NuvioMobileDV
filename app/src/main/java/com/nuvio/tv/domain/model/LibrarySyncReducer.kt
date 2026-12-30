@@ -109,7 +109,7 @@ object LibrarySyncReducer {
         remoteItems.forEach { remoteItem ->
             if (remoteItem.id.isBlank() || remoteItem.type.isBlank()) return@forEach
             val identity = librarySyncIdentity(remoteItem.id, remoteItem.type)
-            remoteItemsByKey[identity] = remoteItem.withPreservedLogo(localItems[identity])
+            remoteItemsByKey[identity] = remoteItem.withPreservedLocalData(localItems[identity])
         }
         val pendingUpserts = current.pendingUpsertKeys.toKeyMap()
         val pendingDeletes = current.pendingDeleteKeys.toKeyMap()
@@ -172,7 +172,7 @@ object LibrarySyncReducer {
 
             when (event.operation.trim().lowercase()) {
                 "upsert" -> {
-                    items[identity] = event.item.withPreservedLogo(items[identity])
+                    items[identity] = event.item.withPreservedLocalData(items[identity])
                     appliedUpserts += 1
                 }
                 "delete" -> {
@@ -240,10 +240,11 @@ private fun kotlin.collections.Collection<LibrarySyncKey>.toKeyMap(): LinkedHash
     return result
 }
 
-private fun SavedLibraryItem.withPreservedLogo(localItem: SavedLibraryItem?): SavedLibraryItem {
-    return if (logo == null && localItem?.logo != null) {
-        copy(logo = localItem.logo)
-    } else {
-        this
-    }
+private fun SavedLibraryItem.withPreservedLocalData(localItem: SavedLibraryItem?): SavedLibraryItem {
+    if (localItem == null) return this
+    return copy(
+        logo = logo ?: localItem.logo,
+        imdbId = imdbId ?: localItem.imdbId,
+        tmdbId = tmdbId ?: localItem.tmdbId
+    )
 }

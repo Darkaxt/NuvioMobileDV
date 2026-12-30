@@ -4,8 +4,10 @@ import android.util.Log
 import com.nuvio.tv.R
 import com.nuvio.tv.core.auth.AuthManager
 import com.nuvio.tv.core.network.NetworkResult
+import com.nuvio.tv.core.poster.CustomPosterUrlResolver
 import com.nuvio.tv.core.profile.ProfileManager
 import com.nuvio.tv.core.sync.LibrarySyncService
+import com.nuvio.tv.core.tracking.TrackingExternalIds
 import com.nuvio.tv.core.tracking.TrackingListManager
 import com.nuvio.tv.core.tracking.TrackingLibraryProviderRegistry
 import com.nuvio.tv.core.tracking.TrackingMembershipApplyResult
@@ -18,6 +20,7 @@ import com.nuvio.tv.core.tracking.effectiveLibrarySourceMode
 import com.nuvio.tv.core.tracking.providerId
 import com.nuvio.tv.data.local.LibraryPreferences
 import com.nuvio.tv.data.local.TraktSettingsDataStore
+import com.nuvio.tv.data.mdblist.ServerTitleNumbers
 import com.nuvio.tv.data.mediaserver.ServerItemRef
 import com.nuvio.tv.domain.repository.MetaRepository
 import com.nuvio.tv.domain.model.LibraryEntry
@@ -47,12 +50,13 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.launch
+import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
 
 @Singleton
 @OptIn(ExperimentalCoroutinesApi::class)
-class LibraryRepositoryImpl @Inject constructor(
+class LibraryRepositoryImpl @Inject internal constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val libraryPreferences: LibraryPreferences,
     private val traktSettingsDataStore: TraktSettingsDataStore,
@@ -61,10 +65,12 @@ class LibraryRepositoryImpl @Inject constructor(
     private val metaRepository: MetaRepository,
     private val trackingProviders: TrackingLibraryProviderRegistry,
     private val profileManager: ProfileManager,
+    private val serverTitles: ServerTitleNumbers,
 ) : LibraryRepository {
 
     private val syncScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val hydratedLogoIds = mutableSetOf<String>()
+    private val posterLookups = ConcurrentHashMap.newKeySet<Triple<Int, String, String>>()
     private var syncJob: Job? = null
     private val _isSyncingFromRemote = MutableStateFlow(false)
     var isSyncingFromRemote: Boolean
@@ -111,7 +117,10 @@ class LibraryRepositoryImpl @Inject constructor(
             if (provider != null) {
                 provider.items
             } else {
-                libraryPreferences.libraryItems.map { items ->
+                libraryPreferences.libraryItems.onEach { items ->
+                    serverTitles.setSaved(items.savedServerNumbers())
+                    findOriginalPosters(items)
+                }.map { items ->
                     items.map { saved ->
                         LibraryEntry(
                             id = saved.id,
@@ -354,7 +363,37 @@ class LibraryRepositoryImpl @Inject constructor(
     }
 
 
+    /**
+     * Earlier versions saved the picture of the rating service, with its printed scores, as the title's own. It is
+     * replaced by the original one of the add-on; a title that has no answer now is tried again with the next change.
+     */
+    private fun findOriginalPosters(items: List<SavedLibraryItem>) {
+        val profileId = profileManager.activeProfileId.value
+        val wanted = items.filter { item ->
+            item.poster?.let(CustomPosterUrlResolver::isRatingPosterUrl) == true &&
+                posterLookups.add(Triple(profileId, item.type, item.id))
+        }
+        if (wanted.isEmpty()) return
+        syncScope.launch {
+            var isChanged = false
+            wanted.forEach { item ->
+                val meta = runCatching {
+                    metaRepository.getMetaFromPrimaryAddon(item.type, item.id).firstOrNull { it is NetworkResult.Success }
+                }.getOrNull().let { (it as? NetworkResult.Success)?.data }
+                if (meta == null) posterLookups -= Triple(profileId, item.type, item.id)
+                // An add-on may itself give pictures with scores; those stay.
+                val original = meta?.let { it.rawPosterUrl?.takeIf(String::isNotBlank) ?: it.poster }
+                    ?.takeUnless { it.isBlank() || CustomPosterUrlResolver.isRatingPosterUrl(it) }
+                if (original != null && libraryPreferences.updatePoster(item.id, item.type, item.poster.orEmpty(), original, profileId)) {
+                    isChanged = true
+                }
+            }
+            if (isChanged) triggerRemoteSync(profileId)
+        }
+    }
+
     private fun LibraryEntryInput.toSavedLibraryItem(): SavedLibraryItem {
+        val numbers = if (isServerItem) serverTitles.known.value.of(itemId) else null
         return SavedLibraryItem(
             id = itemId,
             type = itemType,
@@ -367,7 +406,9 @@ class LibraryRepositoryImpl @Inject constructor(
             imdbRating = imdbRating,
             genres = genres,
             addonBaseUrl = addonBaseUrl,
-            logo = logo
+            logo = logo,
+            imdbId = numbers?.imdb,
+            tmdbId = numbers?.tmdb
         )
     }
 
@@ -385,6 +426,9 @@ class LibraryRepositoryImpl @Inject constructor(
         }
     }
 }
+
+private fun List<SavedLibraryItem>.savedServerNumbers(): Map<String, TrackingExternalIds> =
+    filter { ServerItemRef.isServerId(it.id) }.associate { it.id to TrackingExternalIds(imdb = it.imdbId, tmdb = it.tmdbId) }
 
 private val LibraryEntryInput.isServerItem: Boolean
     get() = ServerItemRef.isServerId(itemId)

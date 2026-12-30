@@ -11,6 +11,7 @@ import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.ListMembershipChanges
 import com.nuvio.tv.domain.model.MetaPreview
+import com.nuvio.tv.domain.model.PosterShape
 import com.nuvio.tv.domain.model.WatchProgress
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -470,6 +471,7 @@ private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntry
         ?.getOrNull(1)
         ?.toIntOrNull()
     val parsedIds = parseContentIds(id)
+    val original = rawPosterUrl?.takeIf { it.isNotBlank() }
     return LibraryEntryInput(
         itemId = id,
         itemType = apiType,
@@ -479,8 +481,9 @@ private fun MetaPreview.toLibraryEntryInput(addonBaseUrl: String?): LibraryEntry
         simklId = parsedIds.simkl,
         imdbId = parsedIds.imdb,
         tmdbId = parsedIds.tmdb,
-        poster = poster,
-        posterShape = posterShape,
+        // As in the poster options: the original portrait, never a generated poster.
+        poster = original ?: poster,
+        posterShape = if (original != null && posterShape == PosterShape.LANDSCAPE) PosterShape.POSTER else posterShape,
         background = background,
         logo = logo,
         description = description,

@@ -89,7 +89,7 @@ class LibrarySyncReducerTest {
 
     @Test
     fun deltaAppliesInEventOrderAndPreservesLocalLogo() {
-        val existing = libraryItem("existing", logo = "local-logo")
+        val existing = libraryItem("existing", logo = "local-logo").copy(imdbId = "tt1", tmdbId = 1)
         val remoteExisting = libraryItem("existing", addedAt = 2L)
         val added = libraryItem("added", addedAt = 3L)
         val state = LibrarySyncState(
@@ -108,6 +108,7 @@ class LibrarySyncReducerTest {
 
         assertEquals(setOf("existing", "added"), result.state.items.map { it.id }.toSet())
         assertEquals("local-logo", result.state.items.first { it.id == "existing" }.logo)
+        assertEquals("tt1" to 1L, result.state.items.first { it.id == "existing" }.let { it.imdbId to it.tmdbId })
         assertEquals(7L, result.state.deltaCursorEventId)
         assertEquals(2, result.appliedUpserts)
     }

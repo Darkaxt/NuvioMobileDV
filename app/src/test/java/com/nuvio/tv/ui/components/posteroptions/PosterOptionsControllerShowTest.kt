@@ -2,9 +2,13 @@ package com.nuvio.tv.ui.components.posteroptions
 
 import android.content.Context
 import android.util.Log
+import com.nuvio.tv.core.poster.CustomPosterUrlResolver
+import com.nuvio.tv.core.poster.withCustomPosterUrl
 import com.nuvio.tv.core.tmdb.TmdbService
+import com.nuvio.tv.core.tracking.TrackingMembershipApplyResult
 import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.domain.model.ContentType
+import com.nuvio.tv.domain.model.LibraryEntryInput
 import com.nuvio.tv.domain.model.LibrarySourceMode
 import com.nuvio.tv.domain.model.MetaPreview
 import com.nuvio.tv.domain.model.PosterShape
@@ -174,9 +178,33 @@ class PosterOptionsControllerShowTest {
         assertEquals(imdbId, state.target?.id)
     }
 
-    private fun newController(isInLibrary: Boolean, isWatched: Boolean): PosterOptionsController {
+    @Test
+    fun `a title is saved with its original picture, not with the generated one`() = runTest {
+        val saved = mutableListOf<LibraryEntryInput>()
+        val controller = newController(isInLibrary = false, isWatched = false) {
+            coEvery { toggleDefault(capture(saved), any()) } returns TrackingMembershipApplyResult()
+        }
+        controller.bind(backgroundScope)
+        val own = "https://pictures.example/own.jpg"
+        val shown = samplePreview().copy(poster = own).withCustomPosterUrl("https://api.ratingposterdb.com/made-up/imdb/poster-default/{imdb_id}.jpg")
+        assertTrue(CustomPosterUrlResolver.isRatingPosterUrl(shown.poster.orEmpty()))
+        for (item in listOf(shown, samplePreview().copy(poster = own))) {
+            controller.show(item, addonBaseUrl = null)
+            runCurrent()
+            controller.toggleLibrary()
+            repeat(200) { if (saved.isEmpty() || controller.state.value.isLibraryPending) { runCurrent(); Thread.sleep(5) } }
+        }
+        assertEquals(listOf<String?>(own, own), saved.map { it.poster })
+    }
+
+    private fun newController(
+        isInLibrary: Boolean,
+        isWatched: Boolean,
+        library: LibraryRepository.() -> Unit = {}
+    ): PosterOptionsController {
         val context = mockk<Context>(relaxed = true)
         val libraryRepository = mockk<LibraryRepository>(relaxed = true) {
+            library()
             every { sourceMode } returns flowOf(LibrarySourceMode.LOCAL)
             every { listTabs } returns flowOf(emptyList())
             every { membershipListTabs } returns flowOf(emptyList())

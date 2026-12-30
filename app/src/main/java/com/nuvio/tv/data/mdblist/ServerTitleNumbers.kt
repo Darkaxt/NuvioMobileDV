@@ -29,10 +29,12 @@ internal class ServerTitleNumbers(
     data class Known(
         val kept: Map<String, TrackingExternalIds> = emptyMap(),
         val seen: Map<String, TrackingExternalIds> = emptyMap(),
+        /** Those of the library, which keeps them itself. */
+        val saved: Map<String, TrackingExternalIds> = emptyMap(),
         /** How often all of it was wiped; what was read before the last time is not written any more. */
         val generation: Int = 0,
     ) {
-        fun of(id: String): TrackingExternalIds? = seen[id] ?: kept[id]
+        fun of(id: String): TrackingExternalIds? = seen[id] ?: kept[id] ?: saved[id]
     }
 
     private val lock = Any()
@@ -43,6 +45,12 @@ internal class ServerTitleNumbers(
 
     init {
         scope.launch { synchronized(lock) { load() } }
+    }
+
+    /** The media server titles in the library, with the numbers that were saved with them. */
+    fun setSaved(titles: Map<String, TrackingExternalIds>) {
+        val saved = titles.mapNotNull { (id, ids) -> ids.numbers()?.let { id to it } }.toMap()
+        _known.update { it.copy(saved = saved) }
     }
 
     /** Titles that the server listed. */
@@ -81,7 +89,7 @@ internal class ServerTitleNumbers(
     /** Forgets all titles, on the device too, and those that were still to be written. */
     fun wipe() = synchronized(lock) {
         isLoaded = true
-        _known.update { Known(generation = it.generation + 1) }
+        _known.update { Known(saved = it.saved, generation = it.generation + 1) }
         storage.clear(MdbListScoresStorage.SERVER_TITLES)
     }
 
