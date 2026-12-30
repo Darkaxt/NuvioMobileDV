@@ -284,9 +284,10 @@ class PosterScoresOverlayTest {
                 }
             }
         }
-        val spoken = compose.onAllNodes(SemanticsMatcher("scores") { it.scores()?.contains('%') == true }).fetchSemanticsNodes()
-            .map { it.scores() }
-        assertEquals(List(4) { "T1, IMDb 81%, Trakt 77%" }, spoken)
+        val spoken = compose.onAllNodes(isScores).fetchSemanticsNodes()
+        assertEquals(List(3) { "T1, IMDb 81%, Trakt 77%" } + "IMDb 81%, Trakt 77%", spoken.map { it.scores() })
+        // The wide card has its title as text.
+        assertEquals("T1", spoken.last().title())
     }
 
     @Test

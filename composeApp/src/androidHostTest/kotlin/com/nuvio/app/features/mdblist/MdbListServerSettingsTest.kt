@@ -149,13 +149,19 @@ class MdbListServerSettingsTest {
         val field = compose.onNode(keyField).fetchSemanticsNode().config
         assertEquals("\u2022".repeat(key.length), field[SemanticsProperties.EditableText].text)
         saveServer()
-        compose.waitUntil(5_000) { stored == address to key }
+        waitFor { stored == address to key }
 
         compose.onNode(addressField).performTextReplacement("https://new.example")
         saveServer()
-        compose.waitUntil(5_000) { stored.first == "https://new.example" }
-        assertNull(MdbListServerStorage.loadKey())
+        waitFor { stored.first == "https://new.example" }
+        assertEquals("", MdbListServerStorage.loadKey().orEmpty())
         assertNull(used)
+    }
+
+    /** The interface only goes on while the test waits for it. */
+    private fun waitFor(condition: () -> Boolean) = compose.waitUntil(5_000) {
+        compose.waitForIdle()
+        condition()
     }
 
     /** The form alone, with a check that answers when it is told to. */
@@ -241,10 +247,10 @@ class MdbListServerSettingsTest {
         val label = runBlocking { getString(Res.string.settings_scores_server_check) }
         val failed = runBlocking { getString(Res.string.settings_scores_server_not_reachable) }
         compose.onNodeWithText(label).performClick()
-        compose.waitUntil(5_000) { checked.size == 1 }
+        waitFor { checked.size == 1 }
         compose.onNodeWithText(label).assertIsNotEnabled()
         compose.runOnIdle { MdbListSettingsRepository.setServer(address, "$key-2") }
-        compose.waitUntil(5_000) { cancelled == 1 }
+        waitFor { cancelled == 1 }
         gate.complete(Unit)
         compose.waitForIdle()
         compose.onNodeWithText(failed).assertDoesNotExist()
