@@ -41,6 +41,7 @@ class AccountLocalDataResetService @Inject constructor(
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear profile lock states", it) }
         runCatching { credentialStores.forEach(ProfileScopedCredentialStore::clearAllProfiles) }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear profile credentials", it) }
+        sessionCleaner.forgetWatched()
         sessionCleaner.forgetAddons()
         runCatching { clearAccountFiles() }
             .onFailure { Log.w(ACCOUNT_RESET_TAG, "Failed to clear account files", it) }

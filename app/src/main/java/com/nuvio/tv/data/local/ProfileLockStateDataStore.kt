@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.nuvio.tv.core.sync.AccountDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -21,7 +22,7 @@ private val Context.profileLockStateDataStore: DataStore<Preferences> by prefere
 class ProfileLockStateDataStore @Inject constructor(
     @ApplicationContext private val context: Context
 ) {
-    private val dataStore = context.profileLockStateDataStore
+    private val dataStore: DataStore<Preferences> = AccountDataStore(context.profileLockStateDataStore)
     private val pinEnabledMapKey = stringPreferencesKey("pin_enabled_map")
 
     val pinEnabled: Flow<Map<Int, Boolean>> = dataStore.data.map { prefs ->

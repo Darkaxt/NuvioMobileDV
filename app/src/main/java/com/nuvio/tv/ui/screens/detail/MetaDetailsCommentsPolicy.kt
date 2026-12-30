@@ -109,6 +109,22 @@ internal fun isRealEpisodeVideo(meta: Meta?, video: Video?): Boolean {
     }
 }
 
+internal fun eligibleCommentEpisodes(meta: Meta?): List<Video> =
+    meta?.videos?.filter { isRealEpisodeVideo(meta, it) }.orEmpty()
+
+internal fun eligibleCommentSeasons(meta: Meta?): List<Int> {
+    val distinct = eligibleCommentEpisodes(meta).mapNotNull { it.season }.distinct()
+    return distinct.filter { it > 0 }.sorted() + distinct.filter { it == 0 }
+}
+
+internal fun defaultCommentPickerSeason(
+    eligibleSeasons: List<Int>,
+    selectedEpisode: Video?,
+    preferredSeason: Int?
+): Int? = selectedEpisode?.season?.takeIf { it in eligibleSeasons }
+    ?: preferredSeason?.takeIf { it in eligibleSeasons }
+    ?: eligibleSeasons.firstOrNull()
+
 internal fun resolveRawEpisodeTarget(
     meta: Meta,
     preferredSeason: Int,
@@ -185,4 +201,102 @@ internal fun resolveCommentsRowFocusTarget(
     !isLoading && hasError -> CommentsRowFocusTarget.RETRY
     canToggleEpisodeComments -> CommentsRowFocusTarget.MODE_CONTROLS
     else -> CommentsRowFocusTarget.SKIP_TO_ABOVE
+}
+
+internal enum class DetailFocusTarget {
+    HERO_PLAY,
+    HERO_PLAY_BUTTON,
+    SELECTED_SEASON,
+    SEASON_DOWN,
+    ACTIVE_PEOPLE_TAB,
+    CAST_SECTION,
+    MORE_LIKE_SECTION,
+    TRAILER_SECTION,
+    COLLECTION_SECTION,
+    RATINGS_CONTENT,
+    RATINGS_GRID,
+    COMMENTS_ROW_ENTRY,
+    COMMENTS_MODE_CONTROLS,
+    NETWORK_SECTION,
+    PRODUCTION_SECTION
+}
+
+internal data class DetailFocusTargetsState(
+    val isSeries: Boolean,
+    val hasSeasonDown: Boolean,
+    val shouldSplitCollection: Boolean,
+    val hasCollection: Boolean,
+    val hasVisiblePeopleSection: Boolean,
+    val hasVisiblePeopleTabs: Boolean,
+    val activePeopleTab: PeopleSectionTab,
+    val hasRatingsTabs: Boolean,
+    val hasRatingsGrid: Boolean,
+    val shouldShowCommentsSection: Boolean,
+    val isCommentsLoading: Boolean,
+    val hasCommentsError: Boolean,
+    val hasComments: Boolean,
+    val canToggleEpisodeComments: Boolean
+)
+
+internal fun hasMountedRatingsTabs(isLoading: Boolean, error: String?, videos: List<Video>): Boolean =
+    !isLoading && error == null && videos.any { (it.season ?: 0) > 0 }
+
+internal fun hasMountedRatingsGrid(isLoading: Boolean, error: String?, videos: List<Video>): Boolean {
+    if (isLoading || error != null) return false
+    val positiveSeasons = videos.mapNotNull { it.season }.filter { it > 0 }.distinct()
+    if (positiveSeasons.isEmpty()) return false
+    return positiveSeasons.all { season -> videos.any { it.season == season && it.episode != null } }
+}
+
+internal fun resolveCommentsUpTarget(state: DetailFocusTargetsState): DetailFocusTarget = when {
+    state.shouldSplitCollection && state.hasCollection -> DetailFocusTarget.COLLECTION_SECTION
+    state.hasVisiblePeopleSection -> when (state.activePeopleTab) {
+        PeopleSectionTab.CAST -> DetailFocusTarget.CAST_SECTION
+        PeopleSectionTab.MORE_LIKE_THIS -> DetailFocusTarget.MORE_LIKE_SECTION
+        PeopleSectionTab.TRAILER -> DetailFocusTarget.TRAILER_SECTION
+        PeopleSectionTab.COLLECTION -> DetailFocusTarget.COLLECTION_SECTION
+        PeopleSectionTab.RATINGS -> when {
+            state.hasRatingsGrid -> DetailFocusTarget.RATINGS_GRID
+            state.hasRatingsTabs -> DetailFocusTarget.RATINGS_CONTENT
+            state.hasVisiblePeopleTabs -> DetailFocusTarget.ACTIVE_PEOPLE_TAB
+            state.isSeries && state.hasSeasonDown -> DetailFocusTarget.SEASON_DOWN
+            else -> DetailFocusTarget.HERO_PLAY
+        }
+    }
+    state.isSeries && state.hasSeasonDown -> DetailFocusTarget.SEASON_DOWN
+    else -> DetailFocusTarget.HERO_PLAY
+}
+
+internal fun resolveFastLandingTarget(itemKey: String, state: DetailFocusTargetsState): DetailFocusTarget? = when {
+    itemKey == "hero" -> DetailFocusTarget.HERO_PLAY_BUTTON
+    itemKey == "season_tabs" -> DetailFocusTarget.SELECTED_SEASON
+    itemKey.startsWith("episodes_") ->
+        if (state.hasSeasonDown) DetailFocusTarget.SEASON_DOWN else DetailFocusTarget.SELECTED_SEASON
+    itemKey == "cast_more_like_tabs" ->
+        if (state.hasVisiblePeopleTabs) DetailFocusTarget.ACTIVE_PEOPLE_TAB else null
+    itemKey == "cast_or_more_like" -> when (state.activePeopleTab) {
+        PeopleSectionTab.CAST -> DetailFocusTarget.CAST_SECTION
+        PeopleSectionTab.MORE_LIKE_THIS -> DetailFocusTarget.MORE_LIKE_SECTION
+        PeopleSectionTab.TRAILER -> DetailFocusTarget.TRAILER_SECTION
+        PeopleSectionTab.COLLECTION -> DetailFocusTarget.COLLECTION_SECTION
+        PeopleSectionTab.RATINGS -> if (state.hasRatingsTabs) DetailFocusTarget.RATINGS_CONTENT else null
+    }
+    itemKey == "collection_section" -> DetailFocusTarget.COLLECTION_SECTION
+    itemKey == "trakt_comments" -> when (
+        resolveCommentsRowFocusTarget(
+            shouldShowCommentsSection = state.shouldShowCommentsSection,
+            isLoading = state.isCommentsLoading,
+            hasError = state.hasCommentsError,
+            hasComments = state.hasComments,
+            canToggleEpisodeComments = state.canToggleEpisodeComments
+        )
+    ) {
+        CommentsRowFocusTarget.REVIEW_CARD,
+        CommentsRowFocusTarget.RETRY -> DetailFocusTarget.COMMENTS_ROW_ENTRY
+        CommentsRowFocusTarget.MODE_CONTROLS -> DetailFocusTarget.COMMENTS_MODE_CONTROLS
+        CommentsRowFocusTarget.SKIP_TO_ABOVE -> null
+    }
+    itemKey == "networks" -> DetailFocusTarget.NETWORK_SECTION
+    itemKey == "production" -> DetailFocusTarget.PRODUCTION_SECTION
+    else -> null
 }

@@ -153,7 +153,7 @@ class PlayerViewModel @Inject constructor(
         profileId = savedStateHandle.get<String>("profileId")?.toIntOrNull()
             ?: profileManager.activeProfileId.value,
         savedStateHandle = savedStateHandle,
-        scope = viewModelScope
+        screenScope = viewModelScope
     )
 
     init {
@@ -200,7 +200,7 @@ class PlayerViewModel @Inject constructor(
         trailerService = trailerService,
         trailerSettingsDataStore = trailerSettingsDataStore,
         trailerPlayerPool = trailerPlayerPool,
-        scope = viewModelScope
+        scope = controller.scope
     )
 
     val uiState: StateFlow<PlayerUiState>

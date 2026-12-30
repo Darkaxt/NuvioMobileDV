@@ -14,6 +14,7 @@ import com.nuvio.tv.R
 import com.nuvio.tv.domain.model.UserProfile
 import com.squareup.moshi.Moshi
 import com.squareup.moshi.Types
+import com.nuvio.tv.core.sync.AccountDataStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -33,7 +34,7 @@ class ProfileDataStore @Inject constructor(
     @ApplicationContext private val context: Context,
     private val moshi: Moshi
 ) {
-    private val dataStore = context.profileDataStore
+    private val dataStore: DataStore<Preferences> = AccountDataStore(context.profileDataStore)
 
     private val profilesJsonKey = stringPreferencesKey("profiles_json")
     private val activeProfileIdKey = intPreferencesKey("active_profile_id")

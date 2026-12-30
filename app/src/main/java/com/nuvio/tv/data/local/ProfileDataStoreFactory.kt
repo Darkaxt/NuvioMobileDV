@@ -9,7 +9,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.preferencesDataStoreFile
-import com.nuvio.tv.core.sync.AccountWrites
+import com.nuvio.tv.core.sync.AccountDataStore
 import com.nuvio.tv.domain.model.DiscoverLocation
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
@@ -115,11 +115,13 @@ class ProfileDataStoreFactory @Inject constructor(
      */
     private fun deleteProfileScopedFiles() {
         val openFileNames = cache.keys.mapTo(mutableSetOf()) { "$it.preferences_pb" }
-        val files = File(context.filesDir, "datastore").listFiles().orEmpty()
-            .filter { isProfileScopedDataStoreFile(it.name.removeSuffix(".bak")) }
-        synchronized(shadowLock) { files.filter { it.name.endsWith(".bak") }.forEach { it.delete() } }
-        files.filter { !it.name.endsWith(".bak") && it.name !in openFileNames }.forEach { it.delete() }
+        // Listed with the lock held too: a copy under way is not in the directory yet.
+        synchronized(shadowLock) { profileScopedFiles().filter { it.name.endsWith(".bak") }.forEach { it.delete() } }
+        profileScopedFiles().filter { !it.name.endsWith(".bak") && it.name !in openFileNames }.forEach { it.delete() }
     }
+
+    private fun profileScopedFiles(): List<File> = File(context.filesDir, "datastore").listFiles().orEmpty()
+        .filter { isProfileScopedDataStoreFile(it.name.removeSuffix(".bak")) }
 
     fun isProfileDeleted(profileId: Int): Boolean = profileId in deletedProfileIds
 
@@ -176,7 +178,8 @@ class ProfileDataStoreFactory @Inject constructor(
         // Wrap store to persist a shadow copy after each successful read.
         // The shadow copy is written once on first data emission (app start),
         // ensuring a consistent backup exists before any corruption can occur.
-        val wrappedStore = ShadowCopyDataStore(store, fileName, scope, this)
+        val savedStore = if (fileName in AccountStores.staysOnTheDevice) store else AccountDataStore(store)
+        val wrappedStore = ShadowCopyDataStore(savedStore, fileName, scope, this)
 
         val scoped = ScopedDataStore(wrappedStore, scope, job)
         cache[fileName] = scoped
@@ -248,7 +251,7 @@ private class ShadowCopyDataStore(
         }
 
     override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-        val result = AccountWrites.write { delegate.updateData(transform) }
+        val result = delegate.updateData(transform)
         scope.launch(Dispatchers.IO) {
             try {
                 factory.writeShadowCopy(fileName, result)

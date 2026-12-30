@@ -109,8 +109,10 @@ class PlayerRuntimeController(
     internal val party: com.nuvio.tv.core.party.PartyRepository,
     internal val profileId: Int,
     internal val savedStateHandle: SavedStateHandle,
-    internal val scope: CoroutineScope
+    screenScope: CoroutineScope
 ) {
+    /** What is played belongs to the account that started it, also what is saved after the player has closed. */
+    internal val scope: CoroutineScope = com.nuvio.tv.core.sync.AccountWrites.scopeOfAccount(screenScope)
 
     /** Resolved once so every `context.getString(...)` here follows the app language. */
     internal val context: Context = context.withAppLocale()

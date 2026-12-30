@@ -1,6 +1,7 @@
 package com.nuvio.tv.core.profile
 
 import android.content.Context
+import com.nuvio.tv.core.sync.AccountWrites
 import com.nuvio.tv.R
 import com.nuvio.tv.data.local.ProfileDataStore
 import com.nuvio.tv.data.local.ProfileDataStoreFactory
@@ -65,10 +66,10 @@ class ProfileManager @Inject constructor(
     val canCreateProfile: Boolean
         get() = profiles.value.size < MAX_PROFILES
 
-    suspend fun setActiveProfile(id: Int) {
-        val exists = profiles.value.any { it.id == id }
-        if (exists) {
-            profileDataStore.setActiveProfile(id)
+    suspend fun setActiveProfile(id: Int) = withContext(AccountWrites.currentTicket()) {
+        // Looked up in the store and saved in one step: a sign-out in between takes the profile away.
+        AccountWrites.write {
+            if (profileDataStore.profilesList.first().any { it.id == id }) profileDataStore.setActiveProfile(id)
         }
     }
 

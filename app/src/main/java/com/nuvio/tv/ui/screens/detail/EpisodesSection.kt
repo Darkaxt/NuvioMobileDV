@@ -398,6 +398,7 @@ fun EpisodesRow(
     selectedSeason: Int = 1,
     onOpenEpisodeComments: (Video) -> Unit = {},
     showOpenEpisodeComments: Boolean = false,
+    canOpenEpisodeComments: (Video) -> Boolean = { showOpenEpisodeComments },
     onMarkPreviousEpisodesWatched: (Video) -> Unit = {},
     upFocusRequester: FocusRequester,
     downFocusRequester: FocusRequester? = null,
@@ -610,7 +611,7 @@ fun EpisodesRow(
                 onOpenEpisodeComments(selectedEpisode)
                 optionsEpisode = null
             },
-            showOpenEpisodeComments = showOpenEpisodeComments,
+            showOpenEpisodeComments = showOpenEpisodeComments && canOpenEpisodeComments(selectedEpisode),
             onPlayManually = {
                 onEpisodeManualPlayClick(selectedEpisode)
                 optionsEpisode = null

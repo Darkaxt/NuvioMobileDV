@@ -2,6 +2,10 @@ package com.nuvio.tv.core.auth
 
 import android.content.Context
 import android.util.Log
+import com.nuvio.tv.data.simkl.SimklSyncRepository
+import com.nuvio.tv.data.repository.WatchProgressRepositoryImpl
+import com.nuvio.tv.data.repository.TraktProgressService
+import com.nuvio.tv.data.local.WatchedSeriesStateHolder
 import com.nuvio.tv.core.cloud.CloudLibraryPlaybackProgressStore
 import com.nuvio.tv.core.cloud.CloudLibraryPlaybackSessionStore
 import com.nuvio.tv.core.network.AccountHttpCaches
@@ -17,13 +21,17 @@ import okhttp3.OkHttpClient
 
 /**
  * What a sign-out clears outside the settings of the profiles. Not on the main thread.
- * [Lazy]: the tracker and the addons need AuthManager, which needs this.
+ * [Lazy]: the tracker, the addons and what holds watched titles need AuthManager, which needs this.
  */
 @Singleton
 class AccountSessionCleaner @Inject constructor(
     @param:ApplicationContext private val context: Context,
     private val externalPlayback: Lazy<ExternalPlaybackTracker>,
     private val addons: Lazy<AddonRepositoryImpl>,
+    private val watchProgress: Lazy<WatchProgressRepositoryImpl>,
+    private val watchedBadges: Lazy<WatchedSeriesStateHolder>,
+    private val trakt: Lazy<TraktProgressService>,
+    private val simkl: Lazy<SimklSyncRepository>,
     private val cloudPositions: CloudLibraryPlaybackProgressStore,
     private val cloudSessions: CloudLibraryPlaybackSessionStore,
     private val httpClient: OkHttpClient,
@@ -35,6 +43,14 @@ class AccountSessionCleaner @Inject constructor(
         // The sessions first: without one, no position is saved.
         attempt("cloud library sessions") { cloudSessions.clear() }
         attempt("cloud library positions") { cloudPositions.clear() }
+    }
+
+    /** What is kept in memory of what was watched. After the keys of the trackers are cleared, or they fill it again. */
+    suspend fun forgetWatched() {
+        attempt("the marks not confirmed yet") { watchProgress.get().forgetAccount() }
+        attempt("the badges of watched series") { watchedBadges.get().forgetAccount() }
+        attempt("what Trakt answered") { trakt.get().forgetAccount() }
+        attempt("what Simkl answered") { simkl.get().forgetAccount() }
     }
 
     /** After the settings are cleared: as long as the addresses of the addons are there, they are asked again. */

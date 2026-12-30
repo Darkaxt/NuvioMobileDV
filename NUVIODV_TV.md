@@ -103,6 +103,17 @@ page for lists that are not loaded yet keep `CatalogSeeAllScreen`.
   `CatalogBrowseFocusTest` (Robolectric, 960x540 dp).
 - Choices are remembered per list and profile, keyed by add-on id, never by its address.
 
+### Run record: tv-v1.1.1.4 (2026-12-30)
+
+Reviews for anime from AniList and MyAnimeList (#106), fresh rating posters (#109), larger player labels, a wider sign-out, the four-number
+version (#110), the clean-up part of the phone's review repair (#163). Full run 52720172650 at 88cb663b0 passed. Audited by Astra at 88cb663b0:
+AUTHORIZE after four rounds, deferred #128, #129, #149-#152, #155, #161, #162. Before the release the built app ran on an Android 11 emulator
+(phone image, landscape, 1920x1080 at density 320, D-pad keys): at most 339 MB, no crash in three sessions of three anime titles. Episode
+comments need a Trakt login and were not seen. Run 52731411445 published tv-v1.1.1.4 from 8bf92f043 and the same file as
+tv-v1.1.1-nuviodv.4 for older installs: NuvioDV-TV-1.1.1.4-armeabi-v7a.apk (55259652 bytes, sha256
+409c47826671b7a1d79ebed24b6b078f8ec690e4e083f58484cd066044f6354d, matches SHA256SUMS), 11104, signer 1fb94424...d571. Neither is marked
+Latest. Not installed on the box; the in-app updater offers it.
+
 ### Run record: tv-v1.1.1-nuviodv.3 (2026-12-22)
 
 Full list page with filters (b1210dfc1, 126bb0365), on NuvioTV stable 1.1.1 (upstream `main`

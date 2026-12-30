@@ -201,7 +201,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
         if (!authManager.isAuthenticated) return
         synchronized(syncJobsLock) {
             syncJobs.remove(profileId)?.cancel()
-            syncJobs[profileId] = syncScope.launch {
+            syncJobs[profileId] = AccountWrites.launch(syncScope) {
                 delay(2000)
                 withContext(NonCancellable) {
                     watchProgressSyncService.pushToRemote(profileId)
@@ -222,7 +222,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
         if (isSyncingFromRemote) return
         if (!hasCompletedInitialWatchedItemsPull) return
         if (!authManager.isAuthenticated) return
-        syncScope.launch {
+        AccountWrites.launch(syncScope) {
             withContext(NonCancellable) {
                 watchedItemsSyncService.pushToRemote(profileId)
             }
@@ -715,6 +715,12 @@ class WatchProgressRepositoryImpl @Inject constructor(
         }
     }
 
+    /** The next account starts with profile 1 too. */
+    fun forgetAccount() {
+        optimisticWatchedMovieAdditions.value = emptyMap()
+        optimisticWatchedMovieRemovals.value = emptyMap()
+    }
+
     override fun revertOptimisticWatchedMovie(ids: Set<String>, add: Boolean) {
         // The active profile may have changed since the toggle, so revert it wherever it is.
         val target = if (add) optimisticWatchedMovieAdditions else optimisticWatchedMovieRemovals
@@ -798,6 +804,7 @@ class WatchProgressRepositoryImpl @Inject constructor(
         profileId: Int,
         syncRemote: Boolean
     ) {
+        val account = AccountWrites.currentTicket()
         if (progress.contentType.equals("series", ignoreCase = true) ||
             progress.contentType.equals("tv", ignoreCase = true)) {
             traktSettingsDataStore.removeDismissedNextUpKeysForContent(progress.contentId, profileId)
@@ -816,12 +823,13 @@ class WatchProgressRepositoryImpl @Inject constructor(
             mutationStore.queueProgressUpserts(mapOf(progressKey to progress), profileId)
         }
         if (profileManager.activeProfileId.value == profileId) {
-            activeProgressProvider()?.applyOptimisticProgress(progress, quiet = !syncRemote)
+            val provider = activeProgressProvider()
+            AccountWrites.writeNow(account) { provider?.applyOptimisticProgress(progress, quiet = !syncRemote) }
         }
         watchProgressPreferences.saveProgress(progress, profileId = profileId)
 
         if (shouldPushRemote) {
-            syncScope.launch(NonCancellable) {
+            AccountWrites.launch(syncScope, NonCancellable + account) {
                 watchProgressSyncService.pushSingleToRemote(progressKey, progress, profileId)
                     .onFailure { error ->
                         Log.w(TAG, "Failed single progress push; pending mutation retained", error)
@@ -1030,7 +1038,10 @@ class WatchProgressRepositoryImpl @Inject constructor(
         mutationStore.queueProgressUpserts(mapOf(progressKey to completed), profileId)
         if (profileManager.activeProfileId.value == profileId) {
             optimisticContinueWatchingUpdates.tryEmit(completed)
-            activeProgressProvider()?.applyOptimisticProgress(completed, quiet = false)
+            val provider = activeProgressProvider()
+            AccountWrites.writeNow(AccountWrites.currentTicket()) {
+                provider?.applyOptimisticProgress(completed, quiet = false)
+            }
         }
         watchProgressPreferences.saveProgress(completed, profileId = profileId)
         val watchedItem = completed.toWatchedItem(watchedAt = now)
