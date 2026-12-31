@@ -13,6 +13,7 @@ import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -61,7 +62,8 @@ internal class AnimeCommentsRepositoryCore(
         page: Int = 1,
         forceRefresh: Boolean = false,
         profileId: Int = activeProfileId(),
-        forceAnimeCandidate: Boolean = false
+        forceAnimeCandidate: Boolean = false,
+        onPartial: (List<TraktCommentReview>) -> Unit = {}
     ): TraktCommentsPage {
         val isAnime = forceAnimeCandidate || AnimeIdResolver.isAnimeCandidate(meta, fallbackItemId, fallbackItemType)
         // Episode comments stay Trakt-only; non-anime titles stay Trakt-only.
@@ -71,10 +73,14 @@ internal class AnimeCommentsRepositoryCore(
 
         // Every page of MyAnimeList is tried once before one that failed is asked again by a retry.
         val malFailures = linkedMapOf<MalPage, Throwable>()
-        var result = getCombinedPage(meta, fallbackItemId, fallbackItemType, page, forceRefresh, profileId, malFailures)
+        val publish: suspend (List<TraktCommentReview>) -> Unit = { items ->
+            kotlinx.coroutines.currentCoroutineContext().ensureActive()
+            if (profileId == activeProfileId()) onPartial(items)
+        }
+        var result = getCombinedPage(meta, fallbackItemId, fallbackItemType, page, forceRefresh, profileId, malFailures, publish)
         // A page can end with nothing found while seasons are left. The title page would take that for "no reviews".
         while (result.items.isEmpty() && result.currentPage < result.pageCount && profileId == activeProfileId()) {
-            val next = getCombinedPage(meta, fallbackItemId, fallbackItemType, result.currentPage + 1, forceRefresh = false, profileId, malFailures)
+            val next = getCombinedPage(meta, fallbackItemId, fallbackItemType, result.currentPage + 1, forceRefresh = false, profileId, malFailures, publish)
             if (next.currentPage <= result.currentPage) break
             result = next
         }
@@ -116,7 +122,8 @@ internal class AnimeCommentsRepositoryCore(
         requestedPage: Int,
         forceRefresh: Boolean,
         profileId: Int,
-        malFailures: MutableMap<MalPage, Throwable>
+        malFailures: MutableMap<MalPage, Throwable>,
+        publish: suspend (List<TraktCommentReview>) -> Unit
     ): TraktCommentsPage {
         val traktConnected = isTraktConnected()
         val known = AnimeIdResolver.knownIds(meta, fallbackItemId)
@@ -130,7 +137,7 @@ internal class AnimeCommentsRepositoryCore(
         }
         val start = knownStart ?: SourceCursors(traktNextPage = if (traktConnected) 1 else null)
 
-        val outcome = fetchAnimeCombined(meta, fallbackItemId, fallbackItemType, page, forceRefresh, start, malFailures)
+        val outcome = fetchAnimeCombined(meta, fallbackItemId, fallbackItemType, page, forceRefresh, start, malFailures, publish)
 
         // Do not store results under a profile that is no longer active.
         if (profileId == activeProfileId()) {
@@ -166,7 +173,8 @@ internal class AnimeCommentsRepositoryCore(
         combinedPage: Int,
         forceRefresh: Boolean,
         cursors: SourceCursors,
-        malFailures: MutableMap<MalPage, Throwable>
+        malFailures: MutableMap<MalPage, Throwable>,
+        publish: suspend (List<TraktCommentReview>) -> Unit
     ): CombinedOutcome = coroutineScope {
         val hasDirectTraktId = hasDirectTraktOrTmdbId(meta, fallbackItemId)
         val traktPageToAsk = cursors.traktNextPage
@@ -206,6 +214,7 @@ internal class AnimeCommentsRepositoryCore(
         val malPending = cursors.malPending
             ?: lookup.ids.malIds.map { MalPage(it) }.takeIf { it.isNotEmpty() || lookup.error == null }
         val malResult = if (malUsed && !malPending.isNullOrEmpty()) {
+            if (combined.isNotEmpty()) publish(combined.distinctBy { it.uniqueKey })
             fetchMyAnimeListPart(malPending, lookup.ids.fallbackSeasonLabelsByMalId() + seasonTitles, malFailures)
         } else {
             null
@@ -454,7 +463,8 @@ class AnimeCommentsRepository @Inject constructor(
         page: Int = 1,
         forceRefresh: Boolean = false,
         profileId: Int = profileManager.activeProfileId.value,
-        forceAnimeCandidate: Boolean = false
+        forceAnimeCandidate: Boolean = false,
+        onPartial: (List<TraktCommentReview>) -> Unit = {}
     ): TraktCommentsPage = core.getCommentsPage(
         meta = meta,
         fallbackItemId = fallbackItemId,
@@ -463,7 +473,8 @@ class AnimeCommentsRepository @Inject constructor(
         page = page,
         forceRefresh = forceRefresh,
         profileId = profileId,
-        forceAnimeCandidate = forceAnimeCandidate
+        forceAnimeCandidate = forceAnimeCandidate,
+        onPartial = onPartial
     )
 
     fun isAnimeCandidate(

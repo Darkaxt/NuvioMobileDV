@@ -6,6 +6,7 @@ import com.nuvio.tv.data.repository.animereviews.AnimeReviewsHttpClient
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.OkHttpClient
 import java.util.concurrent.TimeUnit
+import java.io.InterruptedIOException
 
 internal fun normalizeByparrAddress(input: String): String? {
     val value = input.trim().trimEnd('/').removeSuffix("/v1").trimEnd('/')
@@ -24,8 +25,10 @@ internal object Byparr {
     val address: String? get() = prefs?.getString("address", null)?.let(::normalizeByparrAddress)
     fun setAddress(input: String): Boolean {
         val normalized = if (input.isBlank()) null else normalizeByparrAddress(input) ?: return false
-        prefs?.edit()?.putString("address", normalized)?.apply()
-        return true
+        return runCatching {
+            val editor = requireNotNull(prefs).edit()
+            editor.putString("address", normalized).apply()
+        }.isSuccess
     }
 
     private val relayHttp by lazy {
@@ -39,14 +42,18 @@ internal object Byparr {
             .build())
     }
     val client = ByparrClient({ address }) { url, payload ->
-        val response = relayHttp.request(
-            method = if (payload == null) "GET" else "POST",
-            url = url,
-            headers = mapOf("Accept" to "application/json", "Content-Type" to "application/json"),
-            body = payload.orEmpty(),
-            followRedirects = false,
-            maxResponseBodyBytes = 16 * 1024 * 1024,
-        )
+        val response = try {
+            relayHttp.request(
+                method = if (payload == null) "GET" else "POST",
+                url = url,
+                headers = mapOf("Accept" to "application/json", "Content-Type" to "application/json"),
+                body = payload.orEmpty(),
+                followRedirects = false,
+                maxResponseBodyBytes = 16 * 1024 * 1024,
+            )
+        } catch (_: InterruptedIOException) {
+            throw ByparrNetworkTimeout()
+        }
         PublicMetadataResponse(response.status, url, response.body)
     }
 }
