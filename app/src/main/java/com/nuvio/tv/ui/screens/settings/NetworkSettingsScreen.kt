@@ -452,6 +452,8 @@ fun AdvancedSettingsContent(
             }
         }
 
+        item(key = "byparr_settings") { ByparrSettings() }
+
         item(key = "performance_settings") {
             SettingsGroupCard(
                 modifier = Modifier.fillMaxWidth(),

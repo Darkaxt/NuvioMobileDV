@@ -2,6 +2,8 @@ package com.nuvio.tv.data.repository.animereviews
 
 import com.nuvio.tv.domain.model.CommentSource
 import com.nuvio.tv.domain.model.TraktCommentReview
+import com.nuvio.tv.core.network.Byparr
+import com.nuvio.tv.core.network.PublicMetadataResponse
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.withTimeout
@@ -166,17 +168,25 @@ internal object MyAnimeListReviewsSource {
 
     internal suspend fun defaultFetchPage(httpClient: AnimeReviewsHttpClient, at: MalPage): String? {
         val firstPage = "https://myanimelist.net/anime/${at.malId}/x/reviews"
-        val response = httpClient.request(
-            method = "GET",
-            url = if (at.page == 1) firstPage else "$firstPage?p=${at.page}",
-            headers = mapOf(
-                "Accept" to "text/html,application/xhtml+xml",
-                "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-            ),
-            // Past its last page MyAnimeList sends to the first one, whose reviews are shown already.
-            followRedirects = at.page == 1,
-            maxResponseBodyBytes = REVIEWS_MAX_RESPONSE_BYTES
-        )
+        val url = if (at.page == 1) firstPage else "$firstPage?p=${at.page}"
+        val response = Byparr.client.get(url, followRedirects = at.page == 1) {
+            val direct = httpClient.request(
+                method = "GET",
+                url = url,
+                headers = mapOf(
+                    "Accept" to "text/html,application/xhtml+xml",
+                    "User-Agent" to "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                ),
+                // Past its last page MyAnimeList sends to the first one, whose reviews are shown already.
+                followRedirects = at.page == 1,
+                maxResponseBodyBytes = REVIEWS_MAX_RESPONSE_BYTES
+            )
+            PublicMetadataResponse(direct.status, direct.url.ifEmpty { url }, direct.body, direct.headers)
+        }
+        return reviewPageBody(at, response)
+    }
+
+    internal fun reviewPageBody(at: MalPage, response: PublicMetadataResponse): String? {
         if (at.page > 1 && response.status in 300..399) return null
         if (response.status == 429) {
             val retryAfter = parseRetryAfterSeconds(response.headers)

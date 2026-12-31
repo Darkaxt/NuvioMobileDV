@@ -323,7 +323,7 @@ fun CommentsSection(
         Spacer(modifier = Modifier.height(10.dp))
 
         when {
-            isLoading -> {
+            isLoading && comments.isEmpty() -> {
                 LazyRow(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -358,7 +358,7 @@ fun CommentsSection(
                 }
             }
 
-            !error.isNullOrBlank() -> {
+            !error.isNullOrBlank() && comments.isEmpty() -> {
                 Column(
                     modifier = Modifier.padding(horizontal = NuvioTheme.spacing.xxxl),
                     verticalArrangement = Arrangement.spacedBy(NuvioTheme.spacing.md)
@@ -464,7 +464,7 @@ fun CommentsSection(
                             onClick = { onCommentClick(review) }
                         )
                     }
-                    if (isLoadingMore) {
+                    if (isLoading || isLoadingMore) {
                         item(key = "loading_more_comments") {
                             LoadingCommentCard(shape = cardShape)
                         }

@@ -49,6 +49,7 @@ import com.nuvio.tv.core.util.selectEpisodeReleaseValue
 import java.time.LocalDate
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -1167,23 +1168,22 @@ class MetaDetailsViewModel @Inject constructor(
                     page = 1,
                     forceRefresh = forceRefresh,
                     profileId = pid,
-                    forceAnimeCandidate = req.isAnime
+                    forceAnimeCandidate = req.isAnime,
+                    onPartial = { items ->
+                        _uiState.update { state ->
+                            if (isCommentsResultStale(state, meta.id, pid, profileManager.activeProfileId.value, mode, rawEp, authAtReq, traktAuthenticated)) state
+                            else state.withPartialComments(items, append = false)
+                        }
+                    }
                 )
+
+                coroutineContext.ensureActive()
 
                 _uiState.update { state ->
                     if (isCommentsResultStale(state, meta.id, pid, profileManager.activeProfileId.value, mode, rawEp, authAtReq, traktAuthenticated)) {
                         state
                     } else {
-                        state.copy(
-                            comments = page.items,
-                            commentsCurrentPage = page.currentPage,
-                            commentsPageCount = page.pageCount,
-                            isCommentsLoading = false,
-                            isCommentsLoadingMore = false,
-                            commentsError = null,
-                            shouldShowCommentsSection = true,
-                            selectedComment = state.selectedComment?.let { s -> page.items.firstOrNull { it.uniqueKey == s.uniqueKey } }
-                        )
+                        state.withInitialCommentsPage(page)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -1195,14 +1195,12 @@ class MetaDetailsViewModel @Inject constructor(
                         state
                     } else {
                         state.copy(
-                            comments = emptyList(),
                             commentsCurrentPage = 0,
                             commentsPageCount = 0,
                             isCommentsLoading = false,
                             isCommentsLoadingMore = false,
                             commentsError = localizedContext.getString(R.string.reviews_error),
-                            shouldShowCommentsSection = true,
-                            selectedComment = null
+                            shouldShowCommentsSection = true
                         )
                     }
                 }
@@ -1241,26 +1239,22 @@ class MetaDetailsViewModel @Inject constructor(
                     targetEpisode = ep,
                     page = nextPage,
                     profileId = pid,
-                    forceAnimeCandidate = req.isAnime
+                    forceAnimeCandidate = req.isAnime,
+                    onPartial = { items ->
+                        _uiState.update { current ->
+                            if (isCommentsResultStale(current, meta.id, pid, profileManager.activeProfileId.value, mode, ep, authAtReq, traktAuthenticated)) current
+                            else current.withPartialComments(items, append = true)
+                        }
+                    }
                 )
+
+                coroutineContext.ensureActive()
 
                 _uiState.update { current ->
                     if (isCommentsResultStale(current, meta.id, pid, profileManager.activeProfileId.value, mode, ep, authAtReq, traktAuthenticated)) {
                         current
                     } else {
-                        val appended = page.items.filterNot { f -> current.comments.any { it.uniqueKey == f.uniqueKey } }
-                        val shouldAdvance = selectNextAfterLoad &&
-                            current.selectedComment?.uniqueKey == selectedCommentKey &&
-                            current.selectedComment?.uniqueKey == currentLastCommentKey &&
-                            appended.isNotEmpty()
-                        current.copy(
-                            comments = current.comments + appended,
-                            commentsCurrentPage = maxOf(current.commentsCurrentPage, page.currentPage),
-                            commentsPageCount = maxOf(current.commentsPageCount, page.pageCount),
-                            isCommentsLoadingMore = false,
-                            commentsError = null,
-                            selectedComment = if (shouldAdvance) appended.first() else current.selectedComment
-                        )
+                        current.withMoreCommentsPage(page, selectNextAfterLoad, selectedCommentKey, currentLastCommentKey)
                     }
                 }
             } catch (cancelled: CancellationException) {
