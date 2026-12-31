@@ -112,6 +112,13 @@ page for lists that are not loaded yet keep `CatalogSeeAllScreen`.
   `CatalogBrowseFocusTest` (Robolectric, 960x540 dp).
 - Choices are remembered per list and profile, keyed by add-on id, never by its address.
 
+### Run record: tv-v1.1.1.6 (2026-12-31)
+
+A repair: the MDBList API key editor shows the stored and the typed key as dots (#196). Full run 52863763340 at 66c0a87a7 passed. Audited
+by Astra at 66c0a87a7: AUTHORIZE, deferred #198-#201. Not tried on an emulator or a TV. Run 52869692268 published tv-v1.1.1.6 from
+733cf4be0: NuvioDV-TV-1.1.1.6-armeabi-v7a.apk (55385124 bytes, sha256
+9765b92742b853d1c61cb41935128bb4befe075cf574ceb13728d10bf3ce0289, matches SHA256SUMS), 11106, signer 1fb94424...d571. Not marked Latest.
+
 ### Run record: tv-v1.1.1.5 (2026-12-31)
 
 Our own score labels on posters and the scores server (#108), original pictures in the library, spoken text in Continue Watching. Full
