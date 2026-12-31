@@ -121,4 +121,13 @@
     <string name="player_upscale_reason_exoplayer">Anime4K needs the libmpv player engine.</string>
     <string name="player_upscale_reason_hdr">HDR and Dolby Vision sources are not upscaled.</string>
     <string name="player_upscale_reason_large">Sources above 1080p are not upscaled.</string>
+    <string name="byparr_title">Byparr</string>
+    <string name="byparr_description">Optional device-local relay for public metadata pages. Account, playback and add-on requests never use it.</string>
+    <string name="byparr_address">Byparr address (HTTP or HTTPS)</string>
+    <string name="byparr_invalid">Enter a valid HTTP or HTTPS service address without credentials, query or fragment.</string>
+    <string name="byparr_remove">Remove</string>
+    <string name="byparr_test">Test</string>
+    <string name="byparr_testing">Checking Byparr…</string>
+    <string name="byparr_ready">Byparr is ready.</string>
+    <string name="byparr_unavailable">Byparr is unavailable.</string>
 </resources>
