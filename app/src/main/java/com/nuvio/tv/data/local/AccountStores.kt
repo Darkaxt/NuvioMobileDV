@@ -32,6 +32,7 @@ internal object AccountStores {
 
     /** What belongs to the device and not to the account, with the reason. */
     val staysOnTheDevice = mapOf(
+        "nuviodv_byparr" to "the optional relay address is set for this device, not a profile or account",
         "app_locale" to "the language of the app on this device",
         "app_onboarding" to "whether this device has shown the introduction",
         "auth_session_notice_store" to "why the last session ended, shown after the sign-out",

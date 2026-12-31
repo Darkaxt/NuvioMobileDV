@@ -1172,7 +1172,7 @@ class MetaDetailsViewModel @Inject constructor(
                     onPartial = { items ->
                         _uiState.update { state ->
                             if (isCommentsResultStale(state, meta.id, pid, profileManager.activeProfileId.value, mode, rawEp, authAtReq, traktAuthenticated)) state
-                            else state.copy(comments = items.distinctBy { it.uniqueKey })
+                            else state.withPartialComments(items, append = false)
                         }
                     }
                 )
@@ -1183,16 +1183,7 @@ class MetaDetailsViewModel @Inject constructor(
                     if (isCommentsResultStale(state, meta.id, pid, profileManager.activeProfileId.value, mode, rawEp, authAtReq, traktAuthenticated)) {
                         state
                     } else {
-                        state.copy(
-                            comments = page.items.distinctBy { it.uniqueKey },
-                            commentsCurrentPage = page.currentPage,
-                            commentsPageCount = page.pageCount,
-                            isCommentsLoading = false,
-                            isCommentsLoadingMore = false,
-                            commentsError = null,
-                            shouldShowCommentsSection = true,
-                            selectedComment = state.selectedComment?.let { s -> page.items.firstOrNull { it.uniqueKey == s.uniqueKey } }
-                        )
+                        state.withInitialCommentsPage(page)
                     }
                 }
             } catch (cancelled: CancellationException) {
@@ -1252,7 +1243,7 @@ class MetaDetailsViewModel @Inject constructor(
                     onPartial = { items ->
                         _uiState.update { current ->
                             if (isCommentsResultStale(current, meta.id, pid, profileManager.activeProfileId.value, mode, ep, authAtReq, traktAuthenticated)) current
-                            else current.copy(comments = (current.comments + items).distinctBy { it.uniqueKey })
+                            else current.withPartialComments(items, append = true)
                         }
                     }
                 )
@@ -1263,20 +1254,7 @@ class MetaDetailsViewModel @Inject constructor(
                     if (isCommentsResultStale(current, meta.id, pid, profileManager.activeProfileId.value, mode, ep, authAtReq, traktAuthenticated)) {
                         current
                     } else {
-                        val merged = (current.comments + page.items).distinctBy { it.uniqueKey }
-                        val next = merged.getOrNull(merged.indexOfFirst { it.uniqueKey == currentLastCommentKey }.takeIf { it >= 0 }?.plus(1) ?: merged.size)
-                        val shouldAdvance = selectNextAfterLoad &&
-                            current.selectedComment?.uniqueKey == selectedCommentKey &&
-                            current.selectedComment?.uniqueKey == currentLastCommentKey &&
-                            next != null
-                        current.copy(
-                            comments = merged,
-                            commentsCurrentPage = maxOf(current.commentsCurrentPage, page.currentPage),
-                            commentsPageCount = maxOf(current.commentsPageCount, page.pageCount),
-                            isCommentsLoadingMore = false,
-                            commentsError = null,
-                            selectedComment = if (shouldAdvance) next else current.selectedComment
-                        )
+                        current.withMoreCommentsPage(page, selectNextAfterLoad, selectedCommentKey, currentLastCommentKey)
                     }
                 }
             } catch (cancelled: CancellationException) {
