@@ -8,4 +8,13 @@
     <string name="reviews_setting_dialog_subtitle">Choose whether metadata pages should show reviews from Trakt, AniList, and MyAnimeList.</string>
     <string name="reviews_now_shown">Reviews on metadata pages are now shown</string>
     <string name="reviews_now_hidden">Reviews on metadata pages are now hidden</string>
+    <string name="byparr_title">Byparr</string>
+    <string name="byparr_description">Optional device-local relay for public metadata pages. Account, playback and add-on requests never use it.</string>
+    <string name="byparr_address">Byparr address (HTTP or HTTPS)</string>
+    <string name="byparr_invalid">Enter a valid HTTP or HTTPS service address without credentials, query or fragment.</string>
+    <string name="byparr_remove">Remove</string>
+    <string name="byparr_test">Test</string>
+    <string name="byparr_testing">Checking Byparr…</string>
+    <string name="byparr_ready">Byparr is ready.</string>
+    <string name="byparr_unavailable">Byparr is unavailable.</string>
 </resources>

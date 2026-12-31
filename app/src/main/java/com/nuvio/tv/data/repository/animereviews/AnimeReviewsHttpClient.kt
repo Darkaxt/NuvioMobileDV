@@ -19,7 +19,8 @@ internal const val DEFAULT_MAX_RESPONSE_BYTES = 1024 * 1024
 internal data class RawHttpResponse(
     val status: Int,
     val headers: Map<String, String>,
-    val body: String
+    val body: String,
+    val url: String = ""
 )
 
 internal class AnimeReviewsHttpClient(
@@ -80,7 +81,8 @@ internal class AnimeReviewsHttpClient(
                                     RawHttpResponse(
                                         status = res.code,
                                         headers = headerMap,
-                                        body = text
+                                        body = text,
+                                        url = res.request.url.toString()
                                     )
                                 )
                             }
